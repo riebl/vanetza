@@ -2,11 +2,13 @@
 #include <boost/asio/connect.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
-#include <boost/asio/ssl.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/beast/http.hpp>
-#include <boost/beast/ssl.hpp>
+#if VANETZA_PKI_WITH_TLS
+#   include <boost/asio/ssl.hpp>
+#   include <boost/beast/ssl.hpp>
+#endif
 #include <chrono>
 #include <functional>
 #include <ostream>
@@ -19,7 +21,13 @@ namespace pki
 
 namespace asio = boost::asio;
 namespace beast = boost::beast;
+
+#if VANETZA_PKI_WITH_TLS
 namespace ssl = boost::asio::ssl;
+#else
+// placeholder, HTTPS is unavailable without TLS support
+namespace ssl { struct context { }; }
+#endif
 
 std::ostream& operator<<(std::ostream& os, const HttpException& e)
 {
@@ -279,6 +287,7 @@ HttpResponse query_http(const HttpQuery& query, const beast::http::request<T>& r
     asio::ip::tcp::socket socket = HappyEyeballsRace::connect(io, query.host, query.which_service(), connect_deadline);
 
     if (query.secure) {
+#if VANETZA_PKI_WITH_TLS
         ssl::stream<asio::ip::tcp::socket> stream(std::move(socket), ssl);
         SSL_set_tlsext_host_name(stream.native_handle(), query.host.c_str());
 
@@ -291,6 +300,10 @@ HttpResponse query_http(const HttpQuery& query, const beast::http::request<T>& r
         if (stream.shutdown(ec)) {
             // could log error in verbose mode
         }
+#else
+        (void) ssl;
+        throw HttpException("HTTPS is unavailable because this build lacks TLS support (OpenSSL)");
+#endif
     } else {
         beast::http::write(socket, request);
         beast::http::read(socket, buffer, response);
@@ -321,10 +334,14 @@ template<typename T> HttpResponse query_http(const HttpQuery& query, const beast
 {
     asio::io_context io;
 
+#if VANETZA_PKI_WITH_TLS
     ssl::context ssl(ssl::context::tlsv13_client);
     ssl.set_default_verify_paths();
     ssl.set_verify_mode(ssl::context::verify_peer);
     ssl.set_verify_callback(ssl::host_name_verification(query.host));
+#else
+    ssl::context ssl;
+#endif
 
     auto resp = query_http(query, request, io, ssl);
     if (should_follow(resp.result_int())) {

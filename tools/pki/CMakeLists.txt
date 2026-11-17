@@ -1,5 +1,6 @@
 find_package(Boost REQUIRED)
-find_package(OpenSSL REQUIRED)
+# HTTPS requires TLS support by OpenSSL, plain HTTP works without
+find_package(OpenSSL COMPONENTS SSL)
 find_package(Threads)
 
 include(FetchContent)
@@ -49,11 +50,15 @@ add_library(pki_library STATIC
     xdg.cpp
 )
 target_link_libraries(pki_library PUBLIC
-    OpenSSL::Crypto OpenSSL::SSL
     Boost::headers
     CLI11::CLI11
     asn1 common security)
-target_compile_definitions(pki_library PRIVATE OPENSSL_API_COMPAT=0x10101000L)
+if(TARGET OpenSSL::SSL)
+    target_link_libraries(pki_library PRIVATE OpenSSL::SSL)
+    target_compile_definitions(pki_library PRIVATE VANETZA_PKI_WITH_TLS=1)
+else()
+    message(STATUS "PKI tool without TLS support: HTTPS is unavailable")
+endif()
 target_compile_features(pki_library PUBLIC cxx_std_17)
 
 add_executable(pki
