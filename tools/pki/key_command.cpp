@@ -7,7 +7,6 @@
 #include <filesystem>
 #include <functional>
 #include <iostream>
-#include <map>
 #include <string>
 
 namespace vanetza
@@ -18,12 +17,6 @@ namespace pki
 namespace
 {
 
-const std::map<std::string, KeyType> key_type_map = {
-    { "NistP256", KeyType::NistP256 },
-    { "BrainpoolP256r1", KeyType::BrainpoolP256r1 },
-    { "BrainpoolP384r1", KeyType::BrainpoolP384r1 }
-};
-
 struct Context
 {
     std::function<void()> action;
@@ -31,16 +24,6 @@ struct Context
     KeyType type = KeyType::BrainpoolP256r1;
     bool force = false;
 };
-
-std::string key_type_name(KeyType type)
-{
-    for (const auto& entry : key_type_map) {
-        if (entry.second == type) {
-            return entry.first;
-        }
-    }
-    return "Unspecified";
-}
 
 void print_public_key(const PublicKey& pub)
 {
@@ -84,7 +67,7 @@ std::shared_ptr<CLI::App> build_key_command()
     generate->add_option("--key-type", ctx->type, "type of generated key")
         ->default_val(KeyType::BrainpoolP256r1)
         ->capture_default_str()
-        ->transform(CLI::CheckedTransformer(key_type_map, CLI::ignore_case));
+        ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
     generate->callback([ctx]() { ctx->action = [ctx]() { generate_keyfile(*ctx); }; });
 
     auto print = app->add_subcommand("print", "print the canonical public key of an existing PEM key file");

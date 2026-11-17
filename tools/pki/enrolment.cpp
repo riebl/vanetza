@@ -70,9 +70,6 @@ struct Context
     Bootstrap bootstrap;
 };
 
-std::map<std::string, KeyType> key_type_map = { { "NistP256", KeyType::NistP256 },
-    { "BrainpoolP256r1", KeyType::BrainpoolP256r1 }, { "BrainpoolP384r1", KeyType::BrainpoolP384r1 } };
-
 std::map<std::string, HashAlgorithm> hash_algo_map = { { "SHA256", HashAlgorithm::SHA256 },
     { "SHA384", HashAlgorithm::SHA384 } };
 
@@ -133,7 +130,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
     initial->add_option("--key-type", ctx->key_type, "type of generated verification key")
         ->default_val(KeyType::BrainpoolP256r1)
         ->capture_default_str()
-        ->transform(CLI::CheckedTransformer(key_type_map, CLI::ignore_case));
+        ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
     initial->add_option("--hash-algorithm", ctx->hash_algo, "hash algorithm for signing")
         ->default_val(HashAlgorithm::SHA256)
         ->capture_default_str()
@@ -158,7 +155,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
     renewal->add_option("--key-type", ctx->key_type, "type of generated verification key")
         ->default_val(KeyType::BrainpoolP256r1)
         ->capture_default_str()
-        ->transform(CLI::CheckedTransformer(key_type_map, CLI::ignore_case));
+        ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
     renewal->add_option("--hash-algorithm", ctx->hash_algo, "hash algorithm for signing")
         ->default_val(HashAlgorithm::SHA256)
         ->capture_default_str()
