@@ -12,6 +12,7 @@ add_gtest(Factory factory.cpp)
 add_gtest(Hook hook.cpp)
 add_gtest(LruCache lru_cache.cpp)
 add_gtest(ObjectContainer object_container.cpp)
+add_gtest(Provider provider.cpp)
 add_gtest(ManualRuntime manual_runtime.cpp)
 add_gtest(UnitInterval unit_interval.cpp)
 

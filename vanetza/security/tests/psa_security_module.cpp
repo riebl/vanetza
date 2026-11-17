@@ -1,3 +1,4 @@
+#include <vanetza/security/credential_storage.hpp>
 #include <vanetza/security/ecies.hpp>
 #include <vanetza/security/psa_crypto_provider.hpp>
 #include <vanetza/security/psa_security_module.hpp>
@@ -255,6 +256,19 @@ TEST_F(PsaSecurityModuleTest, private_keys_are_not_exported)
 {
     SecurityModule& module = security;
     EXPECT_EQ(nullptr, dynamic_cast<SigningKeyExport*>(&module));
+}
+
+// PSA persists keys natively, thus it requests no credential storage
+TEST_F(PsaSecurityModuleTest, builtin_module_creates_no_credential_storage)
+{
+    bool created = false;
+    SecurityModuleDependencies dependencies;
+    dependencies.credential_storage = [&created]() {
+        created = true;
+        return std::unique_ptr<CredentialStorage> {};
+    };
+    EXPECT_TRUE(create_security_module("PSA", dependencies));
+    EXPECT_FALSE(created);
 }
 
 // migrations may import the same key twice

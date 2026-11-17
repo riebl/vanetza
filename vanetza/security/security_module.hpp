@@ -4,6 +4,7 @@
 #include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/expected.hpp>
 #include <vanetza/common/factory.hpp>
+#include <vanetza/common/provider.hpp>
 #include <vanetza/security/aes.hpp>
 #include <vanetza/security/encrypted_symmetric_key.hpp>
 #include <vanetza/security/hmac.hpp>
@@ -20,6 +21,8 @@ namespace vanetza
 {
 namespace security
 {
+
+class CredentialStorage;
 
 class SecurityModule
 {
@@ -87,24 +90,35 @@ public:
 };
 
 /**
+ * What an application provides to security modules; each module creates only what it needs
+ */
+struct SecurityModuleDependencies
+{
+    Provider<CredentialStorage> credential_storage;
+};
+
+using SecurityModuleFactory = Factory<SecurityModule, const SecurityModuleDependencies&>;
+
+/**
  * \brief get factory containing builtin security module implementations
  *
  * Included set of modules depends on CMake build configuration, it may be empty.
- * Modules are created with their default configuration, e.g. without credential storage.
  * \return factory
  */
-const Factory<SecurityModule>& builtin_security_modules();
+const SecurityModuleFactory& builtin_security_modules();
 
 /**
  * \brief create a security module instance
  *
  * Name "default" selects the module preferred by this build.
  * \param name identifying name of module implementation
+ * \param dependencies provided to the module, none by default, e.g. no credential storage
  * \param factory build module registered by name from this factory
  * \return module instance or nullptr if unavailable
  */
-std::unique_ptr<SecurityModule> create_security_module(
-    const std::string& name = "default", const Factory<SecurityModule>& factory = builtin_security_modules());
+std::unique_ptr<SecurityModule> create_security_module(const std::string& name = "default",
+    const SecurityModuleDependencies& dependencies = {},
+    const SecurityModuleFactory& factory = builtin_security_modules());
 
 } // namespace security
 } // namespace vanetza

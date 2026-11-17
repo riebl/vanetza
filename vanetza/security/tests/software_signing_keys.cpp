@@ -289,6 +289,34 @@ TEST_P(SoftwareSigningKeysTest, malformed_key_reference_cannot_be_exported)
     }
 }
 
+TEST_P(SoftwareSigningKeysTest, builtin_module_stores_keys_in_provided_storage)
+{
+    unsigned created_storages = 0;
+    SecurityModuleDependencies dependencies;
+    dependencies.credential_storage = [&created_storages]() {
+        ++created_storages;
+        return std::make_unique<MemoryCredentialStorage>();
+    };
+    std::unique_ptr<SecurityModule> module = create_security_module(GetParam(), dependencies);
+    ASSERT_TRUE(module);
+    EXPECT_EQ(1, created_storages);
+
+    // only a module with credential storage finds its created keys again
+    expected<KeyReference> created = module->create_signing_key(KeyType::NistP256);
+    ASSERT_TRUE(created.has_value()) << created.error().message();
+    EXPECT_TRUE(module->find_signing_key(module->public_key(*created).value()).has_value());
+}
+
+TEST_P(SoftwareSigningKeysTest, builtin_module_without_dependencies_stores_no_keys)
+{
+    std::unique_ptr<SecurityModule> module = create_security_module(GetParam());
+    ASSERT_TRUE(module);
+
+    expected<KeyReference> created = module->create_signing_key(KeyType::NistP256);
+    ASSERT_TRUE(created.has_value()) << created.error().message();
+    EXPECT_FALSE(module->find_signing_key(module->public_key(*created).value()).has_value());
+}
+
 INSTANTIATE_TEST_SUITE_P(Implementations, SoftwareSigningKeysTest,
     ::testing::ValuesIn(software_security_module_names()), implementation_test_name);
 
