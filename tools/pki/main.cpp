@@ -8,20 +8,36 @@
 #include "exception.hpp"
 #include "http.hpp"
 #include "key_command.hpp"
-#include "openssl_security_module.hpp"
 #include "printing.hpp"
 #include "prune_command.hpp"
 #include "station.hpp"
 #include "station_config_filesystem.hpp"
 #include "trust_list_filesystem_storage.hpp"
 #include "xdg.hpp"
-#include <vanetza/security/openssl_crypto_provider.hpp>
+#include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/security_module.hpp>
 #include <CLI/CLI.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <iostream>
 #include <locale>
+#include <string>
+#include <vector>
 
 using namespace vanetza::pki;
+
+namespace
+{
+
+// names of a factory's implementations including "default" for the build's preferred one
+template<typename Factory>
+std::vector<std::string> implementation_names(const Factory& factory)
+{
+    std::vector<std::string> names = factory.names();
+    names.push_back("default");
+    return names;
+}
+
+} // namespace
 
 int main(int argc, char** argv)
 {
@@ -30,10 +46,23 @@ int main(int argc, char** argv)
     config.config_path = xdg_config_home() / "vanetza";
     config.data_path = xdg_data_home() / "vanetza" / "pki";
 
-    auto initialize_storage = [&config]() {
-        config.credentials = std::make_shared<CredentialFilesystemStorage>(config.data_path / "keys");
-        config.security = std::make_shared<OpenSslSecurityModule>(config.credentials);
-        config.crypto = std::make_shared<vanetza::security::OpenSslCryptoProvider>();
+    std::string security_module = "default";
+    std::string crypto_provider; // empty: same as security module
+
+    auto initialize_storage = [&config, &security_module, &crypto_provider]() {
+        // software security modules keep their keys in the data directory, others persist keys on their own
+        vanetza::security::SecurityModuleDependencies dependencies;
+        const std::filesystem::path keys_dir = config.data_path / "keys";
+        dependencies.credential_storage = [keys_dir]() { return std::make_unique<CredentialFilesystemStorage>(keys_dir); };
+        config.security = vanetza::security::create_security_module(security_module, dependencies);
+        if (!config.security) {
+            throw UsageError("security module " + security_module + " is not available");
+        }
+        const std::string& crypto_name = crypto_provider.empty() ? security_module : crypto_provider;
+        config.crypto = vanetza::security::create_crypto_provider(crypto_name);
+        if (!config.crypto) {
+            throw UsageError("crypto provider " + crypto_name + " is not available", "pass --crypto-provider");
+        }
         const std::filesystem::path certs_dir = config.data_path / "certificates";
         config.root_ca = std::make_shared<CertificateFilesystemStorage>(config.crypto, certs_dir, ".rca");
         config.enrolment_credentials =
@@ -73,6 +102,12 @@ int main(int argc, char** argv)
         }
         return {};
     });
+    app.add_option("--security-module", security_module, "security module holding the station's private keys")
+        ->capture_default_str()
+        ->check(CLI::IsMember(implementation_names(vanetza::security::builtin_security_modules())));
+    app.add_option("--crypto-provider", crypto_provider, "crypto provider, same as security module by default")
+        ->check(CLI::IsMember(implementation_names(vanetza::security::builtin_crypto_providers())));
+
     // Storage derives from config.data_path, which CLI11 binds during parse
     // (from --data, env, or config file). Build it once that value is final.
     app.parse_complete_callback(initialize_storage);

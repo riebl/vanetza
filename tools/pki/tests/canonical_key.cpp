@@ -15,8 +15,7 @@ class CanonicalKeyTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        cfg.credentials = std::make_shared<vanetza::security::MemoryCredentialStorage>();
-        cfg.security = std::make_shared<OpenSslSecurityModule>(cfg.credentials);
+        cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_shared<vanetza::security::MemoryCredentialStorage>());
         cfg.station = std::make_shared<StubStationConfiguration>();
     }
 

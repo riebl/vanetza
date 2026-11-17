@@ -40,8 +40,7 @@ protected:
     {
         root = create_unique_test_directory("pki_unit_test_prune");
 
-        cfg.credentials = std::make_shared<security::MemoryCredentialStorage>();
-        cfg.security = std::make_shared<OpenSslSecurityModule>(cfg.credentials);
+        cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_shared<security::MemoryCredentialStorage>());
         cfg.crypto = std::make_shared<OpenSslCryptoProvider>();
         const auto certs_dir = root / "certs";
         cfg.root_ca = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".rca");
