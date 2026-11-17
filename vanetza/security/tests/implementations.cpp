@@ -1,4 +1,5 @@
 #include <vanetza/security/tests/implementations.hpp>
+#include <vanetza/security/credential_storage.hpp>
 #if defined VANETZA_WITH_CRYPTOPP
 #   include <vanetza/security/cryptopp_security_module.hpp>
 #endif
@@ -6,6 +7,7 @@
 #   include <vanetza/security/openssl_security_module.hpp>
 #endif
 #include <algorithm>
+#include <utility>
 
 namespace vanetza
 {
@@ -55,16 +57,16 @@ std::vector<std::string> software_security_module_names()
 }
 
 std::unique_ptr<SecurityModule> create_software_security_module(
-    const std::string& name, std::shared_ptr<CredentialStorage> storage)
+    const std::string& name, std::unique_ptr<CredentialStorage> storage)
 {
 #if defined VANETZA_WITH_CRYPTOPP
     if (name == "Crypto++") {
-        return std::make_unique<CryptoppSecurityModule>(storage);
+        return std::make_unique<CryptoppSecurityModule>(std::move(storage));
     }
 #endif
 #if defined VANETZA_WITH_OPENSSL
     if (name == "OpenSSL") {
-        return std::make_unique<OpenSslSecurityModule>(storage);
+        return std::make_unique<OpenSslSecurityModule>(std::move(storage));
     }
 #endif
     return nullptr;

@@ -28,11 +28,11 @@ std::vector<std::string> software_security_module_names();
 /**
  * Create a software security module with credential storage
  * \param name one of software_security_module_names()
- * \param storage credential storage, nullptr for a module without storage
+ * \param storage credential storage owned by the module, nullptr for a module without storage
  * \return module or nullptr if not built in
  */
 std::unique_ptr<SecurityModule> create_software_security_module(
-    const std::string& name, std::shared_ptr<CredentialStorage> storage);
+    const std::string& name, std::unique_ptr<CredentialStorage> storage);
 
 /**
  * Test name of an implementation, it consists of alphanumerics only, e.g. Crypto++ is named CryptoPP

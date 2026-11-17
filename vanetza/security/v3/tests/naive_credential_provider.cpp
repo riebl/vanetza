@@ -171,8 +171,10 @@ TEST_F(NaiveCredentialProviderTest, keys_are_discarded_with_provider)
         void visit(const PrivateKey&) override { ++count; }
         std::size_t count = 0;
     };
-    auto storage = std::make_shared<MemoryCredentialStorage>();
-    std::unique_ptr<SecurityModule> storing = create_software_security_module(software_modules.front(), storage);
+    auto owned_storage = std::make_unique<MemoryCredentialStorage>();
+    MemoryCredentialStorage* storage = owned_storage.get();
+    std::unique_ptr<SecurityModule> storing =
+        create_software_security_module(software_modules.front(), std::move(owned_storage));
     ASSERT_TRUE(storing);
 
     std::unique_ptr<NaiveCredentialProvider> provider = issued_provider(*storing);

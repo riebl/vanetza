@@ -7,28 +7,29 @@ namespace vanetza
 namespace security
 {
 
-void MemoryCredentialStorage::store(const PublicKey& pub, const PrivateKey& priv)
+std::error_code MemoryCredentialStorage::store(const PublicKey& pub, const PrivateKey& priv)
 {
     std::string name = canonical_hexstring(pub);
     if (name.empty()) {
         // malformed public keys would share the empty name
-        return;
+        return std::make_error_code(std::errc::invalid_argument);
     }
 
     ++m_modifications;
     m_credentials[std::move(name)] = priv;
+    return std::error_code();
 }
 
-boost::optional<PrivateKey> MemoryCredentialStorage::fetch(const PublicKey& pub)
+expected<boost::optional<PrivateKey>> MemoryCredentialStorage::fetch(const PublicKey& pub)
 {
     auto it = m_credentials.find(canonical_hexstring(pub));
     if (it != m_credentials.end()) {
-        return it->second;
+        return boost::optional<PrivateKey>(it->second);
     }
-    return boost::none;
+    return boost::optional<PrivateKey>();
 }
 
-bool MemoryCredentialStorage::discard(const PublicKey& pub)
+expected<bool> MemoryCredentialStorage::discard(const PublicKey& pub)
 {
     ++m_modifications;
     return m_credentials.erase(canonical_hexstring(pub)) > 0;
@@ -44,17 +45,6 @@ std::error_code MemoryCredentialStorage::visit(Visitor& visitor) const
         }
     }
     return std::error_code();
-}
-
-expected<bool> MemoryCredentialStorage::discard(const std::string& canonical_hex)
-{
-    ++m_modifications;
-    return m_credentials.erase(canonical_hex) > 0;
-}
-
-expected<bool> MemoryCredentialStorage::contains(const std::string& canonical_hex) const
-{
-    return m_credentials.count(canonical_hex) > 0;
 }
 
 } // namespace security

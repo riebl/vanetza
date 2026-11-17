@@ -9,7 +9,6 @@ namespace pki
 {
 
 using security::CredentialStorage;
-using security::ScopedCredential;
 
 } // namespace pki
 } // namespace vanetza

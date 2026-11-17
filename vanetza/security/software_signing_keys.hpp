@@ -28,8 +28,8 @@ class SigningKeyVisitor;
 class SoftwareSigningKeys
 {
 protected:
-    explicit SoftwareSigningKeys(std::shared_ptr<CredentialStorage> storage);
-    ~SoftwareSigningKeys() = default;
+    explicit SoftwareSigningKeys(std::unique_ptr<CredentialStorage> storage);
+    ~SoftwareSigningKeys(); // credential storage is incomplete here
 
     // implementations of SecurityModule's signing key operations
     expected<KeyReference> create_key(KeyType);
@@ -72,7 +72,7 @@ private:
      */
     virtual expected<Signature> sign_digest(const ByteBuffer& digest, const PrivateKey& key) = 0;
 
-    std::shared_ptr<CredentialStorage> m_credential_storage;
+    std::unique_ptr<CredentialStorage> m_credential_storage;
 };
 
 } // namespace security

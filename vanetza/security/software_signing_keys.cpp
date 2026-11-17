@@ -2,7 +2,6 @@
 #include <vanetza/security/security_module_error.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/software_signing_keys.hpp>
-#include <stdexcept>
 #include <utility>
 
 namespace vanetza
@@ -39,10 +38,12 @@ KeyReference make_key_reference(const PrivateKey& key)
 
 } // namespace
 
-SoftwareSigningKeys::SoftwareSigningKeys(std::shared_ptr<CredentialStorage> storage) :
+SoftwareSigningKeys::SoftwareSigningKeys(std::unique_ptr<CredentialStorage> storage) :
     m_credential_storage(std::move(storage))
 {
 }
+
+SoftwareSigningKeys::~SoftwareSigningKeys() = default;
 
 expected<KeyReference> SoftwareSigningKeys::create_key(KeyType type)
 {
@@ -115,12 +116,10 @@ std::error_code SoftwareSigningKeys::visit_keys(SigningKeyVisitor& visitor)
         return std::error_code(); // without credential storage no keys are stored
     }
     PublicKeyDerivation derivation(*this, visitor);
-    try {
-        return m_credential_storage->visit(derivation);
-    } catch (const std::runtime_error&) {
-        // credential storage reports failures by exceptions
+    if (m_credential_storage->visit(derivation)) {
         return make_error_code(SecurityModuleError::ModuleFailure);
     }
+    return std::error_code();
 }
 
 expected<PrivateKey> SoftwareSigningKeys::export_key(const KeyReference& reference)
@@ -135,13 +134,8 @@ expected<PrivateKey> SoftwareSigningKeys::export_key(const KeyReference& referen
 
 std::error_code SoftwareSigningKeys::store_credential(const PublicKey& pub_key, const PrivateKey& priv_key)
 {
-    if (m_credential_storage) {
-        try {
-            m_credential_storage->store(pub_key, priv_key);
-        } catch (const std::runtime_error&) {
-            // credential storage reports failures by exceptions
-            return make_error_code(SecurityModuleError::ModuleFailure);
-        }
+    if (m_credential_storage && m_credential_storage->store(pub_key, priv_key)) {
+        return make_error_code(SecurityModuleError::ModuleFailure);
     }
     return {};
 }
@@ -152,20 +146,15 @@ expected<KeyReference> SoftwareSigningKeys::find_key(const PublicKey& key)
         return make_error_code(SecurityModuleError::KeyNotFound);
     }
 
-    boost::optional<PrivateKey> priv_key;
-    try {
-        priv_key = m_credential_storage->fetch(key);
-    } catch (const std::runtime_error&) {
-        // credential storage reports failures by exceptions
-        return make_error_code(SecurityModuleError::ModuleFailure);
-    }
-
+    const expected<boost::optional<PrivateKey>> priv_key = m_credential_storage->fetch(key);
     if (!priv_key) {
+        return make_error_code(SecurityModuleError::ModuleFailure);
+    } else if (!*priv_key) {
         return make_error_code(SecurityModuleError::KeyNotFound);
     }
 
     // credential storage holds signing keys only, thus any valid key is usable for signing
-    KeyReference reference = make_key_reference(*priv_key);
+    KeyReference reference = make_key_reference(**priv_key);
     if (!public_key_of(reference)) {
         return make_error_code(SecurityModuleError::ModuleFailure);
     }
@@ -193,8 +182,13 @@ expected<Signature> SoftwareSigningKeys::sign_with(const ByteBuffer& digest, con
 bool SoftwareSigningKeys::discard(const KeyReference& reference)
 {
     expected<PublicKey> pub_key = public_key_of(reference);
-    // without credential storage there are no module resources to release
-    return pub_key && (!m_credential_storage || m_credential_storage->discard(*pub_key));
+    if (!pub_key) {
+        return false;
+    } else if (!m_credential_storage) {
+        return true; // without credential storage there are no module resources to release
+    }
+    const expected<bool> discarded = m_credential_storage->discard(*pub_key);
+    return discarded.has_value() && *discarded;
 }
 
 } // namespace security

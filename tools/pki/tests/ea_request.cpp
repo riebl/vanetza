@@ -27,7 +27,7 @@ class EnrolmentRequestTest : public ::testing::Test
 {
 protected:
     EnrolmentRequestTest() :
-        m_credentials(std::make_shared<security::MemoryCredentialStorage>()), m_security(m_credentials)
+        m_security(std::make_unique<security::MemoryCredentialStorage>())
     {
     }
 
@@ -56,7 +56,6 @@ protected:
         return w;
     }
 
-    std::shared_ptr<security::MemoryCredentialStorage> m_credentials;
     OpenSslSecurityModule m_security;
     OpenSslCryptoProvider m_crypto;
 };

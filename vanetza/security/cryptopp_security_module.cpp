@@ -1,3 +1,4 @@
+#include <vanetza/security/credential_storage.hpp>
 #include <vanetza/security/cryptopp_crypto_provider.hpp>
 #include <vanetza/security/cryptopp_security_module.hpp>
 #include <vanetza/security/cryptopp_wrapper.hpp>
@@ -68,8 +69,8 @@ CryptoppSecurityModule::CryptoppSecurityModule() : SoftwareSigningKeys(nullptr)
 {
 }
 
-CryptoppSecurityModule::CryptoppSecurityModule(std::shared_ptr<CredentialStorage> storage) :
-    SoftwareSigningKeys(storage)
+CryptoppSecurityModule::CryptoppSecurityModule(std::unique_ptr<CredentialStorage> storage) :
+    SoftwareSigningKeys(std::move(storage))
 {
 }
 

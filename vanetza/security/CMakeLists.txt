@@ -4,7 +4,6 @@ add_vanetza_component(security
     backend_crypto_provider.cpp
     backend_null.cpp
     cam_ssp.cpp
-    credential_storage.cpp
     crypto_provider.cpp
     crypto_provider_verify_service.cpp
     decap_service.cpp

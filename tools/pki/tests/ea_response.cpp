@@ -156,7 +156,7 @@ class EnrolmentResponseTest : public ::testing::Test
 {
 protected:
     EnrolmentResponseTest() :
-        m_credentials(std::make_shared<security::MemoryCredentialStorage>()), m_security(m_credentials),
+        m_security(std::make_unique<security::MemoryCredentialStorage>()),
         m_ea_key(m_security.create_signing_key(KeyType::NistP256).value()),
         m_ea_certificate(build_stub_certificate(m_security.public_key(m_ea_key).value()))
     {
@@ -167,7 +167,6 @@ protected:
         return ResponseBuilder { &m_security, &m_crypto, &m_ea_certificate, &m_ea_key };
     }
 
-    std::shared_ptr<security::MemoryCredentialStorage> m_credentials;
     OpenSslSecurityModule m_security;
     OpenSslCryptoProvider m_crypto;
     KeyReference m_ea_key;

@@ -40,7 +40,7 @@ protected:
     {
         root = create_unique_test_directory("pki_unit_test_prune");
 
-        cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_shared<security::MemoryCredentialStorage>());
+        cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_unique<security::MemoryCredentialStorage>());
         cfg.crypto = std::make_shared<OpenSslCryptoProvider>();
         const auto certs_dir = root / "certs";
         cfg.root_ca = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".rca");
@@ -336,7 +336,7 @@ TEST_F(PruneTestFixture, prune_orphans_visitor_may_discard_orphans)
 
 TEST_F(PruneTestFixture, prune_orphans_fails_if_keys_cannot_be_listed)
 {
-    cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_shared<UnlistableCredentialStorage>());
+    cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_unique<UnlistableCredentialStorage>());
 
     RecordingOrphansVisitor v;
     EXPECT_THROW(prune_orphans(cfg, v), std::system_error);

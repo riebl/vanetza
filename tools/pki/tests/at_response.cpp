@@ -114,7 +114,7 @@ class AuthorizationResponseTest : public ::testing::Test
 {
 protected:
     AuthorizationResponseTest() :
-        m_credentials(std::make_shared<security::MemoryCredentialStorage>()), m_security(m_credentials),
+        m_security(std::make_unique<security::MemoryCredentialStorage>()),
         m_aa_key(m_security.create_signing_key(KeyType::NistP256).value()),
         m_aa_certificate(build_stub_certificate(m_security.public_key(m_aa_key).value()))
     {
@@ -125,7 +125,6 @@ protected:
         return AtResponseBuilder { &m_security, &m_crypto, &m_aa_certificate, &m_aa_key };
     }
 
-    std::shared_ptr<security::MemoryCredentialStorage> m_credentials;
     OpenSslSecurityModule m_security;
     OpenSslCryptoProvider m_crypto;
     KeyReference m_aa_key;

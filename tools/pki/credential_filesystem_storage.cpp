@@ -5,6 +5,7 @@
 #include <openssl/bio.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
+#include <exception>
 #include <system_error>
 
 namespace vanetza
@@ -12,21 +13,12 @@ namespace vanetza
 namespace pki
 {
 
-CredentialFilesystemStorage::CredentialFilesystemStorage(const std::filesystem::path& root) : m_root(root)
+namespace
 {
-    std::filesystem::create_directories(m_root);
-}
 
-std::filesystem::path CredentialFilesystemStorage::build_key_path(const PublicKey& key) const
+// PEM encoding by OpenSSL, throws on failures
+void write_key(const std::filesystem::path& path, const PublicKey& pub, const PrivateKey& priv)
 {
-    auto key_path = m_root / canonical_hexstring(key);
-    key_path += ".pem";
-    return key_path;
-}
-
-void CredentialFilesystemStorage::store(const PublicKey& pub, const PrivateKey& priv)
-{
-    std::filesystem::path path = build_key_path(pub);
     OpenSslPointer<BIO> out = make_owner_only_bio(path);
 
     int nid = openssl_nid(priv.type);
@@ -47,48 +39,35 @@ void CredentialFilesystemStorage::store(const PublicKey& pub, const PrivateKey& 
         "writing PEM encoded private key failed");
 }
 
-boost::optional<PrivateKey> CredentialFilesystemStorage::fetch(const PublicKey& pub)
+// PEM decoding by OpenSSL, throws on failures and keys of other type
+PrivateKey read_key(const std::filesystem::path& path, KeyType type)
 {
-    std::filesystem::path path = build_key_path(pub);
-    if (std::filesystem::is_regular_file(path)) {
-        OpenSslPointer<BIO> in { BIO_new_file(path.c_str(), "r"),
-            "could not create OpenSSL BIO to read file at " + path.string() };
-        OpenSslPointer<EVP_PKEY> key { PEM_read_bio_PrivateKey(in.raw(), nullptr, nullptr, nullptr),
-            "reading private key failed" };
+    OpenSslPointer<BIO> in { BIO_new_file(path.c_str(), "r"),
+        "could not create OpenSSL BIO to read file at " + path.string() };
+    OpenSslPointer<EVP_PKEY> key { PEM_read_bio_PrivateKey(in.raw(), nullptr, nullptr, nullptr),
+        "reading private key failed" };
 
-        int pub_nid = openssl_nid(pub.type);
-        const EC_KEY* ec_key = EVP_PKEY_get0_EC_KEY(key.raw());
-        if (!ec_key) {
-            throw std::runtime_error("key is not an EC key");
-        }
-        const EC_GROUP* ec_group = EC_KEY_get0_group(ec_key);
-        if (!ec_group) {
-            throw std::runtime_error("EC group is not set");
-        }
-        int key_nid = EC_GROUP_get_curve_name(ec_group);
-        if (pub_nid != key_nid) {
-            throw std::runtime_error("private key has different type than public key");
-        }
-
-        PrivateKey priv;
-        priv.type = pub.type;
-        const BIGNUM* bn_priv = EC_KEY_get0_private_key(ec_key);
-        // keep leading zeros: the key has the length of its key type like generate_private_key()
-        priv.key = make_buffer(bn_priv, security::key_length(priv.type));
-        return priv;
+    int pub_nid = openssl_nid(type);
+    const EC_KEY* ec_key = EVP_PKEY_get0_EC_KEY(key.raw());
+    if (!ec_key) {
+        throw std::runtime_error("key is not an EC key");
+    }
+    const EC_GROUP* ec_group = EC_KEY_get0_group(ec_key);
+    if (!ec_group) {
+        throw std::runtime_error("EC group is not set");
+    }
+    int key_nid = EC_GROUP_get_curve_name(ec_group);
+    if (pub_nid != key_nid) {
+        throw std::runtime_error("private key has different type than public key");
     }
 
-    return boost::none;
+    PrivateKey priv;
+    priv.type = type;
+    const BIGNUM* bn_priv = EC_KEY_get0_private_key(ec_key);
+    // keep leading zeros: the key has the length of its key type like generate_private_key()
+    priv.key = make_buffer(bn_priv, security::key_length(priv.type));
+    return priv;
 }
-
-bool CredentialFilesystemStorage::discard(const PublicKey& key)
-{
-    std::error_code ec;
-    return std::filesystem::remove(build_key_path(key), ec);
-}
-
-namespace
-{
 
 /**
  * \brief Accept "02"|"03" prefix + 64 hex (P-256) or 96 hex (P-384) chars.
@@ -114,36 +93,82 @@ bool is_valid_canonical_hex_stem(const std::string& stem)
 
 } // namespace
 
-std::filesystem::path CredentialFilesystemStorage::build_key_path(const std::string& canonical_hex) const
+CredentialFilesystemStorage::CredentialFilesystemStorage(const std::filesystem::path& root) : m_root(root)
 {
-    auto p = m_root / canonical_hex;
-    p += ".pem";
-    return p;
+    std::filesystem::create_directories(m_root);
 }
 
-std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const
+std::filesystem::path CredentialFilesystemStorage::build_key_path(const PublicKey& key) const
 {
-    for (const std::filesystem::directory_entry& e : std::filesystem::directory_iterator(m_root)) {
-        if (e.path().extension() == ".pem" && std::filesystem::is_regular_file(e.path()) &&
-            is_valid_canonical_hex_stem(e.path().stem().string())) {
-            // files not holding a private key are skipped like unknown files
-            if (boost::optional<PrivateKey> key = parse_pem_private_key(read(e.path()))) {
-                visitor.visit(*key);
-            }
-        }
+    auto key_path = m_root / canonical_hexstring(key);
+    key_path += ".pem";
+    return key_path;
+}
+
+std::error_code CredentialFilesystemStorage::store(const PublicKey& pub, const PrivateKey& priv)
+{
+    if (canonical_hexstring(pub).empty()) {
+        return std::make_error_code(std::errc::invalid_argument);
+    }
+    try {
+        write_key(build_key_path(pub), pub, priv);
+    } catch (const std::exception&) {
+        return std::make_error_code(std::errc::io_error);
     }
     return std::error_code();
 }
 
-expected<bool> CredentialFilesystemStorage::discard(const std::string& canonical_hex)
+expected<boost::optional<PrivateKey>> CredentialFilesystemStorage::fetch(const PublicKey& pub)
 {
-    std::error_code ec;
-    return std::filesystem::remove(build_key_path(canonical_hex), ec);
+    const std::filesystem::path path = build_key_path(pub);
+    std::error_code error;
+    if (!std::filesystem::exists(path, error)) {
+        return error ? expected<boost::optional<PrivateKey>>(error) : boost::optional<PrivateKey>();
+    }
+    try {
+        return boost::optional<PrivateKey>(read_key(path, pub.type));
+    } catch (const std::exception&) {
+        return std::make_error_code(std::errc::io_error);
+    }
 }
 
-expected<bool> CredentialFilesystemStorage::contains(const std::string& canonical_hex) const
+expected<bool> CredentialFilesystemStorage::discard(const PublicKey& key)
 {
-    return std::filesystem::is_regular_file(build_key_path(canonical_hex));
+    std::error_code error;
+    const bool removed = std::filesystem::remove(build_key_path(key), error);
+    if (error) {
+        return error;
+    }
+    return removed;
+}
+
+std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const
+{
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(m_root, error), end; !error && it != end; it.increment(error)) {
+        const std::filesystem::path& path = it->path();
+        if (path.extension() != ".pem" || !is_valid_canonical_hex_stem(path.stem().string())) {
+            continue;
+        }
+        std::error_code status_error;
+        if (!std::filesystem::is_regular_file(path, status_error)) {
+            if (status_error) {
+                return status_error;
+            }
+            continue;
+        }
+        boost::optional<PrivateKey> key;
+        try {
+            key = parse_pem_private_key(read(path));
+        } catch (const std::exception&) {
+            return std::make_error_code(std::errc::io_error);
+        }
+        // files not holding a private key are skipped like unknown files
+        if (key) {
+            visitor.visit(*key);
+        }
+    }
+    return error;
 }
 
 } // namespace pki

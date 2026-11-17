@@ -17,8 +17,7 @@ protected:
         ERR_clear_error();
     }
 
-    std::shared_ptr<MemoryCredentialStorage> credentials = std::make_shared<MemoryCredentialStorage>();
-    OpenSslSecurityModule security { credentials };
+    OpenSslSecurityModule security { std::make_unique<MemoryCredentialStorage>() };
 };
 
 namespace

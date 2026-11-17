@@ -24,9 +24,9 @@ public:
 
     /**
      * Create module storing its created keys permanently
-     * \param storage credential storage
+     * \param storage credential storage owned by this module
      */
-    explicit OpenSslSecurityModule(std::shared_ptr<CredentialStorage> storage);
+    explicit OpenSslSecurityModule(std::unique_ptr<CredentialStorage> storage);
 
     expected<Aes128Key> generate_aes_key() override;
     expected<HmacKey> generate_hmac_key() override;

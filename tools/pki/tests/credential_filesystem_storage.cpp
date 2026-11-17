@@ -68,9 +68,9 @@ TEST_F(CredentialFilesystemStorageTest, store_and_fetch)
     const std::string filename = "025480D4569E504D8E1A14CC0ED7EAD0CF1349B884A9B79BE52F4A4CE162A375E4.pem";
     std::filesystem::remove(root / filename);
     EXPECT_FALSE(std::filesystem::is_regular_file(root / filename));
-    EXPECT_FALSE(storage.fetch(pub));
-    storage.store(pub, priv);
-    boost::optional<PrivateKey> fetched = storage.fetch(pub);
+    EXPECT_FALSE(storage.fetch(pub).value());
+    ASSERT_FALSE(storage.store(pub, priv));
+    boost::optional<PrivateKey> fetched = storage.fetch(pub).value();
     ASSERT_TRUE(fetched);
     EXPECT_EQ(priv.type, fetched->type);
     EXPECT_EQ(priv.key, fetched->key);
@@ -123,23 +123,33 @@ TEST_F(CredentialFilesystemStorageTest, visit_on_empty_directory)
     EXPECT_TRUE(collector.scalars.empty());
 }
 
-TEST_F(CredentialFilesystemStorageTest, discard_by_name_removes_file)
+TEST_F(CredentialFilesystemStorageTest, discard_reports_whether_key_was_removed)
 {
-    std::filesystem::create_directories(root);
-    const std::string stem = "030000000000000000000000000000000000000000000000000000000000000000";
-    std::ofstream(root / (stem + ".pem")).put('x');
-    ASSERT_TRUE(std::filesystem::is_regular_file(root / (stem + ".pem")));
-
     CredentialFilesystemStorage storage(root);
-    EXPECT_TRUE(storage.discard(stem).value());
-    EXPECT_FALSE(std::filesystem::is_regular_file(root / (stem + ".pem")));
+    const PrivateKey priv = generate_private_key(KeyType::NistP256);
+    const PublicKey pub = derive_public_key(priv);
+    ASSERT_FALSE(storage.store(pub, priv));
+
+    EXPECT_TRUE(storage.discard(pub).value());
+    EXPECT_FALSE(storage.fetch(pub).value());
+    EXPECT_FALSE(storage.discard(pub).value());
 }
 
-TEST_F(CredentialFilesystemStorageTest, discard_by_name_returns_false_for_unknown)
+TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)
 {
-    std::filesystem::create_directories(root);
     CredentialFilesystemStorage storage(root);
-    EXPECT_FALSE(storage.discard("020000000000000000000000000000000000000000000000000000000000000000").value());
+    const PublicKey pub = derive_public_key(generate_private_key(KeyType::NistP256));
+    std::ofstream(root / (vanetza::security::canonical_hexstring(pub) + ".pem")) << "no PEM content";
+
+    EXPECT_TRUE(storage.fetch(pub).has_error());
+}
+
+TEST_F(CredentialFilesystemStorageTest, malformed_public_key_is_invalid_argument)
+{
+    CredentialFilesystemStorage storage(root);
+    PublicKey truncated = derive_public_key(generate_private_key(KeyType::NistP256));
+    truncated.x.pop_back();
+    EXPECT_EQ(std::errc::invalid_argument, storage.store(truncated, generate_private_key(KeyType::NistP256)));
 }
 
 TEST_F(CredentialFilesystemStorageTest, fetch_keeps_leading_zeros)
@@ -154,8 +164,8 @@ TEST_F(CredentialFilesystemStorageTest, fetch_keeps_leading_zeros)
 
         for (const PrivateKey& key : { priv, leading_zero }) {
             const PublicKey pub = derive_public_key(key);
-            storage.store(pub, key);
-            boost::optional<PrivateKey> fetched = storage.fetch(pub);
+            ASSERT_FALSE(storage.store(pub, key));
+            boost::optional<PrivateKey> fetched = storage.fetch(pub).value();
             ASSERT_TRUE(fetched);
             EXPECT_EQ(key.type, fetched->type);
             EXPECT_EQ(key.key, fetched->key);

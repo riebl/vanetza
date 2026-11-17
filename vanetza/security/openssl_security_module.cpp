@@ -1,3 +1,4 @@
+#include <vanetza/security/credential_storage.hpp>
 #include <vanetza/security/ecies.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/openssl_crypto_provider.hpp>
@@ -113,7 +114,8 @@ OpenSslSecurityModule::OpenSslSecurityModule() : SoftwareSigningKeys(nullptr)
 {
 }
 
-OpenSslSecurityModule::OpenSslSecurityModule(std::shared_ptr<CredentialStorage> cred) : SoftwareSigningKeys(cred)
+OpenSslSecurityModule::OpenSslSecurityModule(std::unique_ptr<CredentialStorage> storage) :
+    SoftwareSigningKeys(std::move(storage))
 {
 }
 

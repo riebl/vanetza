@@ -20,9 +20,17 @@ protected:
         ASSERT_TRUE(security) << GetParam() << " security module is not built in";
     }
 
-    std::unique_ptr<SecurityModule> create_module(std::shared_ptr<CredentialStorage> storage)
+    std::unique_ptr<SecurityModule> create_module(std::unique_ptr<CredentialStorage> storage)
     {
-        return create_software_security_module(GetParam(), storage);
+        return create_software_security_module(GetParam(), std::move(storage));
+    }
+
+    // module owning a storage which tests observe
+    std::unique_ptr<SecurityModule> create_observed_module()
+    {
+        auto storage = std::make_unique<MemoryCredentialStorage>();
+        credentials = storage.get();
+        return create_module(std::move(storage));
     }
 
     // import of a private key by the module's signing key import feature
@@ -51,8 +59,8 @@ protected:
         }
     }
 
-    std::shared_ptr<MemoryCredentialStorage> credentials = std::make_shared<MemoryCredentialStorage>();
-    std::unique_ptr<SecurityModule> security = create_module(credentials);
+    MemoryCredentialStorage* credentials = nullptr; // owned by security
+    std::unique_ptr<SecurityModule> security = create_observed_module();
 };
 
 namespace
@@ -155,7 +163,7 @@ TEST_P(SoftwareSigningKeysTest, created_signing_key_is_stored)
     ASSERT_TRUE(key.has_value());
     expected<PublicKey> public_key = security->public_key(*key);
     ASSERT_TRUE(public_key.has_value());
-    boost::optional<PrivateKey> stored = credentials->fetch(*public_key);
+    boost::optional<PrivateKey> stored = credentials->fetch(*public_key).value();
     ASSERT_TRUE(stored);
     EXPECT_EQ(KeyType::NistP256, stored->type);
     EXPECT_EQ(ByteBuffer(key->data.begin() + 1, key->data.end()), stored->key);
@@ -167,9 +175,9 @@ TEST_P(SoftwareSigningKeysTest, discarded_key_is_removed_from_storage)
     ASSERT_TRUE(key.has_value());
     expected<PublicKey> public_key = security->public_key(*key);
     ASSERT_TRUE(public_key.has_value());
-    ASSERT_TRUE(credentials->fetch(*public_key));
+    ASSERT_TRUE(credentials->fetch(*public_key).value());
     EXPECT_TRUE(security->discard_key(*key));
-    EXPECT_FALSE(credentials->fetch(*public_key));
+    EXPECT_FALSE(credentials->fetch(*public_key).value());
 }
 
 TEST_P(SoftwareSigningKeysTest, malformed_key_reference_cannot_be_discarded)
@@ -235,7 +243,7 @@ TEST_P(SoftwareSigningKeysTest, imported_key_is_stored)
     ASSERT_TRUE(reference.has_value()) << reference.error().message();
     expected<PublicKey> public_key = security->public_key(*reference);
     ASSERT_TRUE(public_key.has_value());
-    boost::optional<PrivateKey> stored = credentials->fetch(*public_key);
+    boost::optional<PrivateKey> stored = credentials->fetch(*public_key).value();
     ASSERT_TRUE(stored);
     EXPECT_EQ(KeyType::BrainpoolP384r1, stored->type);
     EXPECT_EQ(bp384_scalar, stored->key);

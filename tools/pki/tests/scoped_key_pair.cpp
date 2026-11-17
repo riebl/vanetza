@@ -17,7 +17,7 @@ protected:
         public_key = security.public_key(key).value();
     }
 
-    OpenSslSecurityModule security { std::make_shared<MemoryCredentialStorage>() };
+    OpenSslSecurityModule security { std::make_unique<MemoryCredentialStorage>() };
     KeyReference key;
     PublicKey public_key;
 };

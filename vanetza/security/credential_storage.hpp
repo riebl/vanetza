@@ -4,9 +4,7 @@
 #include <vanetza/security/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <boost/optional/optional.hpp>
-#include <string>
 #include <system_error>
-#include <utility>
 
 namespace vanetza
 {
@@ -16,8 +14,7 @@ namespace security
 /**
  * \brief Permanent storage of private keys looked up by their public keys.
  *
- * Storing, fetching, discarding by public key and visiting are mandatory,
- * housekeeping by canonical-hex name is optional.
+ * Failures of the storage medium are reported by return values, not by exceptions.
  */
 class CredentialStorage
 {
@@ -32,63 +29,22 @@ public:
     };
 
     virtual ~CredentialStorage() = default;
-    virtual void store(const PublicKey&, const PrivateKey&) = 0;
-    virtual boost::optional<PrivateKey> fetch(const PublicKey&) = 0;
-    virtual bool discard(const PublicKey&) = 0;
+
+    /// \brief Store a private key, replacing one stored for the same public key.
+    /// \return error, e.g. std::errc::invalid_argument for a malformed public key
+    virtual std::error_code store(const PublicKey&, const PrivateKey&) = 0;
+
+    /// \brief Fetch the private key stored for a public key.
+    /// \return private key, none if not stored, or error
+    virtual expected<boost::optional<PrivateKey>> fetch(const PublicKey&) = 0;
+
+    /// \brief Discard the private key stored for a public key.
+    /// \return true if a key has been removed, false if none is stored, or error
+    virtual expected<bool> discard(const PublicKey&) = 0;
 
     /// \brief Visit every stored private key; visitor must not modify this storage.
     /// \return error, e.g. of reading a storage medium
     virtual std::error_code visit(Visitor& visitor) const = 0;
-
-    /// \brief Discard a credential by its canonical-hex name; returns true iff one was removed.
-    /// \return result or error, std::errc::operation_not_supported unless implemented
-    virtual expected<bool> discard(const std::string& canonical_hex);
-
-    /// \brief Existence check by canonical-hex name; cheap, no key parsing.
-    /// \return result or error, std::errc::operation_not_supported unless implemented
-    virtual expected<bool> contains(const std::string& canonical_hex) const;
-};
-
-/**
- * \brief RAII handle that discards a credential on destruction unless commit() was called.
- *
- * Use to bind a freshly generated key to the lifetime of a protocol step:
- * store now, drop the key if anything throws before the step succeeds.
- */
-class ScopedCredential
-{
-public:
-    ScopedCredential(CredentialStorage& storage, PublicKey pub) : m_storage(&storage), m_public_key(std::move(pub))
-    {
-    }
-
-    ScopedCredential(CredentialStorage& storage, PublicKey pub, const PrivateKey& priv) : ScopedCredential(storage, pub)
-    {
-        m_storage->store(m_public_key, priv);
-    }
-
-    ~ScopedCredential()
-    {
-        if (m_storage) {
-            m_storage->discard(m_public_key);
-        }
-    }
-
-    // no copy
-    ScopedCredential(const ScopedCredential&) = delete;
-    ScopedCredential& operator=(const ScopedCredential&) = delete;
-    // no move
-    ScopedCredential(ScopedCredential&&) = delete;
-    ScopedCredential& operator=(ScopedCredential&&) = delete;
-
-    void commit()
-    {
-        m_storage = nullptr;
-    }
-
-private:
-    CredentialStorage* m_storage = nullptr;
-    PublicKey m_public_key;
 };
 
 } // namespace security

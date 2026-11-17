@@ -33,7 +33,7 @@ class AuthorizationRequestTest : public ::testing::Test
 {
 protected:
     AuthorizationRequestTest() :
-        m_credentials(std::make_shared<security::MemoryCredentialStorage>()), m_security(m_credentials)
+        m_security(std::make_unique<security::MemoryCredentialStorage>())
     {
         // EA / AA need both verification and encryption keys; EC needs only verification.
         PublicKey ea_verify = derive_public_key(generate_private_key(KeyType::NistP256));
@@ -90,7 +90,6 @@ protected:
         return response;
     }
 
-    std::shared_ptr<security::MemoryCredentialStorage> m_credentials;
     OpenSslSecurityModule m_security;
     OpenSslCryptoProvider m_crypto;
     PrivateKey m_ea_encryption_key;
