@@ -1,12 +1,13 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/manual_runtime.hpp>
 #include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/null_crypto_provider.hpp>
 #include <vanetza/security/v3/identity_manager.hpp>
 #include <vanetza/security/v3/memory_authorization_ticket_pool.hpp>
-#include <vanetza/security/v3/naive_certificate_provider.hpp>
 #include <gtest/gtest.h>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -64,21 +65,31 @@ protected:
         }
     }
 
-    // adds a new authorization ticket to the pool
+    // adds a new authorization ticket valid now to the pool
     HashedId8 add_ticket()
     {
-        const v3::Certificate ticket = certificates.generate_authorization_ticket();
+        return add_ticket_valid_from(runtime.now() - std::chrono::hours(1));
+    }
+
+    // adds a new authorization ticket valid for 168 hours from start to the pool
+    HashedId8 add_ticket_valid_from(Clock::time_point start)
+    {
+        const v3::Certificate ticket = v3::make_authorization_ticket(next_ticket_key(), start);
         EXPECT_TRUE(pool.add(v3::Credential { ticket, KeyReference {} }));
         return ticket.calculate_digest(*crypto).value();
     }
 
-    // adds a ticket generated at given offset, i.e. its validity is shifted by that offset
-    void add_ticket_shifted(Clock::duration offset)
+    // distinct key of each ticket, thus each ticket has its own digest
+    PublicKey next_ticket_key()
     {
-        const Clock::time_point now = runtime.now();
-        runtime.reset(now + offset);
-        add_ticket();
-        runtime.reset(now);
+        PublicKey key;
+        key.type = KeyType::NistP256;
+        key.compression = KeyCompression::Y0;
+        key.x.assign(32, 0x00);
+        key.x[30] = static_cast<std::uint8_t>(m_tickets >> 8);
+        key.x[31] = static_cast<std::uint8_t>(m_tickets);
+        ++m_tickets;
+        return key;
     }
 
     // starts the identity manager with the tickets added so far
@@ -93,10 +104,12 @@ protected:
     }
 
     ManualRuntime runtime { Clock::at("2024-08-12 11:30") };
-    v3::NaiveCertificateProvider certificates { runtime };
     std::unique_ptr<CryptoProvider> crypto = create_crypto_provider();
     v3::MemoryAuthorizationTicketPool pool { crypto ? *crypto : NullCryptoProvider::instance() };
     std::unique_ptr<v3::IdentityManager> identities;
+
+private:
+    unsigned m_tickets = 0;
 };
 
 } // namespace
@@ -111,8 +124,8 @@ TEST_F(IdentityManagerTest, pseudonym_is_selected_at_start)
 
 TEST_F(IdentityManagerTest, only_tickets_valid_now_are_selected)
 {
-    add_ticket_shifted(-std::chrono::hours(24)); // expired
-    add_ticket_shifted(std::chrono::hours(24)); // not yet valid
+    add_ticket_valid_from(runtime.now() - std::chrono::hours(169)); // expired
+    add_ticket_valid_from(runtime.now() + std::chrono::hours(1)); // not yet valid
     start();
     EXPECT_EQ(nullptr, identities->current_pseudonym());
 
@@ -134,7 +147,7 @@ TEST_F(IdentityManagerTest, current_pseudonym_does_not_sign_unpermitted_applicat
 {
     add_ticket();
     start();
-    // tickets of NaiveCertificateProvider do not permit CRL
+    // tickets permit DEN only
     EXPECT_EQ(nullptr, identities->signing_credential(aid::CRL));
 }
 
