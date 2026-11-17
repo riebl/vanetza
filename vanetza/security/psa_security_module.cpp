@@ -406,6 +406,33 @@ bool PsaSecurityModule::discard_key(const KeyReference& reference)
     return is_probed(m_layout, *id, canonical_hexstring(*public_key)) && psa_destroy_key(*id) == PSA_SUCCESS;
 }
 
+std::error_code PsaSecurityModule::visit_signing_keys(SigningKeyVisitor& visitor)
+{
+    const std::error_code error = psa::initialization_error();
+    if (error) {
+        return error;
+    }
+
+    // keys of this module are stored at their public key's probed identifiers, foreign keys are skipped
+    for (std::uint32_t offset = 0; offset < m_layout.size; ++offset) {
+        const psa_key_id_t id = m_layout.base + offset;
+        const expected<KeyType> type = signing_key_type(id, SecurityModuleError::KeyNotFound);
+        if (!type) {
+            if (type.error() == SecurityModuleError::KeyNotFound) {
+                continue; // free identifier or key of other purpose
+            }
+            return type.error();
+        }
+        const expected<PublicKey> public_key = export_public_key(id, *type);
+        if (!public_key) {
+            return public_key.error();
+        } else if (is_probed(m_layout, id, canonical_hexstring(*public_key))) {
+            visitor.visit(psa::key_reference(id), *public_key);
+        }
+    }
+    return std::error_code();
+}
+
 expected<Aes128Key> PsaSecurityModule::generate_aes_key()
 {
     const std::error_code error = psa::initialization_error();

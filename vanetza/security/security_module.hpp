@@ -24,6 +24,15 @@ namespace security
 
 class CredentialStorage;
 
+class SigningKeyVisitor
+{
+public:
+    virtual ~SigningKeyVisitor() = default;
+
+    /// \brief Visit a stored signing key by its reference and public key.
+    virtual void visit(const KeyReference&, const PublicKey&) = 0;
+};
+
 class SecurityModule
 {
 public:
@@ -65,6 +74,13 @@ public:
      * \return false if releasing resources failed
      */
     virtual bool discard_key(const KeyReference& key) = 0;
+
+    /**
+     * Visit all stored signing keys, e.g. to find keys no longer needed
+     * \param visitor must not modify this module, e.g. discard keys only after visiting
+     * \return error, see SecurityModuleError for conditions; a module without key storage visits no keys
+     */
+    virtual std::error_code visit_signing_keys(SigningKeyVisitor& visitor) = 0;
 
     /**
      * Generate a random AES key, e.g. a session key for a request to a PKI authority

@@ -16,6 +16,7 @@ namespace security
 {
 
 class CredentialStorage;
+class SigningKeyVisitor;
 
 /**
  * Signing keys of a SecurityModule held in software, i.e. key references contain the private keys
@@ -42,6 +43,9 @@ protected:
 
     // implementation of SigningKeyExport
     expected<PrivateKey> export_key(const KeyReference&);
+
+    // implementation of SecurityModule's key listing
+    std::error_code visit_keys(SigningKeyVisitor&);
 
 private:
     std::error_code store_credential(const PublicKey&, const PrivateKey&);

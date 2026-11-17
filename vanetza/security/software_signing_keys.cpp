@@ -1,5 +1,6 @@
 #include <vanetza/security/credential_storage.hpp>
 #include <vanetza/security/security_module_error.hpp>
+#include <vanetza/security/security_module.hpp>
 #include <vanetza/security/software_signing_keys.hpp>
 #include <stdexcept>
 #include <utility>
@@ -87,6 +88,39 @@ expected<KeyReference> SoftwareSigningKeys::import_key(const PrivateKey& key)
         return error;
     }
     return make_key_reference(key);
+}
+
+std::error_code SoftwareSigningKeys::visit_keys(SigningKeyVisitor& visitor)
+{
+    // references stored private keys along with their public keys, unusable ones are skipped like find_key does
+    class PublicKeyDerivation : public CredentialStorage::Visitor
+    {
+    public:
+        PublicKeyDerivation(SoftwareSigningKeys& keys, SigningKeyVisitor& visitor) : m_keys(keys), m_visitor(visitor) {}
+
+        void visit(const PrivateKey& key) override
+        {
+            const expected<PublicKey> public_key = m_keys.derive_public_key(key);
+            if (public_key) {
+                m_visitor.visit(make_key_reference(key), *public_key);
+            }
+        }
+
+    private:
+        SoftwareSigningKeys& m_keys;
+        SigningKeyVisitor& m_visitor;
+    };
+
+    if (!m_credential_storage) {
+        return std::error_code(); // without credential storage no keys are stored
+    }
+    PublicKeyDerivation derivation(*this, visitor);
+    try {
+        return m_credential_storage->visit(derivation);
+    } catch (const std::runtime_error&) {
+        // credential storage reports failures by exceptions
+        return make_error_code(SecurityModuleError::ModuleFailure);
+    }
 }
 
 expected<PrivateKey> SoftwareSigningKeys::export_key(const KeyReference& reference)

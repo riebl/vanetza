@@ -9,6 +9,7 @@
 #include <vanetza/security/signing_key_export.hpp>
 #include <gtest/gtest.h>
 #include <psa/crypto.h>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -63,6 +64,19 @@ bool exists(psa_key_id_t id)
     psa_reset_key_attributes(&attributes);
     return found;
 }
+
+class CanonicalNameCollector : public SigningKeyVisitor
+{
+public:
+    void visit(const KeyReference& reference, const PublicKey& key) override
+    {
+        names.insert(canonical_hexstring(key));
+        references.insert(reference.data);
+    }
+
+    std::set<std::string> names;
+    std::set<ByteBuffer> references;
+};
 
 // uncompressed form of a public key, e.g. as carried by some certificates
 PublicKey uncompressed(const PublicKey& key)
@@ -414,6 +428,55 @@ TEST_F(PsaSecurityModuleTest, key_beyond_its_probes_is_not_discarded)
     EXPECT_FALSE(module.discard_key(psa::key_reference(foreign)));
     EXPECT_TRUE(exists(foreign));
     EXPECT_EQ(PSA_SUCCESS, psa_destroy_key(foreign));
+}
+
+TEST_F(PsaSecurityModuleTest, stored_keys_are_listed)
+{
+    const PsaKeyIdLayout layout { 0x3E000000, 64, 16 };
+    PsaSecurityModule module { layout };
+    ScopedKeyPair created { module, module.create_signing_key(KeyType::BrainpoolP256r1).value() };
+    ScopedKeyPair imported { module, module.import_signing_key(p256_private_key()).value() };
+
+    CanonicalNameCollector collector;
+    ASSERT_FALSE(module.visit_signing_keys(collector));
+    const std::set<std::string> expected = { canonical_hexstring(module.public_key(created.reference()).value()),
+        canonical_hexstring(module.public_key(imported.reference()).value()) };
+    EXPECT_EQ(expected, collector.names);
+    EXPECT_EQ((std::set<ByteBuffer> { created.reference().data, imported.reference().data }), collector.references);
+}
+
+TEST_F(PsaSecurityModuleTest, foreign_keys_are_not_listed)
+{
+    const PsaKeyIdLayout layout { 0x3E000000, 64, 16 };
+    PsaSecurityModule module { layout };
+    ScopedKeyPair imported { module, module.import_signing_key(p256_private_key()).value() };
+    const psa_key_id_t home = psa::key_id(imported.reference()).value();
+    const PublicKey public_key = module.public_key(imported.reference()).value();
+    ASSERT_TRUE(module.discard_key(imported.reference()));
+
+    // the same key stored by another PSA user beyond its probed identifiers, and a key of another purpose
+    const psa_key_id_t outside = layout.base + (home - layout.base + 32) % layout.size;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_id(&attributes, outside);
+    psa_set_key_type(&attributes, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
+    psa_set_key_bits(&attributes, 256);
+    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_HASH);
+    psa_set_key_algorithm(&attributes, PSA_ALG_ECDSA_ANY);
+    const PrivateKey key = p256_private_key();
+    psa_key_id_t foreign = PSA_KEY_ID_NULL;
+    ASSERT_EQ(PSA_SUCCESS, psa_import_key(&attributes, key.key.data(), key.key.size(), &foreign));
+    psa_set_key_id(&attributes, home);
+    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DERIVE);
+    psa_set_key_algorithm(&attributes, PSA_ALG_ECDH);
+    psa_key_id_t other_purpose = PSA_KEY_ID_NULL;
+    ASSERT_EQ(PSA_SUCCESS, psa_generate_key(&attributes, &other_purpose));
+
+    CanonicalNameCollector collector;
+    ASSERT_FALSE(module.visit_signing_keys(collector));
+    EXPECT_EQ(0u, collector.names.count(canonical_hexstring(public_key)));
+    EXPECT_TRUE(collector.names.empty());
+    EXPECT_EQ(PSA_SUCCESS, psa_destroy_key(foreign));
+    EXPECT_EQ(PSA_SUCCESS, psa_destroy_key(other_purpose));
 }
 
 TEST_F(PsaSecurityModuleTest, malformed_private_key_cannot_be_imported)

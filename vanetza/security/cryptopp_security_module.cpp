@@ -157,6 +157,11 @@ expected<PrivateKey> CryptoppSecurityModule::export_signing_key(const KeyReferen
     return export_key(reference);
 }
 
+std::error_code CryptoppSecurityModule::visit_signing_keys(SigningKeyVisitor& visitor)
+{
+    return visit_keys(visitor);
+}
+
 expected<PrivateKey> CryptoppSecurityModule::generate_private_key(KeyType type)
 {
     const CryptoPP::DL_GroupParameters_EC<CryptoPP::ECP> group { cryptopp::get_oid(type) };

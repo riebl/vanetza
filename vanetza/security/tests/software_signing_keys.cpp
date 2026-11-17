@@ -4,6 +4,7 @@
 #include <vanetza/security/tests/implementations.hpp>
 #include <gtest/gtest.h>
 #include <memory>
+#include <set>
 #include <string>
 
 using vanetza::ByteBuffer;
@@ -315,6 +316,57 @@ TEST_P(SoftwareSigningKeysTest, builtin_module_without_dependencies_stores_no_ke
     expected<KeyReference> created = module->create_signing_key(KeyType::NistP256);
     ASSERT_TRUE(created.has_value()) << created.error().message();
     EXPECT_FALSE(module->find_signing_key(module->public_key(*created).value()).has_value());
+}
+
+namespace
+{
+
+class CanonicalNameCollector : public SigningKeyVisitor
+{
+public:
+    void visit(const KeyReference& reference, const PublicKey& key) override
+    {
+        names.insert(canonical_hexstring(key));
+        references.insert(reference.data);
+    }
+
+    std::set<std::string> names;
+    std::set<ByteBuffer> references;
+};
+
+} // namespace
+
+TEST_P(SoftwareSigningKeysTest, stored_keys_are_listed)
+{
+    const KeyReference created = security->create_signing_key(KeyType::BrainpoolP256r1).value();
+    const KeyReference imported = import(KeyType::NistP256, p256_scalar).value();
+
+    CanonicalNameCollector collector;
+    ASSERT_FALSE(security->visit_signing_keys(collector));
+    const std::set<std::string> expected = { canonical_hexstring(security->public_key(created).value()),
+        canonical_hexstring(security->public_key(imported).value()) };
+    EXPECT_EQ(expected, collector.names);
+    EXPECT_EQ((std::set<ByteBuffer> { created.data, imported.data }), collector.references);
+}
+
+TEST_P(SoftwareSigningKeysTest, unusable_stored_key_is_not_listed)
+{
+    PublicKey public_key = security->public_key(make_reference(KeyType::NistP256, p256_scalar)).value();
+    credentials->store(public_key, PrivateKey { KeyType::NistP256, ByteBuffer(32, 0x00) });
+
+    CanonicalNameCollector collector;
+    ASSERT_FALSE(security->visit_signing_keys(collector));
+    EXPECT_TRUE(collector.names.empty());
+}
+
+TEST_P(SoftwareSigningKeysTest, module_without_storage_lists_no_keys)
+{
+    std::unique_ptr<SecurityModule> module = create_module(nullptr);
+    ASSERT_TRUE(module->create_signing_key(KeyType::NistP256).has_value());
+
+    CanonicalNameCollector collector;
+    ASSERT_FALSE(module->visit_signing_keys(collector));
+    EXPECT_TRUE(collector.names.empty());
 }
 
 INSTANTIATE_TEST_SUITE_P(Implementations, SoftwareSigningKeysTest,

@@ -46,6 +46,7 @@ public:
     expected<PublicKey> public_key(const KeyReference&) override;
     expected<Signature> sign(const ByteBuffer& digest, const KeyReference&) override;
     bool discard_key(const KeyReference&) override;
+    std::error_code visit_signing_keys(SigningKeyVisitor&) override;
     expected<KeyReference> import_signing_key(const PrivateKey&) override;
 
     expected<Aes128Key> generate_aes_key() override;
