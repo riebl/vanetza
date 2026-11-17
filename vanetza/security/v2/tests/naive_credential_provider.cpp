@@ -158,9 +158,9 @@ TEST_F(NaiveCredentialProviderTest, keys_are_discarded_with_provider)
     }
 
     // a module storing its keys reveals the keys not discarded yet
-    struct CountingVisitor : public CredentialVisitor
+    struct CountingVisitor : public CredentialStorage::Visitor
     {
-        void visit(const std::string&) override { ++count; }
+        void visit(const PrivateKey&) override { ++count; }
         std::size_t count = 0;
     };
     auto storage = std::make_shared<MemoryCredentialStorage>();

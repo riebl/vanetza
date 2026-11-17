@@ -290,12 +290,12 @@ private:
 };
 
 // Collects the canonical-hex name of every stored credential.
-class CredentialNameCollector : public CredentialVisitor
+class CredentialNameCollector : public CredentialStorage::Visitor
 {
 public:
-    void visit(const std::string& canonical_hex) override
+    void visit(const PrivateKey& key) override
     {
-        names.push_back(canonical_hex);
+        names.push_back(security::canonical_hexstring(derive_public_key(key)));
     }
 
     std::vector<std::string> names;

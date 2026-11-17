@@ -15,27 +15,12 @@ public:
     void store(const PublicKey&, const PrivateKey&) override {}
     boost::optional<PrivateKey> fetch(const PublicKey&) override { return boost::none; }
     bool discard(const PublicKey&) override { return false; }
-};
-
-class CountingVisitor : public CredentialVisitor
-{
-public:
-    void visit(const std::string&) override { ++count; }
-
-    unsigned count = 0;
+    std::error_code visit(Visitor&) const override { return {}; }
 };
 
 const std::string name = "030000000000000000000000000000000000000000000000000000000000000000";
 
 } // namespace
-
-TEST(CredentialStorage, visit_is_unsupported_by_default)
-{
-    MandatoryOnlyStorage storage;
-    CountingVisitor visitor;
-    EXPECT_EQ(std::errc::operation_not_supported, storage.visit(visitor));
-    EXPECT_EQ(0, visitor.count);
-}
 
 TEST(CredentialStorage, discard_by_name_is_unsupported_by_default)
 {

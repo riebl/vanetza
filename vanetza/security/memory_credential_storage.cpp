@@ -34,11 +34,11 @@ bool MemoryCredentialStorage::discard(const PublicKey& pub)
     return m_credentials.erase(canonical_hexstring(pub)) > 0;
 }
 
-std::error_code MemoryCredentialStorage::visit(CredentialVisitor& visitor) const
+std::error_code MemoryCredentialStorage::visit(Visitor& visitor) const
 {
     const unsigned modifications = m_modifications;
     for (const auto& credential : m_credentials) {
-        visitor.visit(credential.first);
+        visitor.visit(credential.second);
         if (m_modifications != modifications) {
             throw std::logic_error("credential storage modified while visiting");
         }

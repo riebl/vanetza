@@ -80,56 +80,47 @@ TEST_F(CredentialFilesystemStorageTest, store_and_fetch)
 namespace
 {
 
-template<typename Container>
-class NameCollector : public CredentialVisitor
+class ScalarCollector : public CredentialStorage::Visitor
 {
 public:
-    explicit NameCollector(Container& names) : m_names(names) {}
-
-    void visit(const std::string& name) override
+    void visit(const PrivateKey& key) override
     {
-        m_names.insert(m_names.end(), name);
+        scalars.insert(key.key);
     }
 
-private:
-    Container& m_names;
+    std::set<vanetza::ByteBuffer> scalars;
 };
 
 } // namespace
 
-TEST_F(CredentialFilesystemStorageTest, visit_yields_canonical_hex_stems_only)
+TEST_F(CredentialFilesystemStorageTest, visit_yields_stored_private_keys_only)
 {
-    std::filesystem::create_directories(root);
-    // Three valid-looking .pem files (P-256 stems = "02"/"03" + 64 hex chars).
-    std::ofstream(root / "025480D4569E504D8E1A14CC0ED7EAD0CF1349B884A9B79BE52F4A4CE162A375E4.pem").put('x');
-    std::ofstream(root / "030000000000000000000000000000000000000000000000000000000000000000.pem").put('x');
-    std::ofstream(root / "021111111111111111111111111111111111111111111111111111111111111111.pem").put('x');
-    // Decoys that must not be visited:
+    CredentialFilesystemStorage storage(root);
+    const PrivateKey p256 = generate_private_key(KeyType::NistP256);
+    const PrivateKey bp384 = generate_private_key(KeyType::BrainpoolP384r1);
+    storage.store(derive_public_key(p256), p256);
+    storage.store(derive_public_key(bp384), bp384);
+
+    // decoys that must not be visited
+    std::ofstream(root / "030000000000000000000000000000000000000000000000000000000000000000.pem").put('x'); // no key
     std::ofstream(root / "ignore.txt").put('x'); // wrong extension
     std::ofstream(root / "garbage.pem").put('x'); // wrong stem format
     std::ofstream(root / "025480D4569E504D8E1A14CC0ED7EAD0CF1349B884A9B79BE52F4A4CE162A375.pem")
         .put('x'); // 64 chars (one short)
     std::filesystem::create_directory(root / "subdir");
 
-    CredentialFilesystemStorage storage(root);
-    std::set<std::string> seen;
-    NameCollector<std::set<std::string>> collector(seen);
+    ScalarCollector collector;
     ASSERT_EQ(std::error_code(), storage.visit(collector));
-
-    EXPECT_EQ(3u, seen.size());
-    EXPECT_TRUE(seen.count("025480D4569E504D8E1A14CC0ED7EAD0CF1349B884A9B79BE52F4A4CE162A375E4"));
-    EXPECT_TRUE(seen.count("030000000000000000000000000000000000000000000000000000000000000000"));
-    EXPECT_TRUE(seen.count("021111111111111111111111111111111111111111111111111111111111111111"));
+    EXPECT_EQ((std::set<vanetza::ByteBuffer> { p256.key, bp384.key }), collector.scalars);
 }
 
 TEST_F(CredentialFilesystemStorageTest, visit_on_empty_directory)
 {
     std::filesystem::create_directories(root);
     CredentialFilesystemStorage storage(root);
-    std::vector<std::string> names;
-    NameCollector<std::vector<std::string>> collector(names);
+    ScalarCollector collector;
     ASSERT_EQ(std::error_code(), storage.visit(collector));
-    EXPECT_TRUE(names.empty());
+    EXPECT_TRUE(collector.scalars.empty());
 }
 
 TEST_F(CredentialFilesystemStorageTest, discard_by_name_removes_file)

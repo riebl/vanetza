@@ -13,32 +13,32 @@ namespace vanetza
 namespace security
 {
 
-class CredentialVisitor
-{
-public:
-    virtual ~CredentialVisitor() = default;
-
-    /// \brief Visit a stored credential by its canonical-hex name, see canonical_hexstring.
-    virtual void visit(const std::string& canonical_hex) = 0;
-};
-
 /**
  * \brief Permanent storage of private keys looked up by their public keys.
  *
- * Storing, fetching and discarding by public key is mandatory,
+ * Storing, fetching, discarding by public key and visiting are mandatory,
  * housekeeping by canonical-hex name is optional.
  */
 class CredentialStorage
 {
 public:
+    class Visitor
+    {
+    public:
+        virtual ~Visitor() = default;
+
+        /// \brief Visit a stored private key.
+        virtual void visit(const PrivateKey&) = 0;
+    };
+
     virtual ~CredentialStorage() = default;
     virtual void store(const PublicKey&, const PrivateKey&) = 0;
     virtual boost::optional<PrivateKey> fetch(const PublicKey&) = 0;
     virtual bool discard(const PublicKey&) = 0;
 
-    /// \brief Visit the canonical-hex name of every stored credential; visitor must not modify this storage.
-    /// \return error, std::errc::operation_not_supported unless implemented
-    virtual std::error_code visit(CredentialVisitor& visitor) const;
+    /// \brief Visit every stored private key; visitor must not modify this storage.
+    /// \return error, e.g. of reading a storage medium
+    virtual std::error_code visit(Visitor& visitor) const = 0;
 
     /// \brief Discard a credential by its canonical-hex name; returns true iff one was removed.
     /// \return result or error, std::errc::operation_not_supported unless implemented

@@ -1,5 +1,7 @@
 #include "credential_filesystem_storage.hpp"
+#include "filesystem.hpp"
 #include "openssl.hpp"
+#include "pem.hpp"
 #include <openssl/bio.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
@@ -119,12 +121,15 @@ std::filesystem::path CredentialFilesystemStorage::build_key_path(const std::str
     return p;
 }
 
-std::error_code CredentialFilesystemStorage::visit(CredentialVisitor& visitor) const
+std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const
 {
     for (const std::filesystem::directory_entry& e : std::filesystem::directory_iterator(m_root)) {
         if (e.path().extension() == ".pem" && std::filesystem::is_regular_file(e.path()) &&
             is_valid_canonical_hex_stem(e.path().stem().string())) {
-            visitor.visit(e.path().stem().string());
+            // files not holding a private key are skipped like unknown files
+            if (boost::optional<PrivateKey> key = parse_pem_private_key(read(e.path()))) {
+                visitor.visit(*key);
+            }
         }
     }
     return std::error_code();

@@ -9,7 +9,6 @@ namespace pki
 {
 
 using security::CredentialStorage;
-using security::CredentialVisitor;
 using security::ScopedCredential;
 
 } // namespace pki

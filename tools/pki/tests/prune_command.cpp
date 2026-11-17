@@ -138,13 +138,11 @@ public:
     std::size_t summary_count = 0;
 };
 
-// supports none of the optional credential storage operations
-class MandatoryOnlyCredentialStorage : public CredentialStorage
+// fails listing its private keys like an unreadable storage medium
+class UnlistableCredentialStorage : public security::MemoryCredentialStorage
 {
 public:
-    void store(const PublicKey&, const PrivateKey&) override {}
-    boost::optional<PrivateKey> fetch(const PublicKey&) override { return boost::none; }
-    bool discard(const PublicKey&) override { return false; }
+    std::error_code visit(Visitor&) const override { return std::make_error_code(std::errc::io_error); }
 };
 
 // discards orphans like the orphans subcommand without --dry-run
@@ -299,14 +297,12 @@ TEST_F(PruneTestFixture, expired_command_dry_run_keeps_certificates_and_keys)
 
 TEST_F(PruneTestFixture, prune_orphans_emits_only_unreferenced_credentials)
 {
-    PublicKey ec_key = make_random_pubkey();
-    PublicKey orphan_key = make_random_pubkey();
+    // both private keys are in credential storage
+    const PublicKey ec_key = create_module_key();
+    const PublicKey orphan_key = create_module_key();
 
     // EC cert references ec_key; orphan_key has no cert
     cfg.enrolment_credentials->store(build_stub_certificate(ec_key));
-    // Both private keys are in credential storage
-    cfg.credentials->store(ec_key, PrivateKey {});
-    cfg.credentials->store(orphan_key, PrivateKey {});
 
     RecordingOrphansVisitor v;
     prune_orphans(cfg, v);
@@ -319,9 +315,7 @@ TEST_F(PruneTestFixture, prune_orphans_emits_only_unreferenced_credentials)
 TEST_F(PruneTestFixture, prune_orphans_keeps_canonical_key)
 {
     // no certificate references the canonical key
-    PublicKey canonical_key = make_random_pubkey();
-    station().set_canonical_key(canonical_key);
-    cfg.credentials->store(canonical_key, PrivateKey {});
+    station().set_canonical_key(create_module_key());
 
     RecordingOrphansVisitor v;
     prune_orphans(cfg, v);
@@ -331,11 +325,9 @@ TEST_F(PruneTestFixture, prune_orphans_keeps_canonical_key)
 
 TEST_F(PruneTestFixture, prune_orphans_visitor_may_discard_orphans)
 {
-    PublicKey ec_key = make_random_pubkey();
-    PublicKey orphan_key = make_random_pubkey();
+    const PublicKey ec_key = create_module_key();
+    const PublicKey orphan_key = create_module_key();
     cfg.enrolment_credentials->store(build_stub_certificate(ec_key));
-    cfg.credentials->store(ec_key, PrivateKey {});
-    cfg.credentials->store(orphan_key, PrivateKey {});
 
     DiscardingOrphansVisitor v(*cfg.credentials);
     prune_orphans(cfg, v);
@@ -344,9 +336,9 @@ TEST_F(PruneTestFixture, prune_orphans_visitor_may_discard_orphans)
     EXPECT_FALSE(cfg.credentials->fetch(orphan_key));
 }
 
-TEST_F(PruneTestFixture, prune_orphans_fails_without_visitable_credentials)
+TEST_F(PruneTestFixture, prune_orphans_fails_if_credentials_cannot_be_listed)
 {
-    cfg.credentials = std::make_shared<MandatoryOnlyCredentialStorage>();
+    cfg.credentials = std::make_shared<UnlistableCredentialStorage>();
 
     RecordingOrphansVisitor v;
     EXPECT_THROW(prune_orphans(cfg, v), std::system_error);
@@ -355,9 +347,7 @@ TEST_F(PruneTestFixture, prune_orphans_fails_without_visitable_credentials)
 
 TEST_F(PruneTestFixture, prune_orphans_empty_when_all_referenced)
 {
-    PublicKey k = make_random_pubkey();
-    cfg.enrolment_credentials->store(build_stub_certificate(k));
-    cfg.credentials->store(k, PrivateKey {});
+    cfg.enrolment_credentials->store(build_stub_certificate(create_module_key()));
 
     RecordingOrphansVisitor v;
     prune_orphans(cfg, v);

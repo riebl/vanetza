@@ -25,20 +25,20 @@ PrivateKey make_private_key(std::uint8_t scalar)
     return PrivateKey { KeyType::NistP256, ByteBuffer(32, scalar) };
 }
 
-class NameCollector : public CredentialVisitor
+class ScalarCollector : public CredentialStorage::Visitor
 {
 public:
-    void visit(const std::string& name) override { names.insert(name); }
+    void visit(const PrivateKey& key) override { scalars.insert(key.key); }
 
-    std::set<std::string> names;
+    std::set<ByteBuffer> scalars;
 };
 
-class ModifyingVisitor : public CredentialVisitor
+class ModifyingVisitor : public CredentialStorage::Visitor
 {
 public:
     explicit ModifyingVisitor(std::function<void()> modify) : m_modify(std::move(modify)) {}
 
-    void visit(const std::string&) override { m_modify(); }
+    void visit(const PrivateKey&) override { m_modify(); }
 
 private:
     std::function<void()> m_modify;
@@ -110,14 +110,14 @@ TEST_F(MemoryCredentialStorageTest, discard_reports_whether_key_was_removed)
     EXPECT_FALSE(storage.discard(pub_a));
 }
 
-TEST_F(MemoryCredentialStorageTest, visit_yields_canonical_names_of_stored_keys)
+TEST_F(MemoryCredentialStorageTest, visit_yields_stored_private_keys)
 {
     storage.store(pub_a, priv_a);
     storage.store(pub_b, priv_b);
 
-    NameCollector collector;
+    ScalarCollector collector;
     ASSERT_EQ(std::error_code(), storage.visit(collector));
-    EXPECT_EQ((std::set<std::string> { canonical_hexstring(pub_a), canonical_hexstring(pub_b) }), collector.names);
+    EXPECT_EQ((std::set<ByteBuffer> { priv_a.key, priv_b.key }), collector.scalars);
 }
 
 TEST_F(MemoryCredentialStorageTest, modifying_while_visiting_is_logic_error)
