@@ -1,4 +1,5 @@
 #include <vanetza/security/memory_credential_storage.hpp>
+#include <vanetza/security/signing_key_export.hpp>
 #include <vanetza/security/signing_key_import.hpp>
 #include <vanetza/security/tests/implementations.hpp>
 #include <gtest/gtest.h>
@@ -35,6 +36,18 @@ protected:
         key.type = type;
         key.key = scalar;
         return key_import->import_signing_key(key);
+    }
+
+    // export of a private key by the module's signing key export feature
+    expected<PrivateKey> export_key(const KeyReference& reference)
+    {
+        SigningKeyExport* key_export = dynamic_cast<SigningKeyExport*>(security.get());
+        EXPECT_TRUE(key_export) << GetParam() << " security module exports no keys";
+        if (!key_export) {
+            return make_error_code(SecurityModuleError::ModuleFailure);
+        } else {
+            return key_export->export_signing_key(reference);
+        }
     }
 
     std::shared_ptr<MemoryCredentialStorage> credentials = std::make_shared<MemoryCredentialStorage>();
@@ -239,6 +252,41 @@ TEST_P(SoftwareSigningKeysTest, malformed_private_key_cannot_be_imported)
     EXPECT_EQ(SecurityModuleError::InvalidPrivateKey, import(KeyType::NistP256, ByteBuffer(32, 0x00)).error());
     EXPECT_EQ(SecurityModuleError::InvalidPrivateKey, import(KeyType::NistP256, ByteBuffer(32, 0xFF)).error());
     EXPECT_EQ(SecurityModuleError::InvalidPrivateKey, import(KeyType::BrainpoolP384r1, p256_scalar).error());
+}
+
+TEST_P(SoftwareSigningKeysTest, exported_key_is_referenced_private_key)
+{
+    expected<PrivateKey> exported = export_key(make_reference(KeyType::BrainpoolP384r1, bp384_scalar));
+    ASSERT_TRUE(exported.has_value()) << exported.error().message();
+    EXPECT_EQ(KeyType::BrainpoolP384r1, exported->type);
+    EXPECT_EQ(bp384_scalar, exported->key);
+}
+
+TEST_P(SoftwareSigningKeysTest, created_key_is_transferred_by_export_and_import)
+{
+    expected<KeyReference> created = security->create_signing_key(KeyType::NistP256);
+    ASSERT_TRUE(created.has_value()) << created.error().message();
+    expected<PrivateKey> exported = export_key(*created);
+    ASSERT_TRUE(exported.has_value()) << exported.error().message();
+
+    std::unique_ptr<SecurityModule> other = create_module(nullptr);
+    SigningKeyImport* key_import = dynamic_cast<SigningKeyImport*>(other.get());
+    ASSERT_TRUE(key_import);
+    expected<KeyReference> imported = key_import->import_signing_key(*exported);
+    ASSERT_TRUE(imported.has_value()) << imported.error().message();
+
+    EXPECT_EQ(canonical_hexstring(security->public_key(*created).value()),
+        canonical_hexstring(other->public_key(*imported).value()));
+}
+
+TEST_P(SoftwareSigningKeysTest, malformed_key_reference_cannot_be_exported)
+{
+    for (const auto& malformed : malformed_references) {
+        SCOPED_TRACE(malformed.defect);
+        expected<PrivateKey> exported = export_key(malformed.key);
+        ASSERT_TRUE(exported.has_error());
+        EXPECT_EQ(SecurityModuleError::InvalidKeyReference, exported.error());
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Implementations, SoftwareSigningKeysTest,

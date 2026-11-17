@@ -152,6 +152,11 @@ expected<KeyReference> CryptoppSecurityModule::import_signing_key(const PrivateK
     return import_key(key);
 }
 
+expected<PrivateKey> CryptoppSecurityModule::export_signing_key(const KeyReference& reference)
+{
+    return export_key(reference);
+}
+
 expected<PrivateKey> CryptoppSecurityModule::generate_private_key(KeyType type)
 {
     const CryptoPP::DL_GroupParameters_EC<CryptoPP::ECP> group { cryptopp::get_oid(type) };

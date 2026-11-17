@@ -89,6 +89,16 @@ expected<KeyReference> SoftwareSigningKeys::import_key(const PrivateKey& key)
     return make_key_reference(key);
 }
 
+expected<PrivateKey> SoftwareSigningKeys::export_key(const KeyReference& reference)
+{
+    // export only usable references, i.e. those yielding a public key
+    expected<PublicKey> pub_key = public_key_of(reference);
+    if (!pub_key) {
+        return pub_key.error();
+    }
+    return parse_key_reference(reference);
+}
+
 std::error_code SoftwareSigningKeys::store_credential(const PublicKey& pub_key, const PrivateKey& priv_key)
 {
     if (m_credential_storage) {

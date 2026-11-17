@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vanetza/security/security_module.hpp>
+#include <vanetza/security/signing_key_export.hpp>
 #include <vanetza/security/signing_key_import.hpp>
 #include <vanetza/security/software_signing_keys.hpp>
 #include <memory>
@@ -12,7 +13,8 @@ namespace security
 
 class CredentialStorage;
 
-class OpenSslSecurityModule : public SecurityModule, public SigningKeyImport, private SoftwareSigningKeys
+class OpenSslSecurityModule : public SecurityModule, public SigningKeyImport, public SigningKeyExport,
+    private SoftwareSigningKeys
 {
 public:
     /**
@@ -38,6 +40,7 @@ public:
     bool discard_key(const KeyReference&) override;
 
     expected<KeyReference> import_signing_key(const PrivateKey&) override;
+    expected<PrivateKey> export_signing_key(const KeyReference&) override;
 
 private:
     expected<PrivateKey> generate_private_key(KeyType) override;

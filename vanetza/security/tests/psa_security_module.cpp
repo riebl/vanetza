@@ -5,6 +5,7 @@
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/security/scoped_key_pair.hpp>
 #include <vanetza/security/sha.hpp>
+#include <vanetza/security/signing_key_export.hpp>
 #include <gtest/gtest.h>
 #include <psa/crypto.h>
 #include <string>
@@ -247,6 +248,13 @@ TEST_F(PsaSecurityModuleTest, imported_key_is_found_by_its_public_key)
     ASSERT_TRUE(found.has_value()) << found.error().message();
     EXPECT_EQ(key_pair.reference().data, found->data);
     EXPECT_TRUE(security.sign(ByteBuffer(32, 0x5A), key_pair.reference()).has_value());
+}
+
+// persistent keys are stored non-exportable, thus private keys never leave the module
+TEST_F(PsaSecurityModuleTest, private_keys_are_not_exported)
+{
+    SecurityModule& module = security;
+    EXPECT_EQ(nullptr, dynamic_cast<SigningKeyExport*>(&module));
 }
 
 // migrations may import the same key twice

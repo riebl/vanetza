@@ -40,6 +40,9 @@ protected:
     // implementation of SigningKeyImport
     expected<KeyReference> import_key(const PrivateKey&);
 
+    // implementation of SigningKeyExport
+    expected<PrivateKey> export_key(const KeyReference&);
+
 private:
     std::error_code store_credential(const PublicKey&, const PrivateKey&);
 

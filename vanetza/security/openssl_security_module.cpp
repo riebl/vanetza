@@ -200,6 +200,11 @@ expected<KeyReference> OpenSslSecurityModule::import_signing_key(const PrivateKe
     return import_key(key);
 }
 
+expected<PrivateKey> OpenSslSecurityModule::export_signing_key(const KeyReference& reference)
+{
+    return export_key(reference);
+}
+
 expected<PrivateKey> OpenSslSecurityModule::generate_private_key(KeyType type)
 {
     openssl::Ptr<EC_KEY> ec_key { EC_KEY_new_by_curve_name(openssl::nid(type)) };
