@@ -3,12 +3,13 @@
 #include "exception.hpp"
 #include "filesystem.hpp"
 #include "keys.hpp"
-#include "pem.hpp"
+#include <vanetza/security/persistence/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <filesystem>
 #include <functional>
 #include <iostream>
 #include <string>
+#include <system_error>
 
 namespace vanetza
 {
@@ -37,13 +38,14 @@ void print_public_key(const PublicKey& pub)
     std::cout << "Canonical public key: " << security::canonical_hexstring(pub) << "\n";
 }
 
-PrivateKey read_keyfile(const std::filesystem::path& path)
+EcKeyPair read_keyfile(const std::filesystem::path& path)
 {
-    auto priv = parse_pem_private_key(read(path));
-    if (!priv) {
-        throw UsageError("could not read an EC private key from " + path.string(), "expecting a PEM-encoded EC key");
+    expected<EcKeyPair> keys = security::persistence::load_private_key_pem(path);
+    if (!keys) {
+        throw UsageError("could not read an EC key pair from " + path.string() + ": " + keys.error().message(),
+            "expecting a PEM-encoded EC key pair");
     }
-    return *priv;
+    return *keys;
 }
 
 void check_keyfile_writable(const Context& ctx)
@@ -55,7 +57,10 @@ void check_keyfile_writable(const Context& ctx)
 
 void write_keyfile(const Context& ctx)
 {
-    write_pem_private_key(export_canonical_private_key(ctx.cfg), ctx.path);
+    const EcKeyPair keys { export_canonical_private_key(ctx.cfg), *ctx.cfg.station->get_canonical_key() };
+    if (std::error_code error = security::persistence::save_private_key_pem(ctx.path, keys)) {
+        throw std::system_error(error, "writing " + ctx.path.string());
+    }
     std::cout << "Wrote " << ctx.path.string() << "\n";
 }
 
@@ -94,7 +99,7 @@ void export_key(Context& ctx)
 
 void print_keyfile(Context& ctx)
 {
-    print_public_key(derive_public_key(read_keyfile(ctx.path)));
+    print_public_key(read_keyfile(ctx.path).public_key);
 }
 
 } // namespace

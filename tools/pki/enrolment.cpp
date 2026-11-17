@@ -11,11 +11,11 @@
 #include "hex_string_validator.hpp"
 #include "hexstring.hpp"
 #include "http.hpp"
-#include "pem.hpp"
 #include "response_codes.hpp"
 #include "time.hpp"
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/security/persistence/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <CLI/ExtraValidators.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
@@ -57,7 +57,7 @@ struct Context
     bool manual_enrolment() const { return !ea_cert_file.empty() || !ea_url.empty(); }
 
     // canonical private key to import before initial enrolment
-    boost::optional<PrivateKey> canonical_keyfile;
+    boost::optional<EcKeyPair> canonical_keyfile;
 
     struct Bootstrap
     {
@@ -93,8 +93,11 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
         if (keyfiles.size() != 1) {
             return false;
         }
-        ctx->canonical_keyfile = parse_pem_private_key(read(keyfiles[0]));
-        return ctx->canonical_keyfile.has_value();
+        expected<EcKeyPair> keys = security::persistence::load_private_key_pem(keyfiles[0]);
+        if (keys) {
+            ctx->canonical_keyfile = *keys;
+        }
+        return keys.has_value();
     };
 
     // Manual enrolment options, shared by initial and renewal

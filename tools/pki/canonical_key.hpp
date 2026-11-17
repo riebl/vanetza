@@ -18,10 +18,11 @@ namespace pki
 PublicKey create_canonical_key(const MainConfig&, KeyType, bool force);
 
 /**
- * Import a canonical private key into the security module; importing the current canonical key is no replacement
- * \throws UsageError if the module cannot import keys or replacing another canonical key is not forced
+ * Import a canonical key pair into the security module; importing the current canonical key is no replacement
+ * \throws UsageError if the module cannot import keys, replacing another canonical key is not forced
+ *         or the key pair's public key does not belong to its private key
  */
-PublicKey import_canonical_key(const MainConfig&, const PrivateKey&, bool force);
+PublicKey import_canonical_key(const MainConfig&, const EcKeyPair&, bool force);
 
 /**
  * Find the canonical private key in the security module

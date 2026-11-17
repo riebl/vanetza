@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/security/ec_private_key.hpp>
 #include <vanetza/security/key_reference.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/private_key.hpp>
@@ -19,6 +20,7 @@ namespace vanetza
 namespace pki
 {
 
+using security::EcKeyPair;
 using security::KeyCompression;
 using security::KeyReference;
 using security::KeyType;

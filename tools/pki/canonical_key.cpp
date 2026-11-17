@@ -55,22 +55,26 @@ PublicKey create_canonical_key(const MainConfig& cfg, KeyType type, bool force)
     return pub;
 }
 
-PublicKey import_canonical_key(const MainConfig& cfg, const PrivateKey& priv, bool force)
+PublicKey import_canonical_key(const MainConfig& cfg, const EcKeyPair& keys, bool force)
 {
     auto key_import = dynamic_cast<security::SigningKeyImport*>(cfg.security.get());
     if (!key_import) {
         throw UsageError("security module cannot import keys", "create a canonical key by 'pki key generate'");
     }
-    const PublicKey pub = derive_public_key(priv);
+    const PublicKey& pub = keys.public_key;
     check_replaceable(cfg, pub, force);
 
     // a key held by the module before, e.g. a replaced canonical key, must survive a failed import
     SecurityModule& module = *cfg.security;
     const bool held = module.find_signing_key(pub).has_value();
-    const KeyReference reference = key_import->import_signing_key(priv).value();
+    const KeyReference reference = key_import->import_signing_key(keys.private_key).value();
     boost::optional<ScopedKeyPair> scope;
     if (!held) {
         scope.emplace(module, reference);
+    }
+    // key files carry the public key as encoded, the module derives it from the private key
+    if (!same_key(module.public_key(reference).value(), pub)) {
+        throw UsageError("public key of key file does not belong to its private key");
     }
     adopt(cfg, pub);
     if (scope) {

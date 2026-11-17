@@ -10,6 +10,17 @@
 using namespace vanetza::pki;
 using vanetza::security::canonical_hexstring;
 
+namespace
+{
+
+EcKeyPair generate_key_pair(KeyType type)
+{
+    const PrivateKey priv = generate_private_key(type);
+    return EcKeyPair { priv, derive_public_key(priv) };
+}
+
+} // namespace
+
 class CanonicalKeyTest : public ::testing::Test
 {
 protected:
@@ -55,43 +66,53 @@ TEST_F(CanonicalKeyTest, creation_refuses_replacement_unless_forced)
 
 TEST_F(CanonicalKeyTest, imported_key_is_held_by_module_and_station)
 {
-    const PrivateKey priv = generate_private_key(KeyType::BrainpoolP384r1);
-    const PublicKey key = import_canonical_key(cfg, priv, false);
-    EXPECT_EQ(canonical_hexstring(derive_public_key(priv)), canonical_hexstring(key));
+    const EcKeyPair keys = generate_key_pair(KeyType::BrainpoolP384r1);
+    const PublicKey key = import_canonical_key(cfg, keys, false);
+    EXPECT_EQ(canonical_hexstring(keys.public_key), canonical_hexstring(key));
     EXPECT_TRUE(held_by_module(key));
     EXPECT_EQ(canonical_hexstring(key), station_key_hex());
 }
 
 TEST_F(CanonicalKeyTest, importing_current_canonical_key_again_is_no_replacement)
 {
-    const PrivateKey priv = generate_private_key(KeyType::NistP256);
-    const PublicKey key = import_canonical_key(cfg, priv, false);
-    EXPECT_NO_THROW(import_canonical_key(cfg, priv, false));
+    const EcKeyPair keys = generate_key_pair(KeyType::NistP256);
+    const PublicKey key = import_canonical_key(cfg, keys, false);
+    EXPECT_NO_THROW(import_canonical_key(cfg, keys, false));
     EXPECT_TRUE(held_by_module(key));
     EXPECT_EQ(canonical_hexstring(key), station_key_hex());
 }
 
 TEST_F(CanonicalKeyTest, importing_restores_lost_canonical_private_key)
 {
-    const PrivateKey priv = generate_private_key(KeyType::NistP256);
-    const PublicKey key = import_canonical_key(cfg, priv, false);
+    const EcKeyPair keys = generate_key_pair(KeyType::NistP256);
+    const PublicKey key = import_canonical_key(cfg, keys, false);
     ASSERT_TRUE(cfg.security->discard_key(cfg.security->find_signing_key(key).value()));
 
-    import_canonical_key(cfg, priv, false);
+    import_canonical_key(cfg, keys, false);
     EXPECT_TRUE(held_by_module(key));
 }
 
 TEST_F(CanonicalKeyTest, importing_other_key_refuses_replacement_unless_forced)
 {
     const PublicKey first = create_canonical_key(cfg, KeyType::NistP256, false);
-    const PrivateKey other = generate_private_key(KeyType::NistP256);
+    const EcKeyPair other = generate_key_pair(KeyType::NistP256);
     EXPECT_THROW(import_canonical_key(cfg, other, false), UsageError);
     EXPECT_EQ(canonical_hexstring(first), station_key_hex());
-    EXPECT_FALSE(held_by_module(derive_public_key(other)));
+    EXPECT_FALSE(held_by_module(other.public_key));
 
     const PublicKey second = import_canonical_key(cfg, other, true);
     EXPECT_EQ(canonical_hexstring(second), station_key_hex());
     EXPECT_TRUE(held_by_module(first)) << "replaced canonical key stays in module";
+}
+
+TEST_F(CanonicalKeyTest, imported_public_key_has_to_belong_to_private_key)
+{
+    EcKeyPair mismatch = generate_key_pair(KeyType::NistP256);
+    mismatch.public_key = generate_key_pair(KeyType::NistP256).public_key;
+
+    EXPECT_THROW(import_canonical_key(cfg, mismatch, false), UsageError);
+    EXPECT_FALSE(cfg.station->get_canonical_key());
+    EXPECT_FALSE(held_by_module(derive_public_key(mismatch.private_key))) << "imported key is discarded again";
 }
 
 TEST_F(CanonicalKeyTest, found_private_key_belongs_to_canonical_key)
@@ -118,12 +139,12 @@ TEST_F(CanonicalKeyTest, lost_private_key_is_restorable_by_importing_module)
 
 TEST_F(CanonicalKeyTest, exported_key_is_canonical_private_key)
 {
-    const PrivateKey priv = generate_private_key(KeyType::BrainpoolP256r1);
-    import_canonical_key(cfg, priv, false);
+    const EcKeyPair keys = generate_key_pair(KeyType::BrainpoolP256r1);
+    import_canonical_key(cfg, keys, false);
 
     const PrivateKey exported = export_canonical_private_key(cfg);
-    EXPECT_EQ(priv.type, exported.type);
-    EXPECT_EQ(priv.key, exported.key);
+    EXPECT_EQ(keys.private_key.type, exported.type);
+    EXPECT_EQ(keys.private_key.key, exported.key);
 }
 
 TEST_F(CanonicalKeyTest, export_requires_canonical_key_held_by_module)

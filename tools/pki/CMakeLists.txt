@@ -38,7 +38,6 @@ add_library(pki_library STATIC
     key_command.cpp
     keys.cpp
     openssl.cpp
-    pem.cpp
     prune_command.cpp
     psid_ssp.cpp
     response_codes.cpp
