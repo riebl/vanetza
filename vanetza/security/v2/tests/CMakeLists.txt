@@ -13,6 +13,7 @@ add_library(security_test_v2 STATIC
     check_subject_attribute.cpp
     check_trailer_field.cpp
     check_validity_restriction.cpp
+    test_chain.cpp
 )
 target_include_directories(security_test_v2 PUBLIC $<TARGET_PROPERTY:security,INTERFACE_INCLUDE_DIRECTORIES>)
 target_link_libraries(security_test_v2 PUBLIC ${GTest_LIBRARY})

@@ -3,16 +3,20 @@
 #include <vanetza/common/stored_position_provider.hpp>
 #include <vanetza/geodesy/country_database.hpp>
 #include <vanetza/geonet/units.hpp>
-#include <vanetza/security/backend_crypto_provider.hpp>
+#include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/security_module.hpp>
+#include <vanetza/security/tests/null_crypto_provider.hpp>
+#include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
 #include <vanetza/security/v3/issuer_memory_lookup.hpp>
 #include <vanetza/security/v3/location_checker.hpp>
-#include <vanetza/security/v3/naive_certificate_provider.hpp>
+#include <vanetza/security/v3/naive_credential_provider.hpp>
 #include <vanetza/security/v3/revocation_lookup.hpp>
 #include <vanetza/security/v3/trust_store.hpp>
 #include <gtest/gtest.h>
 #include <vanetza/asn1/support/OCTET_STRING.h>
 #include <cstring>
+#include <memory>
 
 using namespace vanetza;
 using namespace vanetza::security;
@@ -23,12 +27,11 @@ class DefaultCertificateValidatorTest : public ::testing::Test
 public:
     DefaultCertificateValidatorTest() :
         runtime(Clock::at("2016-08-01 00:00")),
-        backend(create_backend("default")),
-        backend_crypto(*backend),
-        cert_provider(runtime),
-        trust_store(backend_crypto),
-        issuer_lookup(backend_crypto),
-        cert_validator(backend_crypto)
+        crypto(create_crypto_provider()),
+        security(create_security_module()),
+        trust_store(crypto ? *crypto : NullCryptoProvider::instance()),
+        issuer_lookup(crypto ? *crypto : NullCryptoProvider::instance()),
+        cert_validator(crypto ? *crypto : NullCryptoProvider::instance())
     {
         cert_validator.use_runtime(&runtime);
         cert_validator.use_issuer_lookup(&issuer_lookup);
@@ -41,17 +44,35 @@ public:
         assert(position_fix.confidence);
         position_provider.position_fix(position_fix);
         cert_validator.use_position_provider(&position_provider);
-
-        trust_store.insert(cert_provider.root_certificate());
-        issuer_lookup.insert(cert_provider.aa_certificate());
     }
+
+    void SetUp() override
+    {
+        if (!crypto || !security) {
+            GTEST_SKIP() << "no crypto provider or security module built in";
+        }
+        credentials = std::make_unique<NaiveCredentialProvider>(*security, *crypto);
+        const std::error_code error = credentials->issue_certificates(runtime.now());
+        ASSERT_FALSE(error) << error.message();
+        ASSERT_TRUE(credentials->root_certificate() && credentials->aa_certificate());
+        ASSERT_TRUE(credentials->signing_credential(aid::CA)) << "ticket permits CA";
+
+        trust_store.insert(root_certificate());
+        issuer_lookup.insert(aa_certificate());
+    }
+
+    const Certificate& root_certificate() const { return *credentials->root_certificate(); }
+    const Certificate& aa_certificate() const { return *credentials->aa_certificate(); }
+
+    // authorization ticket issued by AA, it permits CA and DEN among others
+    Certificate authorization_ticket() { return credentials->signing_credential(aid::CA)->certificate; }
 
 protected:
     ManualRuntime runtime;
     StoredPositionProvider position_provider;
-    std::unique_ptr<Backend> backend;
-    BackendCryptoProvider backend_crypto;
-    NaiveCertificateProvider cert_provider;
+    std::unique_ptr<CryptoProvider> crypto;
+    std::unique_ptr<SecurityModule> security;
+    std::unique_ptr<NaiveCredentialProvider> credentials;
     TrustStore trust_store;
     IssuerMemoryLookup issuer_lookup;
     DefaultCertificateValidator cert_validator;
@@ -61,7 +82,7 @@ protected:
 
 TEST_F(DefaultCertificateValidatorTest, region_validator)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
 
     cert_validator.disable_location_checks(true);
     CertificateValidator::Verdict validity = cert_validator.valid_for_signing(cert, vanetza::aid::CA);
@@ -232,7 +253,7 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_only_with_data
     geodesy::CountryDatabase country_db;
     ASSERT_TRUE(country_db.load(country_data.data(), country_data.size()));
 
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     auto* region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
     region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
     cert->toBeSigned.region = region;
@@ -262,7 +283,7 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_only_with_data
 
 TEST_F(DefaultCertificateValidatorTest, identified_region_without_database_permissive)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     auto* region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
     region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
     cert->toBeSigned.region = region;
@@ -286,7 +307,7 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_without_database_permi
 
 TEST_F(DefaultCertificateValidatorTest, crl_not_attached_is_valid)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
               cert_validator.valid_for_signing(cert, vanetza::aid::CA));
@@ -294,7 +315,7 @@ TEST_F(DefaultCertificateValidatorTest, crl_not_attached_is_valid)
 
 TEST_F(DefaultCertificateValidatorTest, crl_empty_is_valid)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
 
     RevocationMemoryLookup revocation_lookup;
@@ -306,14 +327,14 @@ TEST_F(DefaultCertificateValidatorTest, crl_empty_is_valid)
 
 TEST_F(DefaultCertificateValidatorTest, crl_at_revoked_by_aa)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
 
     RevocationMemoryLookup revocation_lookup;
     cert_validator.use_revocation_lookup(&revocation_lookup);
 
-    auto aa_digest = cert_provider.aa_certificate().calculate_digest(backend_crypto);
-    auto at_digest = cert.calculate_digest(backend_crypto);
+    auto aa_digest = aa_certificate().calculate_digest(*crypto);
+    auto at_digest = cert.calculate_digest(*crypto);
     ASSERT_TRUE(aa_digest);
     ASSERT_TRUE(at_digest);
     revocation_lookup.revoke(*aa_digest, *at_digest);
@@ -324,16 +345,16 @@ TEST_F(DefaultCertificateValidatorTest, crl_at_revoked_by_aa)
 
 TEST_F(DefaultCertificateValidatorTest, crl_aa_revoked_by_root)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
     // Make root reachable so the chain walk can step AT -> AA -> root.
-    ASSERT_TRUE(issuer_lookup.insert(cert_provider.root_certificate()));
+    ASSERT_TRUE(issuer_lookup.insert(root_certificate()));
 
     RevocationMemoryLookup revocation_lookup;
     cert_validator.use_revocation_lookup(&revocation_lookup);
 
-    auto root_digest = cert_provider.root_certificate().calculate_digest(backend_crypto);
-    auto aa_digest = cert_provider.aa_certificate().calculate_digest(backend_crypto);
+    auto root_digest = root_certificate().calculate_digest(*crypto);
+    auto aa_digest = aa_certificate().calculate_digest(*crypto);
     ASSERT_TRUE(root_digest);
     ASSERT_TRUE(aa_digest);
     revocation_lookup.revoke(*root_digest, *aa_digest);
@@ -344,7 +365,7 @@ TEST_F(DefaultCertificateValidatorTest, crl_aa_revoked_by_root)
 
 TEST_F(DefaultCertificateValidatorTest, crl_unrelated_entry_does_not_revoke)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
 
     RevocationMemoryLookup revocation_lookup;
@@ -360,14 +381,14 @@ TEST_F(DefaultCertificateValidatorTest, crl_unrelated_entry_does_not_revoke)
 
 TEST_F(DefaultCertificateValidatorTest, crl_expiry_reported_before_revocation)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
 
     RevocationMemoryLookup revocation_lookup;
     cert_validator.use_revocation_lookup(&revocation_lookup);
 
-    auto aa_digest = cert_provider.aa_certificate().calculate_digest(backend_crypto);
-    auto at_digest = cert.calculate_digest(backend_crypto);
+    auto aa_digest = aa_certificate().calculate_digest(*crypto);
+    auto at_digest = cert.calculate_digest(*crypto);
     ASSERT_TRUE(aa_digest);
     ASSERT_TRUE(at_digest);
     revocation_lookup.revoke(*aa_digest, *at_digest);
@@ -380,7 +401,7 @@ TEST_F(DefaultCertificateValidatorTest, crl_expiry_reported_before_revocation)
 
 TEST_F(DefaultCertificateValidatorTest, identified_region_country_and_regions_fallback)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     auto* region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
     region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
     cert->toBeSigned.region = region;
@@ -404,7 +425,7 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_and_regions_fa
 
 TEST_F(DefaultCertificateValidatorTest, trust_store_not_attached_is_valid)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
     // No use_trust_store() call: anchoring check is skipped, validator falls through to Valid.
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
@@ -413,9 +434,9 @@ TEST_F(DefaultCertificateValidatorTest, trust_store_not_attached_is_valid)
 
 TEST_F(DefaultCertificateValidatorTest, anchored_chain_is_valid)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
-    ASSERT_TRUE(issuer_lookup.insert(cert_provider.root_certificate()));
+    ASSERT_TRUE(issuer_lookup.insert(root_certificate()));
     cert_validator.use_trust_store(&trust_store);
 
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
@@ -424,11 +445,11 @@ TEST_F(DefaultCertificateValidatorTest, anchored_chain_is_valid)
 
 TEST_F(DefaultCertificateValidatorTest, untrusted_when_root_not_in_trust_store)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
-    ASSERT_TRUE(issuer_lookup.insert(cert_provider.root_certificate()));
+    ASSERT_TRUE(issuer_lookup.insert(root_certificate()));
 
-    TrustStore empty_trust_store { backend_crypto };
+    TrustStore empty_trust_store { *crypto };
     cert_validator.use_trust_store(&empty_trust_store);
 
     EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
@@ -439,7 +460,7 @@ TEST_F(DefaultCertificateValidatorTest, untrusted_when_chain_breaks)
 {
     // Root is in trust_store but NOT in issuer_lookup, so the chain walk hits an
     // unknown issuer at the AA step and cannot reach the trusted root.
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
     cert_validator.use_trust_store(&trust_store);
 
@@ -449,14 +470,14 @@ TEST_F(DefaultCertificateValidatorTest, untrusted_when_chain_breaks)
 
 TEST_F(DefaultCertificateValidatorTest, untrusted_reported_before_revocation)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
     cert_validator.use_trust_store(&trust_store);
 
     RevocationMemoryLookup revocation_lookup;
     cert_validator.use_revocation_lookup(&revocation_lookup);
-    auto aa_digest = cert_provider.aa_certificate().calculate_digest(backend_crypto);
-    auto at_digest = cert.calculate_digest(backend_crypto);
+    auto aa_digest = aa_certificate().calculate_digest(*crypto);
+    auto at_digest = cert.calculate_digest(*crypto);
     ASSERT_TRUE(aa_digest);
     ASSERT_TRUE(at_digest);
     revocation_lookup.revoke(*aa_digest, *at_digest);
@@ -468,8 +489,8 @@ TEST_F(DefaultCertificateValidatorTest, untrusted_reported_before_revocation)
 
 TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_validity_outside_issuer_validity)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
-    cert->toBeSigned.validityPeriod.start = v2::convert_time32(runtime.now() - std::chrono::hours(2));
+    Certificate cert = authorization_ticket();
+    cert->toBeSigned.validityPeriod.start = convert_time32(runtime.now() - std::chrono::hours(2));
     cert_validator.disable_location_checks(true);
 
     EXPECT_EQ(CertificateValidator::Verdict::InconsistentChain,
@@ -478,7 +499,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_validity_out
 
 TEST_F(DefaultCertificateValidatorTest, consistency_rejects_permission_not_issued_by_parent)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
 
     EXPECT_EQ(CertificateValidator::Verdict::InconsistentChain,
@@ -487,7 +508,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_rejects_permission_not_issue
 
 TEST_F(DefaultCertificateValidatorTest, consistency_accepts_permission_issued_by_parent_with_all_permissions)
 {
-    Certificate aa = cert_provider.aa_certificate();
+    Certificate aa = aa_certificate();
     ASSERT_TRUE(aa->toBeSigned.certIssuePermissions);
     ASSERT_GT(aa->toBeSigned.certIssuePermissions->list.count, 0);
     ASSERT_TRUE(aa->toBeSigned.certIssuePermissions->list.array[0]);
@@ -497,15 +518,15 @@ TEST_F(DefaultCertificateValidatorTest, consistency_accepts_permission_issued_by
     subject_permissions.present = Vanetza_Security_SubjectPermissions_PR_all;
     subject_permissions.choice.all = 0;
 
-    auto aa_digest = aa.calculate_digest(backend_crypto);
+    auto aa_digest = aa.calculate_digest(*crypto);
     ASSERT_TRUE(aa_digest);
 
-    IssuerMemoryLookup local_issuer_lookup { backend_crypto };
+    IssuerMemoryLookup local_issuer_lookup { *crypto };
     ASSERT_TRUE(local_issuer_lookup.insert(aa));
     cert_validator.use_issuer_lookup(&local_issuer_lookup);
     cert_validator.disable_location_checks(true);
 
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     set_issuer_digest(cert, *aa_digest);
 
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
@@ -514,7 +535,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_accepts_permission_issued_by
 
 TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_assurance_without_issuer_assurance)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert->toBeSigned.assuranceLevel = vanetza::asn1::allocate<Vanetza_Security_SubjectAssurance_t>();
     const char assurance = 0x20;
     OCTET_STRING_fromBuf(cert->toBeSigned.assuranceLevel, &assurance, sizeof(assurance));
@@ -526,7 +547,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_assurance_wi
 
 TEST_F(DefaultCertificateValidatorTest, consistency_can_be_disabled)
 {
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     cert->toBeSigned.assuranceLevel = vanetza::asn1::allocate<Vanetza_Security_SubjectAssurance_t>();
     const char assurance = 0x20;
     OCTET_STRING_fromBuf(cert->toBeSigned.assuranceLevel, &assurance, sizeof(assurance));
@@ -542,22 +563,22 @@ TEST_F(DefaultCertificateValidatorTest, consistency_can_be_disabled)
 
 TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_region_outside_issuer_region)
 {
-    Certificate aa = cert_provider.aa_certificate();
+    Certificate aa = aa_certificate();
     aa->toBeSigned.region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
     aa->toBeSigned.region->present = Vanetza_Security_GeographicRegion_PR_circularRegion;
     aa->toBeSigned.region->choice.circularRegion.center.latitude = 490144200;
     aa->toBeSigned.region->choice.circularRegion.center.longitude = 84044170;
     aa->toBeSigned.region->choice.circularRegion.radius = 500;
 
-    auto aa_digest = aa.calculate_digest(backend_crypto);
+    auto aa_digest = aa.calculate_digest(*crypto);
     ASSERT_TRUE(aa_digest);
 
-    IssuerMemoryLookup local_issuer_lookup { backend_crypto };
+    IssuerMemoryLookup local_issuer_lookup { *crypto };
     ASSERT_TRUE(local_issuer_lookup.insert(aa));
     cert_validator.use_issuer_lookup(&local_issuer_lookup);
     cert_validator.disable_location_checks(true);
 
-    Certificate cert = cert_provider.generate_authorization_ticket();
+    Certificate cert = authorization_ticket();
     set_issuer_digest(cert, *aa_digest);
     cert->toBeSigned.region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
     cert->toBeSigned.region->present = Vanetza_Security_GeographicRegion_PR_circularRegion;
