@@ -27,12 +27,10 @@ public:
     /**
      * An expired certificate eligible for deletion.
      *
-     * \param store      backing store holding the cert; the visitor erases from it if needed
-     * \param label      short role tag ("Root CA", "EC", "AT", "TLM") for output
-     * \param pubkey_hex canonical-hex name of the corresponding credential
+     * \param store backing store holding the cert; the visitor erases from it if needed
+     * \param role  role of the cert given by its store
      */
-    virtual void on_deletable(CertificateStorage& store, const std::string& label, const HashedId8&, const Certificate&,
-        const std::string& pubkey_hex)
+    virtual void on_deletable(CertificateStorage& store, CertificateRole role, const HashedId8&, const Certificate&)
     {
     }
 
@@ -40,7 +38,7 @@ public:
      * An expired certificate that is being skipped because it is referenced
      * by station configuration and `--force` was not specified.
      */
-    virtual void on_skipped(const std::string& label, const HashedId8&, const Certificate&)
+    virtual void on_skipped(CertificateRole role, const HashedId8&, const Certificate&)
     {
     }
 
@@ -61,7 +59,7 @@ public:
 void prune_expired(const MainConfig& cfg, Clock::time_point now, bool force, PruneExpiredVisitor& visitor);
 
 /**
- * Prune expired authorization tickets and their credentials.
+ * Prune expired authorization tickets and discard their private keys from the security module.
  * `dry_run` lists without deleting.
  */
 void prune_expired_tickets(const MainConfig& cfg, Clock::time_point now, bool dry_run);

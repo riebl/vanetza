@@ -10,6 +10,7 @@
 #include "trust_list_storage.hpp"
 #include <vanetza/security/public_key.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
+#include <boost/optional/optional.hpp>
 #include <boost/range/algorithm_ext/push_back.hpp>
 #include <iostream>
 #include <set>
@@ -28,8 +29,24 @@ namespace
 {
 
 // Stream expired certs from one store to the visitor. Constant memory.
-void scan_store_for_expired(CertificateStorage& store, const std::string& label, Clock::time_point now,
-    const StationConfiguration& station, bool force, PruneExpiredVisitor& visitor)
+// Short output label of the certificate roles held by the scanned stores.
+const char* role_label(CertificateRole role)
+{
+    switch (role) {
+        case CertificateRole::RootCa:
+            return "Root CA";
+        case CertificateRole::Tlm:
+            return "TLM";
+        case CertificateRole::EnrolmentCredential:
+            return "EC";
+        case CertificateRole::AuthorizationTicket:
+            return "AT";
+        default:
+            return "certificate";
+    }
+}
+
+void scan_store_for_expired(CertificateStorage& store, CertificateRole role, Clock::time_point now, const StationConfiguration& station, bool force, PruneExpiredVisitor& visitor)
 {
     auto station_ec = station.get_ec_identifier();
     auto station_root_ca = station.get_root_ca();
@@ -37,7 +54,8 @@ void scan_store_for_expired(CertificateStorage& store, const std::string& label,
     for (const auto& id : store.list()) {
         auto cert = store.fetch(id);
         if (!cert) {
-            std::cerr << "warning: " << label << " " << hexstring(id) << " could not be decoded; ignoring for prune\n";
+            std::cerr << "warning: " << role_label(role) << " " << hexstring(id)
+                      << " could not be decoded; ignoring for prune\n";
             continue;
         } else if (cert->valid_until() >= now) {
             continue;
@@ -46,10 +64,9 @@ void scan_store_for_expired(CertificateStorage& store, const std::string& label,
         const bool station_ref = (station_ec && *station_ec == id) || (station_root_ca && *station_root_ca == id);
 
         if (station_ref && !force) {
-            visitor.on_skipped(label, id, *cert);
+            visitor.on_skipped(role, id, *cert);
         } else {
-            std::string pubkey_hex = security::canonical_hexstring(cert->get_public_key());
-            visitor.on_deletable(store, label, id, *cert, pubkey_hex);
+            visitor.on_deletable(store, role, id, *cert);
         }
     }
 }
@@ -72,11 +89,11 @@ void collect_pubkey_hexes_from_store(const CertificateStorage& store, const char
 }
 
 // Format a cert entry for printing in expired-related output.
-std::string format_expired_entry(const std::string& label, const HashedId8& id, const Certificate& cert)
+std::string format_expired_entry(CertificateRole role, const HashedId8& id, const Certificate& cert)
 {
     std::ostringstream os;
     os.imbue(std::cout.getloc());
-    os << "[" << label << "] " << hexstring(id);
+    os << "[" << role_label(role) << "] " << hexstring(id);
     const std::string name = cert.get_name();
     if (!name.empty()) {
         os << " \"" << name << "\"";
@@ -85,26 +102,40 @@ std::string format_expired_entry(const std::string& label, const HashedId8& id, 
     return os.str();
 }
 
+// Find the private key of a certificate; warns about module failures other than a missing key.
+boost::optional<KeyReference> find_private_key(SecurityModule& module, const Certificate& cert)
+{
+    const expected<KeyReference> key = module.find_signing_key(cert.get_public_key());
+    if (key) {
+        return *key;
+    } else if (key.error() != security::SecurityModuleError::KeyNotFound) {
+        std::cerr << "warning: looking up private key " << security::canonical_hexstring(cert.get_public_key())
+                  << " failed: " << key.error().message() << "\n";
+    }
+    return boost::none;
+}
+
 class DryRunPrintExpiredVisitor : public PruneExpiredVisitor
 {
 public:
-    explicit DryRunPrintExpiredVisitor(const CredentialStorage* credentials) : m_credentials(credentials)
+    // null security module keeps all private keys
+    explicit DryRunPrintExpiredVisitor(SecurityModule* security) : m_security(security)
     {
     }
 
-    void on_deletable(CertificateStorage&, const std::string& label, const HashedId8& id, const Certificate& cert,
-        const std::string& pubkey_hex) override
+    void on_deletable(CertificateStorage&, CertificateRole role, const HashedId8& id, const Certificate& cert) override
     {
-        std::cout << "  " << format_expired_entry(label, id, cert) << "\n";
-        if (m_credentials && m_credentials->contains(pubkey_hex).value()) {
-            std::cout << "    + would discard credential " << pubkey_hex << "\n";
+        std::cout << "  " << format_expired_entry(role, id, cert) << "\n";
+        if (m_security && find_private_key(*m_security, cert)) {
+            std::cout << "    + would discard private key " << security::canonical_hexstring(cert.get_public_key())
+                      << "\n";
         }
         ++m_deletable;
     }
 
-    void on_skipped(const std::string& label, const HashedId8& id, const Certificate& cert) override
+    void on_skipped(CertificateRole role, const HashedId8& id, const Certificate& cert) override
     {
-        std::cout << "  " << format_expired_entry(label, id, cert) << "  [station-referenced, skipped — use --force]\n";
+        std::cout << "  " << format_expired_entry(role, id, cert) << "  [station-referenced, skipped — use --force]\n";
         ++m_skipped;
     }
 
@@ -118,7 +149,7 @@ public:
     }
 
 private:
-    const CredentialStorage* m_credentials;
+    SecurityModule* m_security;
     std::size_t m_deletable = 0;
     std::size_t m_skipped = 0;
 };
@@ -126,44 +157,58 @@ private:
 class ApplyExpiredVisitor : public PruneExpiredVisitor
 {
 public:
-    explicit ApplyExpiredVisitor(CredentialStorage* credentials) : m_credentials(credentials)
+    // null security module keeps all private keys
+    explicit ApplyExpiredVisitor(SecurityModule* security) : m_security(security)
     {
     }
 
-    void on_deletable(CertificateStorage& store, const std::string& label, const HashedId8& id, const Certificate&,
-        const std::string& pubkey_hex) override
+    void on_deletable(CertificateStorage& store, CertificateRole role, const HashedId8& id, const Certificate& cert) override
     {
         if (store.erase(id)) {
-            std::cout << "Removed " << label << " " << hexstring(id) << "\n";
+            std::cout << "Removed " << role_label(role) << " " << hexstring(id) << "\n";
             ++m_removed;
-            if (m_credentials && m_credentials->discard(pubkey_hex).value()) {
-                std::cout << "Removed credential " << pubkey_hex << "\n";
-                ++m_removed_creds;
+            if (m_security) {
+                discard_key(cert);
             }
         } else {
-            std::cerr << "warning: failed to erase " << label << " " << hexstring(id) << "\n";
+            std::cerr << "warning: failed to erase " << role_label(role) << " " << hexstring(id) << "\n";
         }
     }
 
-    void on_skipped(const std::string& label, const HashedId8& id, const Certificate&) override
+    void on_skipped(CertificateRole role, const HashedId8& id, const Certificate&) override
     {
-        std::cout << "Skipped " << label << " " << hexstring(id)
+        std::cout << "Skipped " << role_label(role) << " " << hexstring(id)
                   << " — referenced by station config (--force to remove)\n";
     }
 
     void on_summary() override
     {
         std::cout << "Pruned " << m_removed << " certificate(s)";
-        if (m_credentials) {
-            std::cout << " and " << m_removed_creds << " credential(s)";
+        if (m_security) {
+            std::cout << " and " << m_removed_keys << " private key(s)";
         }
         std::cout << ".\n";
     }
 
 private:
-    CredentialStorage* m_credentials;
+    void discard_key(const Certificate& cert)
+    {
+        const boost::optional<KeyReference> key = find_private_key(*m_security, cert);
+        if (!key) {
+            return;
+        }
+        const std::string name = security::canonical_hexstring(cert.get_public_key());
+        if (m_security->discard_key(*key)) {
+            std::cout << "Removed private key " << name << "\n";
+            ++m_removed_keys;
+        } else {
+            std::cerr << "warning: failed to discard private key " << name << "\n";
+        }
+    }
+
+    SecurityModule* m_security;
     std::size_t m_removed = 0;
-    std::size_t m_removed_creds = 0;
+    std::size_t m_removed_keys = 0;
 };
 
 class DryRunPrintOrphansVisitor : public PruneOrphansVisitor
@@ -306,24 +351,24 @@ void prune_ctl(const MainConfig& cfg, bool dry_run)
 
 void prune_expired(const MainConfig& cfg, Clock::time_point now, bool force, PruneExpiredVisitor& visitor)
 {
-    scan_store_for_expired(*cfg.root_ca, "Root CA", now, *cfg.station, force, visitor);
-    scan_store_for_expired(*cfg.enrolment_credentials, "EC", now, *cfg.station, force, visitor);
-    scan_store_for_expired(*cfg.tlm, "TLM", now, *cfg.station, force, visitor);
-    scan_store_for_expired(*cfg.tickets, "AT", now, *cfg.station, force, visitor);
+    scan_store_for_expired(*cfg.root_ca, CertificateRole::RootCa, now, *cfg.station, force, visitor);
+    scan_store_for_expired(*cfg.enrolment_credentials, CertificateRole::EnrolmentCredential, now, *cfg.station, force, visitor);
+    scan_store_for_expired(*cfg.tlm, CertificateRole::Tlm, now, *cfg.station, force, visitor);
+    scan_store_for_expired(*cfg.tickets, CertificateRole::AuthorizationTicket, now, *cfg.station, force, visitor);
     visitor.on_summary();
 }
 
 void prune_expired_tickets(const MainConfig& cfg, Clock::time_point now, bool dry_run)
 {
-    CredentialStorage* credentials = cfg.credentials.get();
+    SecurityModule* security = cfg.security.get();
     if (dry_run) {
         std::cout << "Expired authorization tickets:\n";
-        DryRunPrintExpiredVisitor visitor(credentials);
-        scan_store_for_expired(*cfg.tickets, "AT", now, *cfg.station, true, visitor);
+        DryRunPrintExpiredVisitor visitor(security);
+        scan_store_for_expired(*cfg.tickets, CertificateRole::AuthorizationTicket, now, *cfg.station, true, visitor);
         visitor.on_summary();
     } else {
-        ApplyExpiredVisitor visitor(credentials);
-        scan_store_for_expired(*cfg.tickets, "AT", now, *cfg.station, true, visitor);
+        ApplyExpiredVisitor visitor(security);
+        scan_store_for_expired(*cfg.tickets, CertificateRole::AuthorizationTicket, now, *cfg.station, true, visitor);
         visitor.on_summary();
     }
 }
@@ -370,17 +415,17 @@ std::shared_ptr<CLI::App> build_prune_command(const MainConfig& cfg)
     auto expired_dry = expired->add_flag("--dry-run,-n", "list only; do not delete");
     auto expired_force = expired->add_flag("--force", "also remove certs referenced by station config (EC, Root CA)");
     auto expired_keep =
-        expired->add_flag("--keep-credentials", "keep corresponding credential when removing certificate");
+        expired->add_flag("--keep-credentials", "keep corresponding private key when removing certificate");
     expired->callback([&cfg, expired_dry, expired_force, expired_keep]() {
-        // Null pointer signals "do not touch credentials" (--keep-credentials).
-        CredentialStorage* credentials = expired_keep->as<bool>() ? nullptr : cfg.credentials.get();
+        // null security module keeps private keys (--keep-credentials)
+        SecurityModule* security = expired_keep->as<bool>() ? nullptr : cfg.security.get();
         const bool force = expired_force->as<bool>();
         if (expired_dry->as<bool>()) {
             std::cout << "Expired certificates:\n";
-            DryRunPrintExpiredVisitor v(credentials);
+            DryRunPrintExpiredVisitor v(security);
             prune_expired(cfg, current_time(), force, v);
         } else {
-            ApplyExpiredVisitor v(credentials);
+            ApplyExpiredVisitor v(security);
             prune_expired(cfg, current_time(), force, v);
         }
     });
