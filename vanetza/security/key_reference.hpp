@@ -18,5 +18,16 @@ struct KeyReference
     ByteBuffer data;
 };
 
+// equal references of the same module refer to the same key
+inline bool operator==(const KeyReference& lhs, const KeyReference& rhs)
+{
+    return lhs.data == rhs.data;
+}
+
+inline bool operator!=(const KeyReference& lhs, const KeyReference& rhs)
+{
+    return !(lhs == rhs);
+}
+
 } // namespace security
 } // namespace vanetza
