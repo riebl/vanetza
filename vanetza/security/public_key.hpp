@@ -53,7 +53,7 @@ boost::optional<PublicKey> decode_ec_point(KeyType type, const ByteBuffer& encod
  * Encode public key as SubjectPublicKeyInfo according to RFC 5480.
  * \return DER-encoded SubjectPublicKeyInfo, or empty buffer if the key is malformed
  */
-ByteBuffer encode_subject_public_key_info(const PublicKey&);
+ByteBuffer encode_subject_public_key_info_der(const PublicKey&);
 
 /**
  * Decode public key from SubjectPublicKeyInfo according to RFC 5480.
@@ -62,7 +62,25 @@ ByteBuffer encode_subject_public_key_info(const PublicKey&);
  * \param der DER-encoded SubjectPublicKeyInfo
  * \return public key, or none if the encoding is malformed or its curve is unsupported
  */
-boost::optional<PublicKey> decode_subject_public_key_info(const ByteBuffer& der);
+boost::optional<PublicKey> decode_subject_public_key_info_der(const ByteBuffer& der);
+
+/**
+ * \deprecated use encode_subject_public_key_info_der
+ */
+[[deprecated("use encode_subject_public_key_info_der")]]
+inline ByteBuffer encode_subject_public_key_info(const PublicKey& key)
+{
+    return encode_subject_public_key_info_der(key);
+}
+
+/**
+ * \deprecated use decode_subject_public_key_info_der
+ */
+[[deprecated("use decode_subject_public_key_info_der")]]
+inline boost::optional<PublicKey> decode_subject_public_key_info(const ByteBuffer& der)
+{
+    return decode_subject_public_key_info_der(der);
+}
 
 } // namespace security
 } // namespace vanetza

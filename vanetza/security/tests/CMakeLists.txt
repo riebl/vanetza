@@ -21,6 +21,7 @@ if(VANETZA_WITH_OPENSSL OR VANETZA_WITH_CRYPTOPP)
     # requires security::Backend currently
     add_gtest(EccPointDecompression ecc_point_decompression.cpp)
 endif()
+add_gtest(EcPrivateKey ec_private_key.cpp)
 add_gtest(Ecies ecies.cpp)
 add_gtest(Geometry geometry.cpp)
 add_gtest(Hmac hmac.cpp)

@@ -17,7 +17,7 @@ const std::string pem_label = "PUBLIC KEY";
 
 expected<PublicKey> decode_public_key(const ByteBuffer& der)
 {
-    const boost::optional<PublicKey> key = decode_subject_public_key_info(der);
+    const boost::optional<PublicKey> key = decode_subject_public_key_info_der(der);
     if (!key) {
         return std::make_error_code(std::errc::illegal_byte_sequence);
     }
@@ -50,7 +50,7 @@ expected<PublicKey> load_public_key_der(const std::filesystem::path& path)
 
 std::error_code save_public_key_pem(const std::filesystem::path& path, const PublicKey& key)
 {
-    const ByteBuffer der = encode_subject_public_key_info(key);
+    const ByteBuffer der = encode_subject_public_key_info_der(key);
     if (der.empty()) {
         return std::make_error_code(std::errc::invalid_argument);
     }
@@ -60,7 +60,7 @@ std::error_code save_public_key_pem(const std::filesystem::path& path, const Pub
 
 std::error_code save_public_key_der(const std::filesystem::path& path, const PublicKey& key)
 {
-    const ByteBuffer der = encode_subject_public_key_info(key);
+    const ByteBuffer der = encode_subject_public_key_info_der(key);
     if (der.empty()) {
         return std::make_error_code(std::errc::invalid_argument);
     }

@@ -71,7 +71,7 @@ void save_ecc_key(
     const vanetza::security::PublicKey& public_key)
 {
     // check both parts before writing any file
-    if (reference.data.empty() || vanetza::security::encode_subject_public_key_info(public_key).empty()) {
+    if (reference.data.empty() || vanetza::security::encode_subject_public_key_info_der(public_key).empty()) {
         throw std::invalid_argument("cannot save malformed ECC key");
     }
     succeed_or_fail(persistence::save_key_reference(base_path + ".key", reference),

@@ -1,8 +1,8 @@
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/common/byte_view.hpp>
+#include <vanetza/security/ec_named_curve.hpp>
 #include <boost/algorithm/hex.hpp>
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <iterator>
 
@@ -58,48 +58,10 @@ bool append_integer(ByteBuffer& buffer, const ByteBuffer& integer, std::size_t l
     return true;
 }
 
-// RFC 5480: id-ecPublicKey OBJECT IDENTIFIER ::= { 1.2.840.10045.2.1 }
-const std::array<uint8_t, 9> oid_ec_public_key = {{
-    0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01
-}};
-
-// RFC 5480: secp256r1 (NIST P-256) OID 1.2.840.10045.3.1.7
-const std::array<uint8_t, 10> oid_secp256r1 = {{
-    0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07
-}};
-
-// RFC 5639: brainpoolP256r1 OID 1.3.36.3.3.2.8.1.1.7
-const std::array<uint8_t, 11> oid_brainpoolP256r1 = {{
-    0x06, 0x09, 0x2B, 0x24, 0x03, 0x03, 0x02, 0x08, 0x01, 0x01, 0x07
-}};
-
-// RFC 5639: brainpoolP384r1 OID 1.3.36.3.3.2.8.1.1.11
-const std::array<uint8_t, 11> oid_brainpoolP384r1 = {{
-    0x06, 0x09, 0x2B, 0x24, 0x03, 0x03, 0x02, 0x08, 0x01, 0x01, 0x0B
-}};
-
-/**
- * DER encoded OBJECT IDENTIFIER of a key type's named curve
- * \return OID, or empty range for unsupported key types
- */
-byte_view_range named_curve_oid(KeyType type)
-{
-    switch (type) {
-        case KeyType::NistP256:
-            return create_byte_view(oid_secp256r1);
-        case KeyType::BrainpoolP256r1:
-            return create_byte_view(oid_brainpoolP256r1);
-        case KeyType::BrainpoolP384r1:
-            return create_byte_view(oid_brainpoolP384r1);
-        default:
-            return byte_view_range { byte_view_iterator {}, byte_view_iterator {} };
-    }
-}
-
 // AlgorithmIdentifier content of EC public keys: id-ecPublicKey followed by the named curve OID of a key type
 bool matches_ec_algorithm(const byte_view_range& algorithm, KeyType type)
 {
-    const byte_view_range ec_public_key = create_byte_view(oid_ec_public_key);
+    const byte_view_range ec_public_key = ec_public_key_oid();
     const auto curve_begin = algorithm.begin() + ec_public_key.size();
     return algorithm.size() == ec_public_key.size() + named_curve_oid(type).size() &&
         byte_view_range { algorithm.begin(), curve_begin } == ec_public_key &&
@@ -182,7 +144,7 @@ boost::optional<PublicKey> decode_ec_point(KeyType type, const ByteBuffer& encod
     return key;
 }
 
-ByteBuffer encode_subject_public_key_info(const PublicKey& key)
+ByteBuffer encode_subject_public_key_info_der(const PublicKey& key)
 {
     const byte_view_range curve_oid = named_curve_oid(key.type);
     if (curve_oid.size() == 0) {
@@ -194,7 +156,8 @@ ByteBuffer encode_subject_public_key_info(const PublicKey& key)
         return {};
     }
 
-    const std::size_t algo_content_size = oid_ec_public_key.size() + curve_oid.size();
+    const byte_view_range ec_public_key = ec_public_key_oid();
+    const std::size_t algo_content_size = ec_public_key.size() + curve_oid.size();
     const std::size_t bit_string_content_size = 1 + ec_point.size(); // leading "unused bits" byte
     const std::size_t spki_content_size = 2 + algo_content_size + 2 + bit_string_content_size;
 
@@ -206,7 +169,7 @@ ByteBuffer encode_subject_public_key_info(const PublicKey& key)
 
     result.push_back(0x30); // SEQUENCE (AlgorithmIdentifier)
     result.push_back(static_cast<uint8_t>(algo_content_size));
-    result.insert(result.end(), oid_ec_public_key.begin(), oid_ec_public_key.end());
+    result.insert(result.end(), ec_public_key.begin(), ec_public_key.end());
     result.insert(result.end(), curve_oid.begin(), curve_oid.end());
 
     result.push_back(0x03); // BIT STRING (subjectPublicKey)
@@ -217,7 +180,7 @@ ByteBuffer encode_subject_public_key_info(const PublicKey& key)
     return result;
 }
 
-boost::optional<PublicKey> decode_subject_public_key_info(const ByteBuffer& der)
+boost::optional<PublicKey> decode_subject_public_key_info_der(const ByteBuffer& der)
 {
     std::size_t position = 0;
     const boost::optional<std::size_t> spki_length = read_der_header(der, position, 0x30);

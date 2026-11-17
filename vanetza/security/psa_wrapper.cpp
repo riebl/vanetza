@@ -73,7 +73,7 @@ expected<ByteBuffer> encode_uncompressed_point(const PublicKey& key)
         return point;
     }
 
-    const ByteBuffer key_info = encode_subject_public_key_info(key);
+    const ByteBuffer key_info = encode_subject_public_key_info_der(key);
     if (key_info.empty()) {
         return make_error_code(SecurityModuleError::InvalidPublicKey);
     }

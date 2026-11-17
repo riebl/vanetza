@@ -9,6 +9,8 @@ add_vanetza_component(security
     decap_service.cpp
     delegating_security_entity.cpp
     ecc_point.cpp
+    ec_named_curve.cpp
+    ec_private_key.cpp
     ecdsa256.cpp
     ecies.cpp
     encap_service.cpp
@@ -94,6 +96,7 @@ if(VANETZA_WITH_PERSISTENCE)
         persistence/certificate.cpp
         persistence/file.cpp
         persistence/key_reference.cpp
+        persistence/private_key.cpp
         persistence/public_key.cpp)
     target_compile_features(security PRIVATE cxx_std_17)
 endif()
