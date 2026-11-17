@@ -53,23 +53,19 @@ Writes ~/.local/share/vanetza/pki/ctls/1B5CB4BEBE6FE9E9.ctl
 
 5. Perform initial enrolment at EA
 
-Initial enrolment needs a canonical (bootstrap) key pair.
-In a real deployment this key is provisioned by the station manufacturer.
-For testing you can generate one:
+Initial enrolment needs the station's canonical key pair, held by the security module.
+Generate it once and register its canonical public key at the PKI operator:
 
-`pki key generate --out ~/station_key.pem`
+`pki key generate`
 
-> Wrote /home/user/station_key.pem \
 > Key type: BrainpoolP256r1 \
 > Canonical public key: 021234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF
 
-Use `--key-type` to pick a curve (`BrainpoolP256r1` (default), `NistP256`, `BrainpoolP384r1`) and `--force` to overwrite an existing file.
-
-`pki enrol init --canonical-id station_name --canonical-keyfile ~/station_key.pem`
+`pki enrol init --canonical-id station_name`
 
 > Root CA 1B5CB4BEBE6FE9E9 \
 > Canonical identifier: station_name \
-> Canonical public key X=1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF \
+> Canonical public key: 021234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF \
 > Enroling against EA certificate: D07F4E6D4D1DFA70 \
 > Enroling at EA URL: http://0.eu-ea.l0.c-its-pki.eu/ \
 > Stored new EC with HashedId8 = 1234567890ABCDEF \
@@ -81,6 +77,7 @@ Use `--key-type` to pick a curve (`BrainpoolP256r1` (default), `NistP256`, `Brai
 `pki station`
 
 > Canonical identifier: station_name \
+> Canonical key: BrainpoolP256r1 021234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF \
 > Enrolled: yes \
 > EC digest: 1234567890ABCDEF \
 > EC certificate: [available] \

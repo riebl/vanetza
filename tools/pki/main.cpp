@@ -82,7 +82,7 @@ int main(int argc, char** argv)
     app.add_subcommand(build_cpoc_command(config));
     app.add_subcommand(build_dc_command(config));
     app.add_subcommand(build_enrolment_command(config));
-    app.add_subcommand(build_key_command());
+    app.add_subcommand(build_key_command(config));
     app.add_subcommand(build_print_command());
     app.add_subcommand(build_prune_command(config));
     app.add_subcommand(build_station_command(config));

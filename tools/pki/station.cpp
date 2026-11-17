@@ -2,6 +2,8 @@
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
 #include "hashed_id8_validator.hpp"
+#include "keys.hpp"
+#include <vanetza/security/public_key.hpp>
 #include <functional>
 #include <iostream>
 
@@ -34,6 +36,11 @@ void print_station_summary(Context& ctx)
     const boost::optional<HashedId8> root_ca = ctx.cfg.station->get_root_ca();
 
     std::cout << "Canonical identifier: " << (canonical.empty() ? "[unknown]" : canonical) << "\n";
+    const boost::optional<PublicKey> canonical_key = ctx.cfg.station->get_canonical_key();
+    std::cout << "Canonical key: "
+              << (canonical_key ? key_type_name(canonical_key->type) + " " + security::canonical_hexstring(*canonical_key)
+                                : std::string("[none]"))
+              << "\n";
     std::cout << "Enrolled: " << (ec_id ? "yes" : "no") << "\n";
     if (ec_id) {
         std::cout << "EC digest: " << hexstring(*ec_id) << "\n";

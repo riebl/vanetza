@@ -1,5 +1,6 @@
 #include "enrolment.hpp"
 #include "asn1.hpp"
+#include "canonical_key.hpp"
 #include "certificate.hpp"
 #include "certificate_trust_list.hpp"
 #include "ea_request.hpp"
@@ -15,6 +16,7 @@
 #include "time.hpp"
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/security/public_key.hpp>
 #include <CLI/ExtraValidators.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <stdexcept>
@@ -54,10 +56,11 @@ struct Context
     // Check if manual enolrment mode is engaged
     bool manual_enrolment() const { return !ea_cert_file.empty() || !ea_url.empty(); }
 
+    // canonical private key to import before initial enrolment
+    boost::optional<PrivateKey> canonical_keyfile;
+
     struct Bootstrap
     {
-        PrivateKey private_key;
-        PublicKey public_key;
         std::string identifier; // canonical identifier as stored/displayed (text or hex string)
         bool identifier_hex = false; // interpret identifier as hex, decoded to bytes for itsId
 
@@ -90,14 +93,8 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
         if (keyfiles.size() != 1) {
             return false;
         }
-        auto key = parse_pem_private_key(read(keyfiles[0]));
-        if (key) {
-            ctx->bootstrap.private_key = *key;
-            ctx->bootstrap.public_key = derive_public_key(*key);
-            return true;
-        } else {
-            return false;
-        }
+        ctx->canonical_keyfile = parse_pem_private_key(read(keyfiles[0]));
+        return ctx->canonical_keyfile.has_value();
     };
 
     // Manual enrolment options, shared by initial and renewal
@@ -114,7 +111,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
     auto initial = app->add_subcommand("initial", "enrol with initial credentials (bootstrap)");
     initial->alias("init");
     initial->fallthrough();
-    initial->add_flag("--force", ctx->forced, "enforce initial enrolment");
+    initial->add_flag("--force", ctx->forced, "enforce initial enrolment and replace an existing canonical key");
     // Exactly one of --canonical-id (text) or --canonical-id-hex (hex, decoded to bytes for itsId).
     auto canonical_id_group = initial->add_option_group("canonical-id");
     canonical_id_group->fallthrough(false); // required because of CLI11 2.6.2 bug
@@ -124,8 +121,8 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
         ->check(HexStringValidator())
         ->each([ctx](const std::string&) { ctx->bootstrap.identifier_hex = true; });
     canonical_id_group->require_option(1);
-    initial->add_option("--canonical-keyfile", canonical_keyfile_cb, "canonical key (PEM encoded file)")
-        ->required()
+    initial->add_option("--canonical-keyfile", canonical_keyfile_cb,
+               "import canonical key (PEM encoded file) first, see 'pki key import'")
         ->check(CLI::ExistingFile);
     initial->add_option("--key-type", ctx->key_type, "type of generated verification key")
         ->default_val(KeyType::BrainpoolP256r1)
@@ -318,29 +315,28 @@ void perform_initial_enrolment(Context& ctx)
 {
     EnrolmentAuthority ea = ctx.manual_enrolment() ? build_enrolment_authority(ctx) : lookup_enrolment_authority(ctx);
 
-    // security module stores created private key in its credential storage
-    ScopedKeyPair scoped_verification_key(*ctx.cfg.security,
-        ctx.cfg.security->create_signing_key(ctx.key_type).value());
+    if (ctx.canonical_keyfile) {
+        import_canonical_key(ctx.cfg, *ctx.canonical_keyfile, ctx.forced);
+    }
+    const boost::optional<PublicKey> canonical_key = ctx.cfg.station->get_canonical_key();
+    if (!canonical_key) {
+        throw UsageError("station has no canonical key", "create one by 'pki key generate' or pass --canonical-keyfile");
+    }
+    const KeyReference canonical_signer = find_canonical_private_key(ctx.cfg);
 
     // set permanent canonical identifier
     ctx.cfg.station->set_canonical_identifier(ctx.bootstrap.identifier);
     std::cout << "Canonical identifier: " << ctx.bootstrap.identifier << "\n";
+    std::cout << "Canonical public key: " << security::canonical_hexstring(*canonical_key) << "\n";
 
-    // load bootstrap keys (only for this scope)
-    ScopedCredential scoped_bootstrap_keys { *ctx.cfg.credentials, ctx.bootstrap.public_key,
-        ctx.bootstrap.private_key };
-
-    std::cout << "Canonical public key X=" << hexstring(ctx.bootstrap.public_key.x);
-    if (!ctx.bootstrap.public_key.y.empty()) {
-        std::cout << " Y=" << hexstring(ctx.bootstrap.public_key.y);
-    }
-    std::cout << "\n";
+    ScopedKeyPair scoped_verification_key(*ctx.cfg.security,
+        ctx.cfg.security->create_signing_key(ctx.key_type).value());
 
     EnrolmentRequestParameters params;
     params.its_id = ctx.bootstrap.its_id();
     params.verification_key = ctx.cfg.security->public_key(scoped_verification_key.reference()).value();
     params.pop_signer_key = scoped_verification_key.reference();
-    params.outer_signer_key = ctx.cfg.security->find_signing_key(ctx.bootstrap.public_key).value();
+    params.outer_signer_key = canonical_signer;
     params.hash_algo = ctx.hash_algo;
 
     perform_enrolment(ctx, params, ea, scoped_verification_key);

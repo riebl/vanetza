@@ -16,6 +16,9 @@ public:
     std::string get_canonical_identifier() const override;
     void set_canonical_identifier(const std::string&) override;
 
+    boost::optional<PublicKey> get_canonical_key() const override;
+    void set_canonical_key(const PublicKey&) override;
+
     boost::optional<HashedId8> get_ec_identifier() const override;
     void set_ec_identifier(const HashedId8&) override;
 

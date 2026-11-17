@@ -1,4 +1,5 @@
 #include "station_config_filesystem.hpp"
+#include <vanetza/security/persistence/public_key.hpp>
 #include <fstream>
 #include <stdexcept>
 #include <system_error>
@@ -43,6 +44,20 @@ std::string StationConfigurationFilesystem::get_canonical_identifier() const
 void StationConfigurationFilesystem::set_canonical_identifier(const std::string& identifier)
 {
     write_config(m_root / "identifier", identifier);
+}
+
+boost::optional<PublicKey> StationConfigurationFilesystem::get_canonical_key() const
+{
+    expected<PublicKey> key = security::persistence::load_public_key_pem(m_root / "canonical.key");
+    return key ? boost::optional<PublicKey>(*key) : boost::none;
+}
+
+void StationConfigurationFilesystem::set_canonical_key(const PublicKey& key)
+{
+    const std::filesystem::path path = m_root / "canonical.key";
+    if (std::error_code error = security::persistence::save_public_key_pem(path, key)) {
+        throw std::system_error(error, "could not write station config file " + path.string());
+    }
 }
 
 boost::optional<HashedId8> StationConfigurationFilesystem::get_ec_identifier() const
