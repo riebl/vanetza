@@ -9,7 +9,9 @@
 #include <vanetza/security/signing_key_export.hpp>
 #include <gtest/gtest.h>
 #include <psa/crypto.h>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 using vanetza::ByteBuffer;
 using vanetza::create_byte_view;
@@ -31,6 +33,37 @@ protected:
 namespace
 {
 
+// arbitrary valid scalar of NIST P-256
+PrivateKey p256_private_key()
+{
+    PrivateKey key;
+    key.type = KeyType::NistP256;
+    key.key = ByteBuffer(32, 0x11);
+    return key;
+}
+
+// persistent signing key of another PSA user at an identifier
+psa_key_id_t store_foreign_key(psa_key_id_t id)
+{
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_id(&attributes, id);
+    psa_set_key_type(&attributes, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
+    psa_set_key_bits(&attributes, 256);
+    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_HASH);
+    psa_set_key_algorithm(&attributes, PSA_ALG_ECDSA_ANY);
+    psa_key_id_t stored = PSA_KEY_ID_NULL;
+    EXPECT_EQ(PSA_SUCCESS, psa_generate_key(&attributes, &stored));
+    return stored;
+}
+
+bool exists(psa_key_id_t id)
+{
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    const bool found = psa_get_key_attributes(id, &attributes) == PSA_SUCCESS;
+    psa_reset_key_attributes(&attributes);
+    return found;
+}
+
 // uncompressed form of a public key, e.g. as carried by some certificates
 PublicKey uncompressed(const PublicKey& key)
 {
@@ -43,20 +76,68 @@ PublicKey uncompressed(const PublicKey& key)
 
 } // namespace
 
-// persistent keys are found again by this derivation, i.e. it must not change between releases
-TEST_F(PsaSecurityModuleTest, key_reference_is_key_id_derived_from_public_key)
+// persistent keys are found again at their home, i.e. its derivation must not change between releases
+TEST_F(PsaSecurityModuleTest, home_of_key_is_pinned)
 {
-    ScopedKeyPair key_pair { security, security.create_signing_key(KeyType::NistP256).value() };
+    ScopedKeyPair key_pair { security, security.import_signing_key(p256_private_key()).value() };
     const PublicKey public_key = security.public_key(key_pair.reference()).value();
+    EXPECT_EQ("020217E617F0B6443928278F96999E69A23A4F2C152BDF6D6CDF66E5B80282D4ED", canonical_hexstring(public_key));
 
-    // 30 bits of SHA-256 over the canonical hex string of the public key, i.e. a key identifier of the user range
-    const std::string name = canonical_hexstring(public_key);
-    const auto* octets = reinterpret_cast<const std::uint8_t*>(name.data());
-    PsaCryptoProvider crypto;
-    const Sha256Hash digest = crypto.calculate_sha256_hash(octets, name.size());
-    ByteBuffer expected_reference(digest.octets.begin(), digest.octets.begin() + 4);
-    expected_reference.front() &= 0x3F;
-    EXPECT_EQ(expected_reference, key_pair.reference().data);
+    // first 4 octets of SHA-256 over the canonical hex string reduced to the default layout's reserved identifiers
+    EXPECT_EQ(psa::key_reference(0x3F003E30).data, key_pair.reference().data);
+}
+
+TEST_F(PsaSecurityModuleTest, default_layout_reserves_identifiers_below_user_maximum)
+{
+    const PsaKeyIdLayout layout;
+    EXPECT_EQ(0x3F000000u, layout.base);
+    EXPECT_EQ(16384u, layout.size);
+    EXPECT_EQ(16u, layout.probes);
+    EXPECT_LE(layout.base + layout.size - 1, static_cast<std::uint32_t>(PSA_KEY_ID_USER_MAX));
+}
+
+TEST_F(PsaSecurityModuleTest, invalid_layout_is_rejected)
+{
+    EXPECT_THROW(PsaSecurityModule(PsaKeyIdLayout { 0, 16, 16 }), std::invalid_argument);
+    EXPECT_THROW(PsaSecurityModule(PsaKeyIdLayout { 0x3FFFFFF0, 32, 16 }), std::invalid_argument);
+    EXPECT_THROW(PsaSecurityModule(PsaKeyIdLayout { 0x3E000000, 0, 0 }), std::invalid_argument);
+    EXPECT_THROW(PsaSecurityModule(PsaKeyIdLayout { 0x3E000000, 8, 0 }), std::invalid_argument);
+    EXPECT_THROW(PsaSecurityModule(PsaKeyIdLayout { 0x3E000000, 8, 9 }), std::invalid_argument);
+    EXPECT_NO_THROW(PsaSecurityModule(PsaKeyIdLayout { 0x3FFFFFF0, 16, 16 }));
+    EXPECT_NO_THROW(PsaSecurityModule(PsaKeyIdLayout { 0x3E000000, 1, 1 }));
+}
+
+TEST_F(PsaSecurityModuleTest, keys_stay_within_reserved_identifiers)
+{
+    const PsaKeyIdLayout layout { 0x3E000000, 64, 16 };
+    PsaSecurityModule module { layout };
+    for (int i = 0; i < 4; ++i) {
+        ScopedKeyPair key_pair { module, module.create_signing_key(KeyType::NistP256).value() };
+        const psa_key_id_t id = psa::key_id(key_pair.reference()).value();
+        EXPECT_GE(id, layout.base);
+        EXPECT_LT(id, layout.base + layout.size);
+    }
+}
+
+TEST_F(PsaSecurityModuleTest, small_layout_probes_few_identifiers)
+{
+    // e.g. a roadside station holding its canonical key, an EC and two ATs
+    const PsaKeyIdLayout layout { 0x3E000000, 8, 4 };
+    PsaSecurityModule module { layout };
+    // a key stored with free probed identifiers takes its home
+    ScopedKeyPair imported { module, module.import_signing_key(p256_private_key()).value() };
+    const psa_key_id_t home = psa::key_id(imported.reference()).value();
+    ASSERT_TRUE(module.discard_key(imported.reference()));
+
+    // occupying all probed identifiers prevents storing, identifiers beyond them are not probed
+    std::vector<psa_key_id_t> foreign;
+    for (std::uint32_t offset = 0; offset < layout.probes; ++offset) {
+        foreign.push_back(store_foreign_key(layout.base + (home - layout.base + offset) % layout.size));
+    }
+    EXPECT_EQ(SecurityModuleError::ModuleFailure, module.import_signing_key(p256_private_key()).error());
+    for (psa_key_id_t id : foreign) {
+        EXPECT_EQ(PSA_SUCCESS, psa_destroy_key(id));
+    }
 }
 
 TEST_F(PsaSecurityModuleTest, created_key_is_found_by_its_public_key)
@@ -224,20 +305,6 @@ TEST_F(PsaSecurityModuleTest, key_is_encrypted_for_recipient)
     }
 }
 
-namespace
-{
-
-// arbitrary valid scalar of NIST P-256
-PrivateKey p256_private_key()
-{
-    PrivateKey key;
-    key.type = KeyType::NistP256;
-    key.key = ByteBuffer(32, 0x11);
-    return key;
-}
-
-} // namespace
-
 TEST_F(PsaSecurityModuleTest, imported_key_is_found_by_its_public_key)
 {
     expected<KeyReference> imported = security.import_signing_key(p256_private_key());
@@ -283,27 +350,69 @@ TEST_F(PsaSecurityModuleTest, key_imported_again_has_same_reference)
     EXPECT_EQ(first->data, second->data);
 }
 
-TEST_F(PsaSecurityModuleTest, foreign_key_prevents_import)
+TEST_F(PsaSecurityModuleTest, foreign_key_at_home_is_skipped)
 {
     expected<KeyReference> key = security.import_signing_key(p256_private_key());
     ASSERT_TRUE(key.has_value());
+    const PublicKey public_key = security.public_key(*key).value();
+    const psa_key_id_t home = psa::key_id(*key).value();
     ASSERT_TRUE(security.discard_key(*key));
 
-    // foreign signing key at the identifier derived from the imported key
+    const psa_key_id_t foreign = store_foreign_key(home);
+    expected<KeyReference> imported = security.import_signing_key(p256_private_key());
+    ASSERT_TRUE(imported.has_value()) << imported.error().message();
+    ScopedKeyPair key_pair { security, *imported };
+    EXPECT_NE(home, psa::key_id(*imported).value());
+    EXPECT_TRUE(exists(foreign));
+
+    // the gap of the removed foreign key does not end the search
+    ASSERT_EQ(PSA_SUCCESS, psa_destroy_key(foreign));
+    expected<KeyReference> found = security.find_signing_key(public_key);
+    ASSERT_TRUE(found.has_value()) << found.error().message();
+    EXPECT_EQ(imported->data, found->data);
+}
+
+TEST_F(PsaSecurityModuleTest, occupied_probes_prevent_storing)
+{
+    // probed identifiers cover all reserved identifiers
+    const PsaKeyIdLayout layout { 0x3E000000, 16, 16 };
+    PsaSecurityModule module { layout };
+    std::vector<psa_key_id_t> foreign;
+    for (std::uint32_t i = 0; i < layout.size; ++i) {
+        foreign.push_back(store_foreign_key(layout.base + i));
+    }
+
+    EXPECT_EQ(SecurityModuleError::ModuleFailure, module.import_signing_key(p256_private_key()).error());
+    EXPECT_EQ(SecurityModuleError::ModuleFailure, module.create_signing_key(KeyType::NistP256).error());
+    for (psa_key_id_t id : foreign) {
+        EXPECT_TRUE(exists(id));
+        EXPECT_EQ(PSA_SUCCESS, psa_destroy_key(id));
+    }
+}
+
+TEST_F(PsaSecurityModuleTest, key_beyond_its_probes_is_not_discarded)
+{
+    const PsaKeyIdLayout layout { 0x3E000000, 64, 16 };
+    PsaSecurityModule module { layout };
+    // a key stored with free probed identifiers takes its home
+    ScopedKeyPair imported { module, module.import_signing_key(p256_private_key()).value() };
+    const psa_key_id_t home = psa::key_id(imported.reference()).value();
+    ASSERT_TRUE(module.discard_key(imported.reference()));
+
+    // the same key stored by another PSA user beyond the key's probed identifiers
+    const psa_key_id_t outside = layout.base + (home - layout.base + 32) % layout.size;
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
-    psa_set_key_id(&attributes, psa::key_id(*key).value());
+    psa_set_key_id(&attributes, outside);
     psa_set_key_type(&attributes, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
     psa_set_key_bits(&attributes, 256);
     psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_HASH);
     psa_set_key_algorithm(&attributes, PSA_ALG_ECDSA_ANY);
+    const PrivateKey key = p256_private_key();
     psa_key_id_t foreign = PSA_KEY_ID_NULL;
-    ASSERT_EQ(PSA_SUCCESS, psa_generate_key(&attributes, &foreign));
+    ASSERT_EQ(PSA_SUCCESS, psa_import_key(&attributes, key.key.data(), key.key.size(), &foreign));
 
-    expected<KeyReference> imported = security.import_signing_key(p256_private_key());
-    EXPECT_TRUE(imported.has_error());
-    psa_key_attributes_t stored = PSA_KEY_ATTRIBUTES_INIT;
-    EXPECT_EQ(PSA_SUCCESS, psa_get_key_attributes(foreign, &stored));
-    psa_reset_key_attributes(&stored);
+    EXPECT_FALSE(module.discard_key(psa::key_reference(foreign)));
+    EXPECT_TRUE(exists(foreign));
     EXPECT_EQ(PSA_SUCCESS, psa_destroy_key(foreign));
 }
 
