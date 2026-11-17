@@ -2,25 +2,28 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/manual_runtime.hpp>
 #include <vanetza/common/stored_position_provider.hpp>
-#include <vanetza/security/backend.hpp>
-#include <vanetza/security/backend_crypto_provider.hpp>
+#include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/crypto_provider_verify_service.hpp>
 #include <vanetza/security/delegating_security_entity.hpp>
 #include <vanetza/security/security_entity.hpp>
-#include <vanetza/security/straight_verify_service.hpp>
+#include <vanetza/security/security_module.hpp>
+#include <vanetza/security/tests/null_crypto_provider.hpp>
 #include <vanetza/security/v2/certificate_cache.hpp>
 #include <vanetza/security/v2/default_certificate_validator.hpp>
-#include <vanetza/security/v2/naive_certificate_provider.hpp>
 #include <vanetza/security/v2/null_certificate_validator.hpp>
 #include <vanetza/security/v2/sign_header_policy.hpp>
 #include <vanetza/security/v2/signer_info.hpp>
 #include <vanetza/security/v2/sign_service.hpp>
-#include <vanetza/security/v2/static_certificate_provider.hpp>
+#include <vanetza/security/v2/static_credential_provider.hpp>
 #include <vanetza/security/v2/trust_store.hpp>
 #include <vanetza/security/v2/tests/check_payload.hpp>
 #include <vanetza/security/v2/tests/check_signature.hpp>
+#include <vanetza/security/v2/tests/test_chain.hpp>
 #include <vanetza/security/tests/serialization.hpp>
 #include <vanetza/units/angle.hpp>
 #include <vanetza/units/length.hpp>
+#include <memory>
+#include <system_error>
 
 #include <vanetza/security/tests/printer.hpp>
 
@@ -31,33 +34,28 @@ using vanetza::geonet::distance_u16t;
 using vanetza::geonet::geo_angle_i32t;
 using vanetza::units::si::meter;
 
-void use_verify_service_component(StraightVerifyService* service, v2::CertificateCache* cache)
+void use_verify_service_component(CryptoProviderVerifyService* service, v2::CertificateCache* cache)
 {
     service->use_certificate_cache(cache);
 }
 
-void use_verify_service_component(StraightVerifyService* service, v2::CertificateProvider* provider)
-{
-    service->use_certificate_provider(provider);
-}
-
-void use_verify_service_component(StraightVerifyService* service, v2::CertificateValidator* validator)
+void use_verify_service_component(CryptoProviderVerifyService* service, v2::CertificateValidator* validator)
 {
     service->use_certificate_validator(validator);
 }
 
-void use_verify_service_component(StraightVerifyService* service, v2::SignHeaderPolicy* policy)
+void use_verify_service_component(CryptoProviderVerifyService* service, v2::SignHeaderPolicy* policy)
 {
     service->use_sign_header_policy(policy);
 }
 
-void use_verify_service_component_expansion(StraightVerifyService*)
+void use_verify_service_component_expansion(CryptoProviderVerifyService*)
 {
     // end of recursive paramater pack expansion: no-op
 }
 
 template<typename Arg, typename... Args>
-void use_verify_service_component_expansion(StraightVerifyService* service, Arg&& arg, Args&&... args)
+void use_verify_service_component_expansion(CryptoProviderVerifyService* service, Arg&& arg, Args&&... args)
 {
     use_verify_service_component(service, std::forward<Arg>(arg));
     use_verify_service_component_expansion(service, std::forward<Args>(args)...);
@@ -81,23 +79,24 @@ v2::SecuredMessage extract_secured_message(const EncapConfirm& confirm)
     return boost::apply_visitor(extractor, confirm);
 }
 
+CryptoProvider& crypto_or_null(const std::unique_ptr<CryptoProvider>& crypto)
+{
+    return crypto ? *crypto : NullCryptoProvider::instance();
+}
+
 class SecurityEntityTest : public ::testing::Test
 {
 protected:
     SecurityEntityTest() :
         runtime(Clock::at("2016-03-7 08:23")),
-        crypto_backend(create_backend("default")),
-        backend_crypto(*crypto_backend),
-        certificate_provider(new NaiveCertificateProvider(runtime)),
-        trust_store(backend_crypto),
-        cert_cache(runtime, backend_crypto),
-        certificate_validator(new DefaultCertificateValidator(backend_crypto, cert_cache, trust_store)),
-        sign_header_policy(runtime, backend_crypto, position_provider),
-        security(create_sign_service(), create_verify_service()),
+        crypto(create_crypto_provider()),
+        module(create_security_module()),
+        trust_store(crypto_or_null(crypto)),
+        cert_cache(runtime, crypto_or_null(crypto)),
+        certificate_validator(new DefaultCertificateValidator(crypto_or_null(crypto), cert_cache, trust_store)),
+        sign_header_policy(runtime, crypto_or_null(crypto), position_provider),
         its_aid(aid::CA)
     {
-        trust_store.insert(certificate_provider->root_certificate());
-
         PositionFix position_fix;
         position_fix.latitude = 49.014420 * units::degree;
         position_fix.longitude = 8.404417 * units::degree;
@@ -109,27 +108,35 @@ protected:
 
     void SetUp() override
     {
+        if (!crypto || !module) {
+            GTEST_SKIP() << "no crypto provider or security module built in";
+        }
         expected_payload[OsiLayer::Transport] = ByteBuffer {89, 27, 1, 4, 18, 85};
 
-        for (auto cert : certificate_provider->own_chain()) {
-            cert_cache.insert(cert);
-        }
+        chain = std::make_unique<TestChain>(*module, *crypto);
+        const std::error_code error = chain->issue(runtime.now());
+        ASSERT_FALSE(error) << error.message();
+        trust_store.insert(chain->root_certificate());
+        cert_cache.insert(chain->aa_certificate());
+
+        const Credential& credential = chain->credential();
+        credentials =
+            std::make_unique<StaticCredentialProvider>(credential.certificate, credential.issuer, credential.key);
+        security = std::make_unique<DelegatingSecurityEntity>(
+            create_sign_service(*credentials, sign_header_policy), create_verify_service());
     }
 
-    std::unique_ptr<SignService> create_sign_service()
+    std::unique_ptr<SignService> create_sign_service(CredentialProvider& provider, SignHeaderPolicy& policy)
     {
-        return std::unique_ptr<SignService> {
-            new StraightSignService(*certificate_provider, *crypto_backend, sign_header_policy)
-        };
+        return std::unique_ptr<SignService> { new SecurityModuleSignService(*module, *crypto, provider, policy) };
     }
 
-    std::unique_ptr<StraightVerifyService> create_straight_verify_service()
+    std::unique_ptr<CryptoProviderVerifyService> create_crypto_provider_verify_service()
     {
-        std::unique_ptr<StraightVerifyService> service {
-            new StraightVerifyService(runtime, *crypto_backend, position_provider)
+        std::unique_ptr<CryptoProviderVerifyService> service {
+            new CryptoProviderVerifyService(runtime, *crypto, position_provider)
         };
         service->use_certificate_cache(&cert_cache);
-        service->use_certificate_provider(certificate_provider.get());
         service->use_certificate_validator(certificate_validator.get());
         service->use_sign_header_policy(&sign_header_policy);
         return service;
@@ -137,13 +144,13 @@ protected:
 
     std::unique_ptr<VerifyService> create_verify_service()
     {
-        return create_straight_verify_service();
+        return create_crypto_provider_verify_service();
     }
 
     template<typename... Args>
     std::unique_ptr<VerifyService> create_verify_service(Args&&... args)
     {
-        auto service = create_straight_verify_service();
+        auto service = create_crypto_provider_verify_service();
         use_verify_service_component_expansion(service.get(), std::forward<Args>(args)...);
         return service;
     }
@@ -158,98 +165,97 @@ protected:
 
     v2::SecuredMessage create_secured_message()
     {
-        EncapConfirm confirm = security.encapsulate_packet(create_encap_request());
+        EncapConfirm confirm = security->encapsulate_packet(create_encap_request());
         return extract_secured_message(confirm);
     }
 
     v2::SecuredMessage create_secured_message(v2::Certificate& modified_certificate)
     {
         // we need to sign with the modified certificate, otherwise validation just fails because of a wrong signature
-        StaticCertificateProvider local_cert_provider(modified_certificate, certificate_provider->own_private_key());
-        DefaultSignHeaderPolicy sign_header_policy(runtime, backend_crypto, position_provider);
-        std::unique_ptr<SignService> local_sign_service { new StraightSignService(local_cert_provider, *crypto_backend, sign_header_policy) };
-        DelegatingSecurityEntity local_security(std::move(local_sign_service), create_verify_service());
+        StaticCredentialProvider local_credentials(
+            modified_certificate, chain->aa_certificate(), chain->credential().key);
+        DefaultSignHeaderPolicy sign_header_policy(runtime, *crypto, position_provider);
+        DelegatingSecurityEntity local_security(
+            create_sign_service(local_credentials, sign_header_policy), create_verify_service());
 
         EncapConfirm confirm = local_security.encapsulate_packet(create_encap_request());
         return extract_secured_message(confirm);
     }
 
+    // security entity of another station, its ticket is issued by the same AA
+    std::unique_ptr<DelegatingSecurityEntity> create_other_station(SignHeaderPolicy& policy)
+    {
+        expected<Credential> other = chain->issue_credential(runtime.now());
+        EXPECT_TRUE(other.has_value());
+        if (!other.has_value()) {
+            return nullptr;
+        }
+        other_credentials = std::make_unique<StaticCredentialProvider>(other->certificate, other->issuer, other->key);
+        return std::make_unique<DelegatingSecurityEntity>(
+            create_sign_service(*other_credentials, policy), create_verify_service(&policy));
+    }
+
     ManualRuntime runtime;
     StoredPositionProvider position_provider;
-    std::unique_ptr<Backend> crypto_backend;
-    BackendCryptoProvider backend_crypto;
-    std::unique_ptr<NaiveCertificateProvider> certificate_provider;
-    std::vector<v2::Certificate> roots;
+    std::unique_ptr<CryptoProvider> crypto;
+    std::unique_ptr<SecurityModule> module;
     TrustStore trust_store;
     CertificateCache cert_cache;
     std::unique_ptr<CertificateValidator> certificate_validator;
     DefaultSignHeaderPolicy sign_header_policy;
-    DelegatingSecurityEntity security;
+    std::unique_ptr<TestChain> chain;
+    std::unique_ptr<StaticCredentialProvider> credentials;
+    std::unique_ptr<StaticCredentialProvider> other_credentials;
+    std::unique_ptr<DelegatingSecurityEntity> security;
     ChunkPacket expected_payload;
     ItsAid its_aid;
 };
 
 TEST_F(SecurityEntityTest, mutual_acceptance)
 {
-    DefaultSignHeaderPolicy sign_header_policy(runtime, backend_crypto, position_provider);
-    std::unique_ptr<SignService> sign { new StraightSignService(*certificate_provider, *crypto_backend, sign_header_policy) };
-    std::unique_ptr<StraightVerifyService> verify { new StraightVerifyService(runtime, *crypto_backend, position_provider) };
-    verify->use_certificate_cache(&cert_cache);
-    verify->use_certificate_provider(certificate_provider.get());
-    verify->use_certificate_validator(certificate_validator.get());
-    verify->use_sign_header_policy(&sign_header_policy);
-    DelegatingSecurityEntity other_security(std::move(sign), std::move(verify));
+    DefaultSignHeaderPolicy sign_header_policy(runtime, *crypto, position_provider);
+    DelegatingSecurityEntity other_security(
+        create_sign_service(*credentials, sign_header_policy), create_verify_service(&sign_header_policy));
     EncapConfirm encap_confirm = other_security.encapsulate_packet(create_encap_request());
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { boost::get<security::SecuredMessage>(encap_confirm)});
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { boost::get<security::SecuredMessage>(encap_confirm)});
     EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
 }
 
 #if defined(VANETZA_WITH_CRYPTOPP) && defined(VANETZA_WITH_OPENSSL)
 TEST_F(SecurityEntityTest, mutual_acceptance_impl)
 {
-    auto cryptopp_backend = create_backend("CryptoPP");
-    auto openssl_backend = create_backend("OpenSSL");
-    ASSERT_TRUE(cryptopp_backend);
-    ASSERT_TRUE(openssl_backend);
+    // messages signed by one implementation's security module are verified by the other's crypto provider
+    auto accepts = [this](const std::string& signer, const std::string& verifier) {
+        SCOPED_TRACE(signer + " to " + verifier);
+        std::unique_ptr<SecurityModule> signer_module = create_security_module(signer);
+        std::unique_ptr<CryptoProvider> signer_crypto = create_crypto_provider(signer);
+        std::unique_ptr<CryptoProvider> verifier_crypto = create_crypto_provider(verifier);
+        ASSERT_TRUE(signer_module && signer_crypto && verifier_crypto);
 
-    DefaultSignHeaderPolicy sign_header_policy_cryptopp(runtime, backend_crypto, position_provider);
-    std::unique_ptr<StraightVerifyService> cryptopp_verify_service {
-        new StraightVerifyService(runtime, *cryptopp_backend, position_provider)
-    };
-    cryptopp_verify_service->use_certificate_cache(&cert_cache);
-    cryptopp_verify_service->use_certificate_provider(certificate_provider.get());
-    cryptopp_verify_service->use_certificate_validator(certificate_validator.get());
-    cryptopp_verify_service->use_sign_header_policy(&sign_header_policy_cryptopp);
-    DelegatingSecurityEntity cryptopp_security {
-        std::unique_ptr<SignService> {
-            new StraightSignService(*certificate_provider, *cryptopp_backend, sign_header_policy_cryptopp) },
-        std::move(cryptopp_verify_service)
-    };
+        TestChain signer_chain(*signer_module, *signer_crypto);
+        const std::error_code error = signer_chain.issue(runtime.now());
+        ASSERT_FALSE(error) << error.message();
+        trust_store.insert(signer_chain.root_certificate());
+        cert_cache.insert(signer_chain.aa_certificate());
 
-    DefaultSignHeaderPolicy sign_header_policy_openssl(runtime, backend_crypto, position_provider);
-    std::unique_ptr<StraightVerifyService> openssl_verify_service {
-        new StraightVerifyService(runtime, *openssl_backend, position_provider)
-    };
-    openssl_verify_service->use_certificate_cache(&cert_cache);
-    openssl_verify_service->use_certificate_provider(certificate_provider.get());
-    openssl_verify_service->use_certificate_validator(certificate_validator.get());
-    openssl_verify_service->use_sign_header_policy(&sign_header_policy_openssl);
-    DelegatingSecurityEntity openssl_security {
-        std::unique_ptr<SignService> {
-            new StraightSignService(*certificate_provider, *openssl_backend, sign_header_policy_cryptopp) },
-        std::move(openssl_verify_service)
+        const Credential& credential = signer_chain.credential();
+        StaticCredentialProvider signer_credentials(credential.certificate, credential.issuer, credential.key);
+        DefaultSignHeaderPolicy signer_policy(runtime, *signer_crypto, position_provider);
+        SecurityModuleSignService sign_service(*signer_module, *signer_crypto, signer_credentials, signer_policy);
+        SignRequest request = boost::get<SignRequest>(create_encap_request());
+        SignConfirm sign_confirm = sign_service.sign(std::move(request));
+        ASSERT_TRUE(sign_confirm.secured_message);
+
+        CryptoProviderVerifyService verify_service(runtime, *verifier_crypto, position_provider);
+        verify_service.use_certificate_cache(&cert_cache);
+        verify_service.use_certificate_validator(certificate_validator.get());
+        verify_service.use_sign_header_policy(&sign_header_policy);
+        const VerifyRequest verify_request { SecuredMessageView { *sign_confirm.secured_message } };
+        EXPECT_EQ(VerificationReport::Success, verify_service.verify(verify_request).report);
     };
 
-    // OpenSSL to Crypto++
-    EncapConfirm encap_confirm = openssl_security.encapsulate_packet(create_encap_request());
-    DecapConfirm decap_confirm = cryptopp_security.decapsulate_packet(SecuredMessageView { boost::get<security::SecuredMessage>(encap_confirm) });
-    EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
-
-    // Crypto++ to OpenSSL
-    encap_confirm = cryptopp_security.encapsulate_packet(create_encap_request());
-
-    decap_confirm = openssl_security.decapsulate_packet(SecuredMessageView { boost::get<security::SecuredMessage>(encap_confirm) });
-    EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
+    accepts("OpenSSL", "Crypto++");
+    accepts("Crypto++", "OpenSSL");
 }
 #endif
 
@@ -277,7 +283,7 @@ TEST_F(SecurityEntityTest, captured_acceptance)
     NullCertificateValidator validator;
     validator.certificate_check_result(CertificateValidity::valid());
     std::unique_ptr<VerifyService> verify = create_verify_service(&validator);
-    DelegatingSecurityEntity dummy_security(create_sign_service(), std::move(verify));
+    DelegatingSecurityEntity dummy_security(create_sign_service(*credentials, sign_header_policy), std::move(verify));
 
     // We only care about the message signature here to be valid, the certificate isn't validated.
     DecapConfirm decap_confirm = dummy_security.decapsulate_packet(SecuredMessageView { message });
@@ -286,7 +292,7 @@ TEST_F(SecurityEntityTest, captured_acceptance)
 
 TEST_F(SecurityEntityTest, signed_payload_equals_plaintext_payload)
 {
-    EncapConfirm confirm = security.encapsulate_packet(create_encap_request());
+    EncapConfirm confirm = security->encapsulate_packet(create_encap_request());
 
     // check if sec_payload equals plaintext_payload
     check(expected_payload, boost::get<v2::SecuredMessage>(extract_secured_message(confirm)).payload.data);
@@ -294,7 +300,7 @@ TEST_F(SecurityEntityTest, signed_payload_equals_plaintext_payload)
 
 TEST_F(SecurityEntityTest, signature_is_ecdsa)
 {
-    EncapConfirm confirm = security.encapsulate_packet(create_encap_request());
+    EncapConfirm confirm = security->encapsulate_packet(create_encap_request());
     auto msg = boost::get<v2::SecuredMessage>(extract_secured_message(confirm));
 
     // check if trailer_fields contain signature
@@ -319,7 +325,7 @@ TEST_F(SecurityEntityTest, signer_info_is_encoded_first)
 
 TEST_F(SecurityEntityTest, expected_header_field_size)
 {
-    EncapConfirm confirm = security.encapsulate_packet(create_encap_request());
+    EncapConfirm confirm = security->encapsulate_packet(create_encap_request());
     auto msg = boost::get<v2::SecuredMessage>(extract_secured_message(confirm));
 
     // check header_field size
@@ -328,7 +334,7 @@ TEST_F(SecurityEntityTest, expected_header_field_size)
 
 TEST_F(SecurityEntityTest, expected_payload)
 {
-    EncapConfirm confirm = security.encapsulate_packet(create_encap_request());
+    EncapConfirm confirm = security->encapsulate_packet(create_encap_request());
     auto msg = boost::get<v2::SecuredMessage>(extract_secured_message(confirm));
 
     // check payload
@@ -341,7 +347,7 @@ TEST_F(SecurityEntityTest, verify_message)
 {
     // build valid message
     security::SecuredMessage secured_message = create_secured_message();
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { secured_message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { secured_message });
 
     // check if verify was successful
     EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
@@ -360,7 +366,7 @@ TEST_F(SecurityEntityTest, verify_message_modified_message_type)
     its_aid->set(42);
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { v2_secured_message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { v2_secured_message });
     // check if verify was successful
     EXPECT_EQ(VerificationReport::False_Signature, decap_confirm.report);
 }
@@ -368,12 +374,12 @@ TEST_F(SecurityEntityTest, verify_message_modified_message_type)
 TEST_F(SecurityEntityTest, verify_message_modified_certificate_name)
 {
     // change the subject name
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.subject_info.subject_name = {42};
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Invalid_Name, decap_confirm.certificate_validity.reason());
 }
@@ -381,13 +387,13 @@ TEST_F(SecurityEntityTest, verify_message_modified_certificate_name)
 TEST_F(SecurityEntityTest, verify_message_modified_certificate_signer_info)
 {
     // change the subject info
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     HashedId8 faulty_hash ({ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 });
     certificate.signer_info = faulty_hash;
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Unknown_Signer, decap_confirm.certificate_validity.reason());
 }
@@ -395,19 +401,19 @@ TEST_F(SecurityEntityTest, verify_message_modified_certificate_signer_info)
 TEST_F(SecurityEntityTest, verify_message_modified_certificate_subject_info)
 {
     // change the subject info
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.subject_info.subject_type = SubjectType::Root_CA;
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Invalid_Signer, decap_confirm.certificate_validity.reason());
 }
 
 TEST_F(SecurityEntityTest, verify_message_modified_certificate_subject_assurance)
 {
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     for (auto& subject_attribute : certificate.subject_attributes) {
         if (SubjectAttributeType::Assurance_Level == get_type(subject_attribute)) {
             SubjectAssurance& subject_assurance = boost::get<SubjectAssurance>(subject_attribute);
@@ -418,7 +424,7 @@ TEST_F(SecurityEntityTest, verify_message_modified_certificate_subject_assurance
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Invalid_Signature, decap_confirm.certificate_validity.reason());
 }
@@ -430,14 +436,14 @@ TEST_F(SecurityEntityTest, verify_message_outdated_certificate)
     outdated_validity.start_validity = convert_time32(runtime.now() - std::chrono::hours(1));
     outdated_validity.end_validity = convert_time32(runtime.now() - std::chrono::minutes(1));
 
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.validity_restriction.clear();
     certificate.validity_restriction.push_back(outdated_validity);
-    certificate_provider->sign_authorization_ticket(certificate);
+    ASSERT_FALSE(chain->sign_by_aa(certificate));
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     EXPECT_EQ(VerificationReport::Invalid_Certificate, decap_confirm.report);
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Off_Time_Period, decap_confirm.certificate_validity.reason());
@@ -450,14 +456,14 @@ TEST_F(SecurityEntityTest, verify_message_premature_certificate)
     premature_validity.start_validity = convert_time32(runtime.now() + std::chrono::hours(1));
     premature_validity.end_validity = convert_time32(runtime.now() + std::chrono::hours(5));
 
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.validity_restriction.clear();
     certificate.validity_restriction.push_back(premature_validity);
-    certificate_provider->sign_authorization_ticket(certificate);
+    ASSERT_FALSE(chain->sign_by_aa(certificate));
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     EXPECT_EQ(VerificationReport::Invalid_Certificate, decap_confirm.report);
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Off_Time_Period, decap_confirm.certificate_validity.reason());
@@ -465,7 +471,7 @@ TEST_F(SecurityEntityTest, verify_message_premature_certificate)
 
 TEST_F(SecurityEntityTest, verify_message_modified_certificate_validity_restriction)
 {
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     for (auto& validity_restriction : certificate.validity_restriction) {
         ValidityRestrictionType type = get_type(validity_restriction);
         ASSERT_EQ(type, ValidityRestrictionType::Time_Start_And_End);
@@ -478,19 +484,19 @@ TEST_F(SecurityEntityTest, verify_message_modified_certificate_validity_restrict
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Broken_Time_Period, decap_confirm.certificate_validity.reason());
 }
 
 TEST_F(SecurityEntityTest, verify_message_modified_certificate_signature)
 {
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.signature = create_random_ecdsa_signature(0);
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Invalid_Signature, decap_confirm.certificate_validity.reason());
 }
@@ -506,7 +512,7 @@ TEST_F(SecurityEntityTest, verify_message_modified_signature)
     ecdsa_signature.s = {8, 15, 23};
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { v2_secured_message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { v2_secured_message });
     // check if verify was successful
     EXPECT_EQ(VerificationReport::False_Signature, decap_confirm.report);
 }
@@ -518,7 +524,7 @@ TEST_F(SecurityEntityTest, verify_message_modified_payload_type)
     v2_secured_message.payload.type = PayloadType::Unsecured;
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { v2_secured_message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { v2_secured_message });
     // check if verify was successful
     EXPECT_EQ(VerificationReport::Unsigned_Message, decap_confirm.report);
 }
@@ -530,7 +536,7 @@ TEST_F(SecurityEntityTest, verify_message_modified_payload)
     v2_secured_message.payload.data = CohesivePacket({42, 42, 42}, OsiLayer::Session);
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { v2_secured_message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { v2_secured_message });
     // check if verify was successful
     EXPECT_EQ(VerificationReport::False_Signature, decap_confirm.report);
 }
@@ -544,7 +550,7 @@ TEST_F(SecurityEntityTest, verify_message_generation_time_before_current_time)
     runtime.trigger(std::chrono::hours(12));
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { secured_message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { secured_message });
     // check if verify was successful
     EXPECT_EQ(VerificationReport::Invalid_Timestamp, decap_confirm.report);
 }
@@ -561,7 +567,7 @@ TEST_F(SecurityEntityTest, verify_message_generation_time_after_current_time)
     runtime.reset(runtime.now() - std::chrono::hours(12));
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { secured_message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { secured_message });
     // check if verify was successful
     EXPECT_EQ(VerificationReport::Invalid_Timestamp, decap_confirm.report);
 }
@@ -580,7 +586,7 @@ TEST_F(SecurityEntityTest, verify_message_without_signer_info)
     }
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { v2_secured_message});
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { v2_secured_message});
     // check if verify was successful
     EXPECT_EQ(VerificationReport::Signer_Certificate_Not_Found, decap_confirm.report);
 }
@@ -714,7 +720,7 @@ TEST_F(SecurityEntityTest, verify_message_signer_info_cam)
         // See TS 103 096-2 v1.3.1, section 5.2.2
         ASSERT_EQ(
             boost::get<HashedId8>(signer_info(secured_message)),
-            calculate_hash(backend_crypto, certificate_provider->own_certificate())
+            calculate_hash(*crypto, chain->authorization_ticket())
         );
     }
 
@@ -798,9 +804,9 @@ TEST_F(SecurityEntityTest, verify_message_without_position_and_with_restriction)
         geo_angle_i32t::from_value(84044460)
     };
 
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.validity_restriction.push_back(circle);
-    certificate_provider->sign_authorization_ticket(certificate);
+    ASSERT_FALSE(chain->sign_by_aa(certificate));
 
     PositionFix unknown;
     ASSERT_FALSE(unknown.confidence);
@@ -808,7 +814,7 @@ TEST_F(SecurityEntityTest, verify_message_without_position_and_with_restriction)
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     EXPECT_EQ(VerificationReport::Invalid_Certificate, decap_confirm.report);
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Off_Region, decap_confirm.certificate_validity.reason());
@@ -822,7 +828,7 @@ TEST_F(SecurityEntityTest, verify_message_without_position_and_without_restricti
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message();
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
     ASSERT_TRUE(decap_confirm.certificate_validity);
 }
@@ -833,7 +839,7 @@ TEST_F(SecurityEntityTest, verify_message_with_insufficient_aid)
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message();
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     EXPECT_EQ(VerificationReport::Invalid_Certificate, decap_confirm.report);
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Insufficient_ITS_AID, decap_confirm.certificate_validity.reason());
@@ -851,13 +857,13 @@ TEST_F(SecurityEntityTest, verify_non_cam_generation_location_ok)
         geo_angle_i32t::from_value(84044460)
     };
 
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.validity_restriction.push_back(circle);
-    certificate_provider->sign_authorization_ticket(certificate);
+    ASSERT_FALSE(chain->sign_by_aa(certificate));
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
     ASSERT_TRUE(decap_confirm.certificate_validity);
 }
@@ -874,13 +880,13 @@ TEST_F(SecurityEntityTest, verify_non_cam_generation_location_fail)
         geo_angle_i32t::from_value(84044460)
     };
 
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.validity_restriction.push_back(circle);
-    certificate_provider->sign_authorization_ticket(certificate);
+    ASSERT_FALSE(chain->sign_by_aa(certificate));
 
     // verify message
     security::SecuredMessage sec_msg = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { sec_msg });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { sec_msg });
     EXPECT_EQ(VerificationReport::Invalid_Certificate, decap_confirm.report);
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Off_Region, decap_confirm.certificate_validity.reason());
@@ -893,7 +899,7 @@ TEST_F(SecurityEntityTest, verify_message_without_signature)
     security::SecuredMessage message = v2_message;
 
     // verify message
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { message });
     EXPECT_EQ(VerificationReport::Unsigned_Message, decap_confirm.report);
 }
 
@@ -908,14 +914,14 @@ TEST_F(SecurityEntityTest, verify_message_with_signer_info_hash)
     security::SecuredMessage message = message_with_digest;
 
     // verify message - hash unknown
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { message });
     EXPECT_EQ(VerificationReport::Signer_Certificate_Not_Found, decap_confirm.report);
     EXPECT_EQ(cert_cache.size(), 1);
 
-    cert_cache.insert(certificate_provider->own_certificate());
+    cert_cache.insert(chain->authorization_ticket());
 
     // verify message - certificate now known
-    decap_confirm = security.decapsulate_packet(SecuredMessageView { message });
+    decap_confirm = security->decapsulate_packet(SecuredMessageView { message });
     EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
     EXPECT_EQ(cert_cache.size(), 2);
 }
@@ -930,23 +936,23 @@ TEST_F(SecurityEntityTest, verify_message_with_signer_info_chain)
 
     // verify message - hash unknown
     security::SecuredMessage message = v2_message;
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { message });
     EXPECT_EQ(VerificationReport::Success, decap_confirm.report);
     EXPECT_EQ(cert_cache.size(), 2);
 }
 
 TEST_F(SecurityEntityTest, verify_message_without_time_and_dummy_certificate_verify)
 {
-    DefaultSignHeaderPolicy sign_header_policy(runtime, backend_crypto, position_provider);
-    std::unique_ptr<SignService> sign { new StraightSignService(*certificate_provider, *crypto_backend, sign_header_policy) };
+    DefaultSignHeaderPolicy sign_header_policy(runtime, *crypto, position_provider);
+    std::unique_ptr<SignService> sign = create_sign_service(*credentials, sign_header_policy);
     NullCertificateValidator validator;
     validator.certificate_check_result(CertificateValidity::valid());
     std::unique_ptr<VerifyService> verify = create_verify_service(&validator, &sign_header_policy);
     DelegatingSecurityEntity other_security(std::move(sign), std::move(verify));
 
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.remove_restriction(ValidityRestrictionType::Time_Start_And_End);
-    certificate_provider->sign_authorization_ticket(certificate);
+    ASSERT_FALSE(chain->sign_by_aa(certificate));
 
     security::SecuredMessage message = create_secured_message(certificate);
     DecapConfirm decap_confirm = other_security.decapsulate_packet(SecuredMessageView { message });
@@ -957,12 +963,12 @@ TEST_F(SecurityEntityTest, verify_message_without_time_and_dummy_certificate_ver
 
 TEST_F(SecurityEntityTest, verify_message_without_public_key_in_certificate)
 {
-    v2::Certificate certificate = certificate_provider->own_certificate();
+    v2::Certificate certificate = chain->authorization_ticket();
     certificate.remove_attribute(SubjectAttributeType::Verification_Key);
-    certificate_provider->sign_authorization_ticket(certificate);
+    ASSERT_FALSE(chain->sign_by_aa(certificate));
 
     security::SecuredMessage message = create_secured_message(certificate);
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { message });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { message });
     EXPECT_EQ(VerificationReport::Invalid_Certificate, decap_confirm.report);
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Missing_Public_Key, decap_confirm.certificate_validity.reason());
@@ -978,14 +984,13 @@ TEST_F(SecurityEntityTest, verify_message_certificate_requests)
         return boost::get<v2::SecuredMessage>(extract_secured_message(confirm));
     };
 
-    NaiveCertificateProvider other_provider(runtime);
-    DefaultSignHeaderPolicy other_policy(runtime, backend_crypto, position_provider);
-    std::unique_ptr<SignService> sign { new StraightSignService(other_provider, *crypto_backend, other_policy) };
-    std::unique_ptr<VerifyService> verify = create_verify_service(&other_provider, &other_policy);
-    DelegatingSecurityEntity other_security(std::move(sign), std::move(verify));
+    DefaultSignHeaderPolicy other_policy(runtime, *crypto, position_provider);
+    std::unique_ptr<DelegatingSecurityEntity> other_station = create_other_station(other_policy);
+    ASSERT_TRUE(other_station);
+    DelegatingSecurityEntity& other_security = *other_station;
 
     // Security entity doesn't request certificate of other
-    EncapConfirm encap_confirm = security.encapsulate_packet(create_encap_request());
+    EncapConfirm encap_confirm = security->encapsulate_packet(create_encap_request());
     ASSERT_EQ(nullptr, msg(encap_confirm).header_field<HeaderFieldType::Request_Unrecognized_Certificate>());
 
     // Create message with hash from other, thus two times
@@ -994,11 +999,11 @@ TEST_F(SecurityEntityTest, verify_message_certificate_requests)
     ASSERT_EQ(get_type(signer_info(msg(encap_confirm))), SignerInfoType::Certificate_Digest_With_SHA256);
 
     // Unknown certificate hash incoming from other
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { extract_secured_message(encap_confirm) });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { extract_secured_message(encap_confirm) });
     EXPECT_EQ(VerificationReport::Signer_Certificate_Not_Found, decap_confirm.report);
 
     // Security entity does request certificate from other
-    encap_confirm = security.encapsulate_packet(create_encap_request());
+    encap_confirm = security->encapsulate_packet(create_encap_request());
     ASSERT_NE(nullptr, msg(encap_confirm).header_field<HeaderFieldType::Request_Unrecognized_Certificate>());
 
     // Other hasn't received certificate request, yet, so sends with hash
@@ -1013,19 +1018,17 @@ TEST_F(SecurityEntityTest, verify_message_certificate_requests)
 
 TEST_F(SecurityEntityTest, verify_denm_without_generation_location)
 {
-    NaiveCertificateProvider other_provider(runtime);
-
     class NoLocationHeaderPolicy : public DefaultSignHeaderPolicy
     {
     public:
         NoLocationHeaderPolicy(const Runtime& rt, CryptoProvider& crypto, PositionProvider& positioning) :
             DefaultSignHeaderPolicy(rt, crypto, positioning), m_runtime(rt) {}
 
-        std::list<HeaderField> prepare_header(const SignRequest& request, v2::CertificateProvider& certificate_provider) override
+        std::list<HeaderField> prepare_header(const SignRequest& request, const Credential& credential) override
         {
             std::list<HeaderField> header_fields;
 
-            header_fields.push_back(SignerInfo { certificate_provider.own_certificate() });
+            header_fields.push_back(SignerInfo { credential.certificate });
             header_fields.push_back(convert_time64(m_runtime.now()));
             header_fields.push_back(IntX(request.its_aid));
 
@@ -1034,15 +1037,14 @@ TEST_F(SecurityEntityTest, verify_denm_without_generation_location)
 
     private:
         const Runtime& m_runtime;
-    } other_policy(runtime, backend_crypto, position_provider);
+    } other_policy(runtime, *crypto, position_provider);
 
-    std::unique_ptr<SignService> sign { new StraightSignService(other_provider, *crypto_backend, other_policy) };
-    std::unique_ptr<VerifyService> verify = create_verify_service(&other_provider, &other_policy);
-    DelegatingSecurityEntity other_security(std::move(sign), std::move(verify));
+    std::unique_ptr<DelegatingSecurityEntity> other_security = create_other_station(other_policy);
+    ASSERT_TRUE(other_security);
 
     its_aid = aid::DEN;
-    EncapConfirm encap_confirm = other_security.encapsulate_packet(create_encap_request());
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { extract_secured_message(encap_confirm) });
+    EncapConfirm encap_confirm = other_security->encapsulate_packet(create_encap_request());
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { extract_secured_message(encap_confirm) });
     EXPECT_EQ(VerificationReport::Invalid_Certificate, decap_confirm.report);
     ASSERT_FALSE(decap_confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Off_Region, decap_confirm.certificate_validity.reason());
@@ -1050,30 +1052,27 @@ TEST_F(SecurityEntityTest, verify_denm_without_generation_location)
 
 TEST_F(SecurityEntityTest, verify_message_without_its_aid)
 {
-    NaiveCertificateProvider other_provider(runtime);
-
     class NoneHeaderPolicy : public DefaultSignHeaderPolicy
     {
     public:
         using DefaultSignHeaderPolicy::DefaultSignHeaderPolicy;
 
-        std::list<HeaderField> prepare_header(const SignRequest&, v2::CertificateProvider&) override
+        std::list<HeaderField> prepare_header(const SignRequest&, const Credential&) override
         {
             std::list<HeaderField> header_fields;
             return header_fields;
         }
-    } other_policy(runtime, backend_crypto, position_provider);
+    } other_policy(runtime, *crypto, position_provider);
 
-    std::unique_ptr<SignService> sign { new StraightSignService(other_provider, *crypto_backend, other_policy) };
-    std::unique_ptr<VerifyService> verify = create_verify_service(&other_provider, &other_policy);
-    DelegatingSecurityEntity other_security(std::move(sign), std::move(verify));
+    std::unique_ptr<DelegatingSecurityEntity> other_security = create_other_station(other_policy);
+    ASSERT_TRUE(other_security);
 
     its_aid = aid::DEN;
-    EncapConfirm encap_confirm = other_security.encapsulate_packet(create_encap_request());
+    EncapConfirm encap_confirm = other_security->encapsulate_packet(create_encap_request());
     auto msg = boost::get<v2::SecuredMessage>(extract_secured_message(encap_confirm));
     ASSERT_EQ(nullptr, msg.header_field<HeaderFieldType::Its_Aid>());
 
-    DecapConfirm decap_confirm = security.decapsulate_packet(SecuredMessageView { extract_secured_message(encap_confirm) });
+    DecapConfirm decap_confirm = security->decapsulate_packet(SecuredMessageView { extract_secured_message(encap_confirm) });
     EXPECT_EQ(VerificationReport::Incompatible_Protocol, decap_confirm.report);
 }
 

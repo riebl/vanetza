@@ -82,10 +82,13 @@ TestChain::TestChain(SecurityModule& module, CryptoProvider& crypto) : m_module(
 
 TestChain::~TestChain()
 {
-    for (const KeyReference* key : { &m_root_key, &m_aa_key, &m_ticket_key }) {
+    for (const KeyReference* key : { &m_root_key, &m_aa_key }) {
         if (!key->data.empty()) {
             m_module.discard_key(*key);
         }
+    }
+    for (const KeyReference& key : m_ticket_keys) {
+        m_module.discard_key(key);
     }
 }
 
@@ -128,19 +131,39 @@ std::error_code TestChain::issue(Clock::time_point now)
         return error;
     }
 
-    const expected<security::PublicKey> ticket_key = create_key(m_ticket_key);
-    if (!ticket_key) {
-        return ticket_key.error();
+    expected<Credential> credential = issue_credential(now);
+    if (!credential) {
+        return credential.error();
     }
+    m_credential = std::move(*credential);
+    return {};
+}
+
+expected<Credential> TestChain::issue_credential(Clock::time_point now)
+{
+    expected<KeyReference> key = m_module.create_signing_key(KeyType::NistP256);
+    if (!key) {
+        return key.error();
+    }
+    m_ticket_keys.push_back(*key);
+    const expected<security::PublicKey> public_key = m_module.public_key(*key);
+    if (!public_key) {
+        return public_key.error();
+    }
+
     // section 7.4.2 in TS 103 097 v1.2.1: subject name of tickets is empty
-    m_ticket = make_certificate(SubjectType::Authorization_Ticket, std::string {}, *ticket_key,
-        start, now + std::chrono::hours(23));
-    m_ticket.add_permission(aid::CA, ByteBuffer({ 1, 0, 0 }));
-    m_ticket.add_permission(aid::DEN, ByteBuffer({ 1, 0xff, 0xff, 0xff }));
-    m_ticket.add_permission(aid::GN_MGMT, ByteBuffer({}));
-    m_ticket.add_permission(aid::IPV6_ROUTING, ByteBuffer({}));
-    m_ticket.signer_info = calculate_hash(m_crypto, m_aa_certificate);
-    return sign_by_aa(m_ticket);
+    Certificate ticket = make_certificate(SubjectType::Authorization_Ticket, std::string {}, *public_key,
+        now - std::chrono::hours(1), now + std::chrono::hours(23));
+    ticket.add_permission(aid::CA, ByteBuffer({ 1, 0, 0 }));
+    ticket.add_permission(aid::DEN, ByteBuffer({ 1, 0xff, 0xff, 0xff }));
+    ticket.add_permission(aid::GN_MGMT, ByteBuffer({}));
+    ticket.add_permission(aid::IPV6_ROUTING, ByteBuffer({}));
+    ticket.signer_info = calculate_hash(m_crypto, m_aa_certificate);
+    const std::error_code error = sign_by_aa(ticket);
+    if (error) {
+        return error;
+    }
+    return Credential { std::move(ticket), m_aa_certificate, std::move(*key) };
 }
 
 std::error_code TestChain::sign_by_aa(Certificate& certificate) const

@@ -1,8 +1,11 @@
 #pragma once
 #include <vanetza/common/clock.hpp>
+#include <vanetza/common/expected.hpp>
 #include <vanetza/security/key_reference.hpp>
 #include <vanetza/security/v2/certificate.hpp>
+#include <vanetza/security/v2/credential_provider.hpp>
 #include <system_error>
+#include <vector>
 
 namespace vanetza
 {
@@ -37,7 +40,19 @@ public:
 
     const Certificate& root_certificate() const { return m_root_certificate; }
     const Certificate& aa_certificate() const { return m_aa_certificate; }
-    const Certificate& authorization_ticket() const { return m_ticket; }
+    const Certificate& authorization_ticket() const { return m_credential.certificate; }
+
+    /**
+     * Ticket issued by issue() along with its AA and key held by the security module
+     */
+    const Credential& credential() const { return m_credential; }
+
+    /**
+     * Issue another ticket with a key of its own by the AA, e.g. of another station
+     * \param now current time, the ticket is valid from an hour before
+     * \return credential or error, e.g. of the security module
+     */
+    expected<Credential> issue_credential(Clock::time_point now);
 
     /**
      * Sign certificate by the AA, e.g. an altered ticket; its signer info is kept as is
@@ -50,10 +65,10 @@ private:
     CryptoProvider& m_crypto;
     KeyReference m_root_key;
     KeyReference m_aa_key;
-    KeyReference m_ticket_key;
+    std::vector<KeyReference> m_ticket_keys;
     Certificate m_root_certificate;
     Certificate m_aa_certificate;
-    Certificate m_ticket;
+    Credential m_credential;
 };
 
 } // namespace v2
