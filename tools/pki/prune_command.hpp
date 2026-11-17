@@ -70,26 +70,25 @@ class PruneOrphansVisitor
 public:
     virtual ~PruneOrphansVisitor() = default;
 
-    /// An orphan credential eligible for deletion, by canonical-hex name.
-    virtual void on_orphan(const std::string& canonical_hex)
+    /// A private key eligible for deletion, by its security module reference and public key.
+    virtual void on_orphan(const KeyReference&, const PublicKey&)
     {
     }
 
-    /// A credential retained because a certificate still references it.
-    virtual void on_keep(const std::string& canonical_hex)
+    /// A private key retained because a certificate or the station's canonical key references it.
+    virtual void on_keep(const PublicKey&)
     {
     }
 
-    /// Called once after all credentials have been iterated.
+    /// Called once after all private keys have been listed.
     virtual void on_summary()
     {
     }
 };
 
 /**
- * Stream every orphan credential through the visitor.
- * A credential is orphan when its canonical-hex name does not match any public key
- * referenced by a certificate in either store or the station's canonical key.
+ * Stream every private key listed by the security module through the visitor.
+ * A private key is orphan unless a certificate in either store or the station's canonical key references it.
  */
 void prune_orphans(const MainConfig& cfg, PruneOrphansVisitor& visitor);
 

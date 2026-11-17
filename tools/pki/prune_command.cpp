@@ -2,7 +2,6 @@
 #include "certificate.hpp"
 #include "certificate_storage.hpp"
 #include "certificate_trust_list.hpp"
-#include "credential_storage.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "station_config.hpp"
@@ -18,6 +17,7 @@
 #include <string>
 #include <system_error>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace vanetza
@@ -214,20 +214,20 @@ private:
 class DryRunPrintOrphansVisitor : public PruneOrphansVisitor
 {
 public:
-    void on_orphan(const std::string& canonical_hex) override
+    void on_orphan(const KeyReference&, const PublicKey& key) override
     {
-        std::cout << "  " << canonical_hex << "\n";
+        std::cout << "  " << security::canonical_hexstring(key) << "\n";
         ++m_count;
     }
 
-    void on_keep(const std::string& canonical_hex) override
+    void on_keep(const PublicKey&) override
     {
         ++m_keep;
     }
 
     void on_summary() override
     {
-        std::cout << "Would prune " << m_count << " orphan and keep " << m_keep << " credential(s).\n";
+        std::cout << "Would prune " << m_count << " orphan and keep " << m_keep << " private key(s).\n";
     }
 
 private:
@@ -238,27 +238,28 @@ private:
 class ApplyOrphansVisitor : public PruneOrphansVisitor
 {
 public:
-    explicit ApplyOrphansVisitor(const MainConfig& cfg) : m_cfg(cfg)
+    explicit ApplyOrphansVisitor(SecurityModule& security) : m_security(security)
     {
     }
 
-    void on_orphan(const std::string& canonical_hex) override
+    void on_orphan(const KeyReference& reference, const PublicKey& key) override
     {
-        if (m_cfg.credentials->discard(canonical_hex).value()) {
-            std::cout << "Removed orphan credential " << canonical_hex << "\n";
+        const std::string name = security::canonical_hexstring(key);
+        if (m_security.discard_key(reference)) {
+            std::cout << "Removed orphan private key " << name << "\n";
             ++m_removed;
         } else {
-            std::cerr << "warning: failed to discard orphan credential " << canonical_hex << "\n";
+            std::cerr << "warning: failed to discard orphan private key " << name << "\n";
         }
     }
 
     void on_summary() override
     {
-        std::cout << "Pruned " << m_removed << " orphan credential(s).\n";
+        std::cout << "Pruned " << m_removed << " orphan private key(s).\n";
     }
 
 private:
-    const MainConfig& m_cfg;
+    SecurityModule& m_security;
     std::size_t m_removed = 0;
 };
 
@@ -290,15 +291,30 @@ private:
 };
 
 // Collects the canonical-hex name of every stored credential.
-class CredentialNameCollector : public CredentialStorage::Visitor
+// Reports referenced keys right away and collects orphans, which are reported after listing because their handling
+// may discard keys, which is forbidden while listing.
+class OrphanCollector : public security::SigningKeyVisitor
 {
 public:
-    void visit(const PrivateKey& key) override
+    OrphanCollector(const std::unordered_set<std::string>& referenced, PruneOrphansVisitor& visitor) :
+        m_referenced(referenced), m_visitor(visitor)
     {
-        names.push_back(security::canonical_hexstring(derive_public_key(key)));
     }
 
-    std::vector<std::string> names;
+    void visit(const KeyReference& reference, const PublicKey& key) override
+    {
+        if (m_referenced.find(security::canonical_hexstring(key)) == m_referenced.end()) {
+            orphans.emplace_back(reference, key);
+        } else {
+            m_visitor.on_keep(key);
+        }
+    }
+
+    std::vector<std::pair<KeyReference, PublicKey>> orphans;
+
+private:
+    const std::unordered_set<std::string>& m_referenced;
+    PruneOrphansVisitor& m_visitor;
 };
 
 // Remove every cert in `store` whose HashedId8 is not in `keep`. Returns the number pruned.
@@ -382,17 +398,12 @@ void prune_orphans(const MainConfig& cfg, PruneOrphansVisitor& visitor)
         referenced.insert(security::canonical_hexstring(*canonical_key));
     }
 
-    // collect names first because visitor may discard credentials, which is forbidden while visiting the storage
-    CredentialNameCollector credentials;
-    if (std::error_code ec = cfg.credentials->visit(credentials)) {
-        throw std::system_error(ec, "visiting credentials");
+    OrphanCollector collector(referenced, visitor);
+    if (std::error_code ec = cfg.security->visit_signing_keys(collector)) {
+        throw std::system_error(ec, "listing private keys");
     }
-    for (const auto& name : credentials.names) {
-        if (referenced.find(name) == referenced.end()) {
-            visitor.on_orphan(name);
-        } else {
-            visitor.on_keep(name);
-        }
+    for (const auto& orphan : collector.orphans) {
+        visitor.on_orphan(orphan.first, orphan.second);
     }
     visitor.on_summary();
 }
@@ -401,15 +412,15 @@ std::shared_ptr<CLI::App> build_prune_command(const MainConfig& cfg)
 {
     auto app = std::make_shared<CLI::App>("housekeeping for stored credentials and certificates", "prune");
 
-    auto orphans = app->add_subcommand("orphans", "remove credential files not referenced by any certificate");
+    auto orphans = app->add_subcommand("orphans", "remove private keys referenced by neither a certificate nor the canonical key");
     auto orphans_dry = orphans->add_flag("--dry-run,-n", "list only; do not delete");
     orphans->callback([&cfg, orphans_dry]() {
         if (orphans_dry->as<bool>()) {
-            std::cout << "Orphan credentials:\n";
+            std::cout << "Orphan private keys:\n";
             DryRunPrintOrphansVisitor v;
             prune_orphans(cfg, v);
         } else {
-            ApplyOrphansVisitor v(cfg);
+            ApplyOrphansVisitor v(*cfg.security);
             prune_orphans(cfg, v);
         }
     });

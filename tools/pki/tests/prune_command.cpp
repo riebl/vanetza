@@ -124,9 +124,9 @@ public:
 class RecordingOrphansVisitor : public PruneOrphansVisitor
 {
 public:
-    void on_orphan(const std::string& hex) override
+    void on_orphan(const KeyReference&, const PublicKey& key) override
     {
-        orphans.push_back(hex);
+        orphans.push_back(vanetza::security::canonical_hexstring(key));
     }
 
     void on_summary() override
@@ -149,15 +149,15 @@ public:
 class DiscardingOrphansVisitor : public PruneOrphansVisitor
 {
 public:
-    explicit DiscardingOrphansVisitor(CredentialStorage& credentials) : m_credentials(credentials) {}
+    explicit DiscardingOrphansVisitor(SecurityModule& security) : m_security(security) {}
 
-    void on_orphan(const std::string& hex) override
+    void on_orphan(const KeyReference& reference, const PublicKey&) override
     {
-        EXPECT_TRUE(m_credentials.discard(hex).value());
+        EXPECT_TRUE(m_security.discard_key(reference));
     }
 
 private:
-    CredentialStorage& m_credentials;
+    SecurityModule& m_security;
 };
 
 } // anonymous namespace
@@ -295,9 +295,8 @@ TEST_F(PruneTestFixture, expired_command_dry_run_keeps_certificates_and_keys)
     EXPECT_TRUE(cfg.security->find_signing_key(ec_key).has_value());
 }
 
-TEST_F(PruneTestFixture, prune_orphans_emits_only_unreferenced_credentials)
+TEST_F(PruneTestFixture, prune_orphans_emits_only_unreferenced_keys)
 {
-    // both private keys are in credential storage
     const PublicKey ec_key = create_module_key();
     const PublicKey orphan_key = create_module_key();
 
@@ -329,16 +328,16 @@ TEST_F(PruneTestFixture, prune_orphans_visitor_may_discard_orphans)
     const PublicKey orphan_key = create_module_key();
     cfg.enrolment_credentials->store(build_stub_certificate(ec_key));
 
-    DiscardingOrphansVisitor v(*cfg.credentials);
+    DiscardingOrphansVisitor v(*cfg.security);
     prune_orphans(cfg, v);
 
-    EXPECT_TRUE(cfg.credentials->fetch(ec_key));
-    EXPECT_FALSE(cfg.credentials->fetch(orphan_key));
+    EXPECT_TRUE(cfg.security->find_signing_key(ec_key).has_value());
+    EXPECT_FALSE(cfg.security->find_signing_key(orphan_key).has_value());
 }
 
-TEST_F(PruneTestFixture, prune_orphans_fails_if_credentials_cannot_be_listed)
+TEST_F(PruneTestFixture, prune_orphans_fails_if_keys_cannot_be_listed)
 {
-    cfg.credentials = std::make_shared<UnlistableCredentialStorage>();
+    cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_shared<UnlistableCredentialStorage>());
 
     RecordingOrphansVisitor v;
     EXPECT_THROW(prune_orphans(cfg, v), std::system_error);
