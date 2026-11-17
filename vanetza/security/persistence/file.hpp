@@ -20,6 +20,9 @@ expected<ByteBuffer> read_file(const std::filesystem::path& path);
 
 /**
  * Write a file, replacing any previous content
+ *
+ * Content is written to a sibling file renamed to path, thus readers see either the previous or the new content.
+ * The new content is flushed to the storage device before returning where the platform supports it (fsync).
  * \param path file
  * \param content written content
  * \return error, e.g. std::errc::no_such_file_or_directory for a missing directory
@@ -29,7 +32,7 @@ std::error_code write_file(const std::filesystem::path& path, const ByteBuffer& 
 /**
  * Write a file accessible only by its owner, replacing any previous content
  *
- * Existing files are restricted before content is written to them,
+ * Content is written like write_file does, its sibling file is restricted before content is written to it,
  * as far as std::filesystem::permissions supports it on the platform.
  * \param path file
  * \param content written content
