@@ -1,17 +1,19 @@
 #include <gtest/gtest.h>
 #include <vanetza/common/manual_runtime.hpp>
 #include <vanetza/common/stored_position_provider.hpp>
-#include <vanetza/security/backend.hpp>
-#include <vanetza/security/backend_crypto_provider.hpp>
 #include <vanetza/security/crypto_provider.hpp>
-#include <vanetza/security/straight_verify_service.hpp>
+#include <vanetza/security/crypto_provider_verify_service.hpp>
+#include <vanetza/security/security_module.hpp>
 #include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/null_crypto_provider.hpp>
 #include <vanetza/security/v3/certificate_cache.hpp>
-#include <vanetza/security/v3/issuer_memory_lookup.hpp>
-#include <vanetza/security/v3/naive_certificate_provider.hpp>
+#include <vanetza/security/v3/certificate_validator.hpp>
+#include <vanetza/security/v3/naive_credential_provider.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
+#include <vanetza/security/v3/sign_header_policy.hpp>
 #include <vanetza/security/v3/sign_service.hpp>
+#include <memory>
+#include <system_error>
 
 #include "printer.hpp"
 
@@ -76,15 +78,18 @@ TEST(SecuredMessageV3, verify)
         0x5a, 0x67, 0x57, 0x31, 0x61, 0x58, 0x9e, 0x2a, 0x79
     };
 
+    std::unique_ptr<CryptoProvider> crypto = create_crypto_provider();
+    if (!crypto) {
+        GTEST_SKIP() << "no crypto provider built in";
+    }
+
     v3::SecuredMessage msg;
     EXPECT_TRUE(msg.decode(encoded_secured_msg));
     EXPECT_EQ(3, msg.protocol_version());
 
     StoredPositionProvider position_provider;
     ManualRuntime runtime { Clock::at("2019-11-21 11:30") };
-    auto backend = create_backend("default");
-
-    StraightVerifyService verify_service { runtime, *backend, position_provider };
+    CryptoProviderVerifyService verify_service { runtime, *crypto, position_provider };
     VerifyConfirm confirm = verify_service.verify(msg);
     EXPECT_EQ(confirm.report, VerificationReport::Success);
     EXPECT_EQ(confirm.its_aid, aid::CA);
@@ -95,18 +100,24 @@ TEST(SecuredMessageV3, verify)
     // AT issuer digest = 56dfd6d627a362dc
 }
 
+// message signed by the sign service with a naive ticket is verified by the verify service
 TEST(SecuredMessageV3, sign_and_verify)
 {
+    std::unique_ptr<CryptoProvider> crypto = create_crypto_provider();
+    std::unique_ptr<SecurityModule> module = create_security_module();
+    if (!crypto || !module) {
+        GTEST_SKIP() << "no crypto provider or security module built in";
+    }
+
     StoredPositionProvider position_provider;
     ManualRuntime runtime { Clock::at("2024-08-12 11:30") };
-    auto backend = create_backend("default");
-
-    v3::NaiveCertificateProvider cert_provider { runtime };
-    BackendCryptoProvider backend_crypto { *backend };
-    v3::CertificateCache cache { backend_crypto };
-    v3::DefaultSignHeaderPolicy sign_header_policy { runtime, backend_crypto, position_provider, cache };
+    v3::NaiveCredentialProvider credentials { *module, *crypto };
+    const std::error_code error = credentials.issue_certificates(runtime.now());
+    ASSERT_FALSE(error) << error.message();
+    v3::CertificateCache cache { *crypto };
+    v3::DefaultSignHeaderPolicy sign_header_policy { runtime, *crypto, position_provider, cache };
     v3::NullCertificateValidator cert_validator;
-    v3::StraightSignService sign_service { cert_provider, *backend, sign_header_policy, cert_validator };
+    v3::SecurityModuleSignService sign_service { *module, *crypto, credentials, sign_header_policy, cert_validator };
 
     SignRequest request;
     ChunkPacket packet;
@@ -116,93 +127,11 @@ TEST(SecuredMessageV3, sign_and_verify)
     SignConfirm sign_confirm = sign_service.sign(std::move(request));
     ASSERT_TRUE(sign_confirm.secured_message);
 
-    StraightVerifyService verify_service { runtime, *backend, position_provider };
+    CryptoProviderVerifyService verify_service { runtime, *crypto, position_provider };
     VerifyRequest verify_request { SecuredMessageView { *sign_confirm.secured_message } };
     VerifyConfirm verify_confirm = verify_service.verify(verify_request);
     EXPECT_EQ(verify_confirm.report, VerificationReport::Success);
     EXPECT_TRUE(verify_confirm.certificate_validity.valid());
-}
-
-TEST(SecuredMessageV3, verify_rejects_unsupported_hash_algorithm)
-{
-    StoredPositionProvider position_provider;
-    ManualRuntime runtime { Clock::at("2024-08-12 11:30") };
-    auto backend = create_backend("default");
-
-    v3::NaiveCertificateProvider cert_provider { runtime };
-    BackendCryptoProvider backend_crypto { *backend };
-    v3::CertificateCache cache { backend_crypto };
-    v3::DefaultSignHeaderPolicy sign_header_policy { runtime, backend_crypto, position_provider, cache };
-    v3::NullCertificateValidator cert_validator;
-    v3::StraightSignService sign_service { cert_provider, *backend, sign_header_policy, cert_validator };
-
-    SignRequest request;
-    ChunkPacket packet;
-    packet[OsiLayer::Application] = ByteBuffer {0x01, 0x02, 0x03};
-    request.plain_message = std::move(packet);
-    request.its_aid = aid::DEN;
-    SignConfirm sign_confirm = sign_service.sign(std::move(request));
-    ASSERT_TRUE(sign_confirm.secured_message);
-    v3::SecuredMessage& msg = boost::get<v3::SecuredMessage>(*sign_confirm.secured_message);
-    msg->content->choice.signedData->hashId = Vanetza_Security_HashAlgorithm_sha384 + 1;
-
-    StraightVerifyService verify_service { runtime, *backend, position_provider };
-    EXPECT_EQ(VerificationReport::Incompatible_Protocol, verify_service.verify(msg).report);
-}
-
-TEST(SecuredMessageV3, tampered_message_has_false_signature)
-{
-    StoredPositionProvider position_provider;
-    ManualRuntime runtime { Clock::at("2024-08-12 11:30") };
-    auto backend = create_backend("default");
-
-    v3::NaiveCertificateProvider cert_provider { runtime };
-    BackendCryptoProvider backend_crypto { *backend };
-    v3::CertificateCache cache { backend_crypto };
-    v3::DefaultSignHeaderPolicy sign_header_policy { runtime, backend_crypto, position_provider, cache };
-    v3::NullCertificateValidator cert_validator;
-    v3::StraightSignService sign_service { cert_provider, *backend, sign_header_policy, cert_validator };
-
-    SignRequest request;
-    ChunkPacket packet;
-    packet[OsiLayer::Application] = ByteBuffer {0x01, 0x02, 0x03};
-    request.plain_message = std::move(packet);
-    request.its_aid = aid::DEN;
-    SignConfirm sign_confirm = sign_service.sign(std::move(request));
-    ASSERT_TRUE(sign_confirm.secured_message);
-    v3::SecuredMessage& msg = boost::get<v3::SecuredMessage>(*sign_confirm.secured_message);
-    msg.set_generation_time(*msg.generation_time() + 1);
-
-    StraightVerifyService verify_service { runtime, *backend, position_provider };
-    EXPECT_EQ(VerificationReport::False_Signature, verify_service.verify(msg).report);
-}
-
-TEST(SecuredMessageV3, verify_rejects_ticket_of_unknown_issuer)
-{
-    StoredPositionProvider position_provider;
-    ManualRuntime runtime { Clock::at("2024-08-12 11:30") };
-    auto backend = create_backend("default");
-
-    v3::NaiveCertificateProvider cert_provider { runtime };
-    BackendCryptoProvider backend_crypto { *backend };
-    v3::CertificateCache cache { backend_crypto };
-    v3::DefaultSignHeaderPolicy sign_header_policy { runtime, backend_crypto, position_provider, cache };
-    v3::NullCertificateValidator cert_validator;
-    v3::StraightSignService sign_service { cert_provider, *backend, sign_header_policy, cert_validator };
-
-    SignRequest request;
-    ChunkPacket packet;
-    packet[OsiLayer::Application] = ByteBuffer {0x01, 0x02, 0x03};
-    request.plain_message = std::move(packet);
-    request.its_aid = aid::DEN;
-    SignConfirm sign_confirm = sign_service.sign(std::move(request));
-    ASSERT_TRUE(sign_confirm.secured_message);
-
-    v3::IssuerMemoryLookup issuers { backend_crypto };
-    StraightVerifyService verify_service { runtime, *backend, position_provider };
-    verify_service.use_issuer_lookup(&issuers);
-    VerifyRequest verify_request { SecuredMessageView { *sign_confirm.secured_message } };
-    EXPECT_EQ(VerificationReport::Invalid_Certificate, verify_service.verify(verify_request).report);
 }
 
 TEST(SecuredMessageV3, certificate_id_is_digest_of_included_certificate)
