@@ -1,13 +1,15 @@
 #pragma once
 
+#include "openssl_ecdh.hpp"
+
+#if defined VANETZA_WITH_OPENSSL
+
 #include "asn1.hpp"
 #include "certificate.hpp"
 #include "keys.hpp"
-#include "openssl.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/security/EtsiTs103097Data-Encrypted.h>
 #include <vanetza/security/ecies.hpp>
-#include <openssl/ec.h>
 #include <algorithm>
 #include <stdexcept>
 
@@ -67,11 +69,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
     }
 
     // equals the sender's shared secret from its ephemeral private key and the recipient's public key
-    ByteBuffer shared_secret(security::key_length(recipient_key.type));
-    if (ECDH_compute_key(shared_secret.data(), shared_secret.size(), make_ec_point(ephemeral).raw(),
-            make_ec_key(recipient_key).raw(), nullptr) != static_cast<int>(shared_secret.size())) {
-        throw std::runtime_error("data has invalid ephemeral key");
-    }
+    const ByteBuffer shared_secret = ecdh_shared_secret(recipient_key, ephemeral);
 
     // encrypting an all-zero key reveals the key encryption mask
     const Sha256Hash info = calculate_sha256_hash(crypto, recipient_certificate);
@@ -110,3 +108,5 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
 
 } // namespace pki
 } // namespace vanetza
+
+#endif // VANETZA_WITH_OPENSSL

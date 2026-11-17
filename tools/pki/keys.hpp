@@ -28,15 +28,8 @@ using security::PrivateKey;
 using security::PublicKey;
 using security::Signature;
 
-PublicKey derive_public_key(const PrivateKey&);
 Signature make_signature(const struct Vanetza_Security_Signature&);
 
-/**
- * Generate a fresh random EC private key on the curve matching `type`.
- *
- * \throws OpenSslException on generation failure
- */
-PrivateKey generate_private_key(KeyType type);
 
 /// Supported key types by their names, e.g. for command line options
 const std::map<std::string, KeyType>& key_types_by_name();

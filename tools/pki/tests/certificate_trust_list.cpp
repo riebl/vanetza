@@ -1,7 +1,8 @@
 #include "certificate_trust_list.hpp"
 #include "ctl_test_fixture.hpp"
 #include "hashed_id8.hpp"
-#include "openssl_security_module.hpp"
+#include "test_keys.hpp"
+#include "test_security.hpp"
 #include "stub_certificate.hpp"
 #include <gtest/gtest.h>
 #include <memory>
@@ -15,11 +16,11 @@ class CertificateTrustListTest : public ::testing::Test
 {
 protected:
     CertificateTrustListTest() :
-        m_crypto(std::make_shared<OpenSslCryptoProvider>())
+        m_crypto(create_test_crypto_provider())
     {
     }
 
-    std::shared_ptr<OpenSslCryptoProvider> m_crypto;
+    std::shared_ptr<CryptoProvider> m_crypto;
 };
 
 TEST_F(CertificateTrustListTest, is_full_ctl_true_for_full)
@@ -61,7 +62,7 @@ TEST_F(CertificateTrustListTest, get_hashed_id8_matches_signer)
 TEST_F(CertificateTrustListTest, processor_records_aa_from_full_ctl)
 {
     HashedId8 issuer = make_id(0xAB);
-    PublicKey aa_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey aa_key = compress(test_public_key(KeyType::NistP256, 0));
     auto ctl = TestRcaCtlBuilder(issuer, true, 1).add_aa(aa_key, "https://aa.example/v1").build();
 
     CertificateTrustListProcessor processor(m_crypto);
@@ -75,7 +76,7 @@ TEST_F(CertificateTrustListTest, processor_records_aa_from_full_ctl)
 TEST_F(CertificateTrustListTest, processor_records_ea_from_full_ctl)
 {
     HashedId8 issuer = make_id(0xAB);
-    PublicKey ea_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey ea_key = compress(test_public_key(KeyType::NistP256, 0));
     auto ctl = TestRcaCtlBuilder(issuer, true, 1).add_ea(ea_key, "https://ea.example/aa").build();
 
     CertificateTrustListProcessor processor(m_crypto);
@@ -89,8 +90,8 @@ TEST_F(CertificateTrustListTest, processor_records_ea_from_full_ctl)
 TEST_F(CertificateTrustListTest, full_ctl_clears_prior_state)
 {
     HashedId8 issuer = make_id(0xAB);
-    PublicKey key_a = derive_public_key(generate_private_key(KeyType::NistP256));
-    PublicKey key_b = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey key_a = compress(test_public_key(KeyType::NistP256, 0));
+    PublicKey key_b = compress(test_public_key(KeyType::NistP256, 1));
 
     auto ctl_first = TestRcaCtlBuilder(issuer, true, 1)
                          .add_aa(key_a, "https://aa.example/v1")
@@ -115,8 +116,8 @@ TEST_F(CertificateTrustListTest, full_ctl_clears_prior_state)
 TEST_F(CertificateTrustListTest, delta_ctl_applies_on_top_of_prior_state)
 {
     HashedId8 issuer = make_id(0xAB);
-    PublicKey ea_key = derive_public_key(generate_private_key(KeyType::NistP256));
-    PublicKey aa_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey ea_key = compress(test_public_key(KeyType::NistP256, 0));
+    PublicKey aa_key = compress(test_public_key(KeyType::NistP256, 1));
 
     auto full = TestRcaCtlBuilder(issuer, true, 1).add_ea(ea_key, "https://ea.example/aa").build();
     auto delta = TestRcaCtlBuilder(issuer, false, 2).add_aa(aa_key, "https://aa.example/v1").build();
@@ -134,7 +135,7 @@ TEST_F(CertificateTrustListTest, delta_ctl_applies_on_top_of_prior_state)
 TEST_F(CertificateTrustListTest, delta_ctl_can_delete_certificate)
 {
     HashedId8 issuer = make_id(0xAB);
-    PublicKey aa_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey aa_key = compress(test_public_key(KeyType::NistP256, 0));
 
     auto full = TestRcaCtlBuilder(issuer, true, 1).add_aa(aa_key, "https://aa.example/v1").build();
     auto delta = TestRcaCtlBuilder(issuer, false, 2)
@@ -152,8 +153,8 @@ TEST_F(CertificateTrustListTest, delta_ctl_can_delete_certificate)
 TEST_F(CertificateTrustListTest, re_announced_aa_overwrites_previous)
 {
     HashedId8 issuer = make_id(0xAB);
-    PublicKey key_a = derive_public_key(generate_private_key(KeyType::NistP256));
-    PublicKey key_b = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey key_a = compress(test_public_key(KeyType::NistP256, 0));
+    PublicKey key_b = compress(test_public_key(KeyType::NistP256, 1));
 
     auto ctl = TestRcaCtlBuilder(issuer, true, 1)
                    .add_aa(key_a, "https://aa.example/v1")
@@ -184,7 +185,7 @@ TEST_F(CertificateTrustListTest, is_full_ctl_works_for_tlm_ctl)
 TEST_F(CertificateTrustListTest, processor_records_root_ca_from_tlm_ctl)
 {
     HashedId8 tlm_issuer = make_id(0xCD);
-    PublicKey rca_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey rca_key = compress(test_public_key(KeyType::NistP256, 0));
     auto ectl = TestTlmCtlBuilder(tlm_issuer, true, 1).add_root_ca(rca_key).build();
 
     CertificateTrustListProcessor processor(m_crypto);
@@ -201,7 +202,7 @@ TEST_F(CertificateTrustListTest, processor_records_root_ca_from_tlm_ctl)
 TEST_F(CertificateTrustListTest, processor_records_tlm_from_tlm_ctl)
 {
     HashedId8 tlm_issuer = make_id(0xCD);
-    PublicKey tlm_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey tlm_key = compress(test_public_key(KeyType::NistP256, 0));
     auto ectl = TestTlmCtlBuilder(tlm_issuer, true, 1).add_tlm(tlm_key, "https://cpoc.example/").build();
 
     CertificateTrustListProcessor processor(m_crypto);
@@ -216,8 +217,8 @@ TEST_F(CertificateTrustListTest, processor_records_tlm_from_tlm_ctl)
 TEST_F(CertificateTrustListTest, full_tlm_ctl_clears_prior_root_cas)
 {
     HashedId8 tlm_issuer = make_id(0xCD);
-    PublicKey rca_a_key = derive_public_key(generate_private_key(KeyType::NistP256));
-    PublicKey rca_b_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey rca_a_key = compress(test_public_key(KeyType::NistP256, 0));
+    PublicKey rca_b_key = compress(test_public_key(KeyType::NistP256, 1));
 
     Certificate rca_a_stub = build_stub_certificate(rca_a_key);
     HashedId8 rca_a_hid = rca_a_stub.calculate_hashed_id8(*m_crypto);
@@ -237,7 +238,7 @@ TEST_F(CertificateTrustListTest, full_tlm_ctl_clears_prior_root_cas)
 TEST_F(CertificateTrustListTest, delta_tlm_ctl_can_delete_root_ca)
 {
     HashedId8 tlm_issuer = make_id(0xCD);
-    PublicKey rca_key = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey rca_key = compress(test_public_key(KeyType::NistP256, 0));
     Certificate rca_stub = build_stub_certificate(rca_key);
     HashedId8 rca_hid = rca_stub.calculate_hashed_id8(*m_crypto);
 

@@ -1,7 +1,7 @@
 #include "crl_store.hpp"
 #include "certificate_revocation_list.hpp"
 #include "crl_test_fixture.hpp"
-#include "openssl_security_module.hpp"
+#include "test_security.hpp"
 #include "unique_test_directory.hpp"
 #include <gtest/gtest.h>
 #include <fstream>
@@ -15,7 +15,7 @@ class CrlFilesystemStoreTest : public ::testing::Test
 {
 protected:
     CrlFilesystemStoreTest() :
-        m_crypto(std::make_shared<OpenSslCryptoProvider>())
+        m_crypto(create_test_crypto_provider())
     {
     }
 
@@ -29,7 +29,7 @@ protected:
         std::filesystem::remove_all(m_root);
     }
 
-    std::shared_ptr<OpenSslCryptoProvider> m_crypto;
+    std::shared_ptr<CryptoProvider> m_crypto;
     std::filesystem::path m_root;
 };
 

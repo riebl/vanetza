@@ -1,6 +1,7 @@
 #include "asn1.hpp"
 #include "certificate.hpp"
 #include "keys.hpp"
+#include "test_keys.hpp"
 #include <vanetza/asn1/security/EtsiTs103097Certificate.h>
 #include <vanetza/asn1/security/PsidGroupPermissions.h>
 #include <vanetza/asn1/security/PsidSsp.h>
@@ -23,7 +24,7 @@ namespace
 
 PublicKey make_key()
 {
-    return derive_public_key(generate_private_key(KeyType::BrainpoolP256r1));
+    return compress(test_public_key(KeyType::BrainpoolP256r1));
 }
 
 enum class Issuer

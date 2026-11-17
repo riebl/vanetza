@@ -2,9 +2,10 @@
 #include "certificate.hpp"
 #include "certificate_filesystem_storage.hpp"
 #include "hashed_id8.hpp"
-#include "openssl_security_module.hpp"
 #include "stub_certificate.hpp"
 #include "stub_station_configuration.hpp"
+#include "test_keys.hpp"
+#include "test_security.hpp"
 #include "time.hpp"
 #include "unique_test_directory.hpp"
 #include <vanetza/security/memory_credential_storage.hpp>
@@ -26,11 +27,11 @@ namespace pki
 namespace
 {
 
-PublicKey make_random_pubkey()
+// distinct public keys of consecutive calls, cycling through the fixed test keys
+PublicKey next_test_pubkey()
 {
-    // Tests derive the canonical hex from the returned public key so test data
-    // stays self-consistent.
-    return derive_public_key(generate_private_key(KeyType::BrainpoolP256r1));
+    static unsigned next = 0;
+    return compress(test_public_key(KeyType::BrainpoolP256r1, next++ % 4));
 }
 
 class PruneTestFixture : public ::testing::Test
@@ -40,8 +41,8 @@ protected:
     {
         root = create_unique_test_directory("pki_unit_test_prune");
 
-        cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_unique<security::MemoryCredentialStorage>());
-        cfg.crypto = std::make_shared<OpenSslCryptoProvider>();
+        cfg.security = create_test_security_module();
+        cfg.crypto = create_test_crypto_provider();
         const auto certs_dir = root / "certs";
         cfg.root_ca = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".rca");
         cfg.enrolment_credentials = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".ec");
@@ -168,8 +169,8 @@ using namespace vanetza::pki;
 
 TEST_F(PruneTestFixture, prune_expired_picks_certs_with_valid_until_in_past)
 {
-    PublicKey live = make_random_pubkey();
-    PublicKey dead = make_random_pubkey();
+    PublicKey live = next_test_pubkey();
+    PublicKey dead = next_test_pubkey();
     cfg.enrolment_credentials->store(build_stub_certificate(live, nullptr, at_offset(std::chrono::seconds(0)),
         std::chrono::hours(1)));
     auto dead_cert = build_stub_certificate(dead, nullptr, at_offset(std::chrono::seconds(-86400)),
@@ -189,10 +190,10 @@ TEST_F(PruneTestFixture, prune_expired_picks_certs_with_valid_until_in_past)
 TEST_F(PruneTestFixture, prune_expired_reports_role_given_by_store)
 {
     // stub certificates match no role profile, thus roles stem from their stores
-    cfg.root_ca->store(expired_certificate(make_random_pubkey()));
-    cfg.enrolment_credentials->store(expired_certificate(make_random_pubkey()));
-    cfg.tlm->store(expired_certificate(make_random_pubkey()));
-    cfg.tickets->store(expired_certificate(make_random_pubkey()));
+    cfg.root_ca->store(expired_certificate(next_test_pubkey()));
+    cfg.enrolment_credentials->store(expired_certificate(next_test_pubkey()));
+    cfg.tlm->store(expired_certificate(next_test_pubkey()));
+    cfg.tickets->store(expired_certificate(next_test_pubkey()));
 
     RecordingExpiredVisitor v;
     prune_expired(cfg, Clock::time_point(NOW), false, v);
@@ -209,7 +210,7 @@ TEST_F(PruneTestFixture, prune_expired_reports_role_given_by_store)
 
 TEST_F(PruneTestFixture, prune_expired_skips_station_referenced_without_force)
 {
-    PublicKey ec_key = make_random_pubkey();
+    PublicKey ec_key = next_test_pubkey();
     auto ec = build_stub_certificate(ec_key, nullptr, at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1));
     HashedId8 ec_id = ec.calculate_hashed_id8(*cfg.crypto);
     cfg.enrolment_credentials->store(ec);
@@ -225,7 +226,7 @@ TEST_F(PruneTestFixture, prune_expired_skips_station_referenced_without_force)
 
 TEST_F(PruneTestFixture, prune_expired_force_removes_station_referenced)
 {
-    PublicKey ec_key = make_random_pubkey();
+    PublicKey ec_key = next_test_pubkey();
     auto ec = build_stub_certificate(ec_key, nullptr, at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1));
     HashedId8 ec_id = ec.calculate_hashed_id8(*cfg.crypto);
     cfg.enrolment_credentials->store(ec);
@@ -246,7 +247,7 @@ TEST_F(PruneTestFixture, prune_expired_force_removes_station_referenced)
 
 TEST_F(PruneTestFixture, prune_expired_keeps_not_yet_valid_certs)
 {
-    PublicKey future = make_random_pubkey();
+    PublicKey future = next_test_pubkey();
     cfg.enrolment_credentials->store(build_stub_certificate(future, nullptr, at_offset(std::chrono::seconds(86400)),
         std::chrono::hours(1)));
 
@@ -336,7 +337,16 @@ TEST_F(PruneTestFixture, prune_orphans_visitor_may_discard_orphans)
 
 TEST_F(PruneTestFixture, prune_orphans_fails_if_keys_cannot_be_listed)
 {
-    cfg.security = std::make_shared<OpenSslSecurityModule>(std::make_unique<UnlistableCredentialStorage>());
+    bool storage_requested = false;
+    vanetza::security::SecurityModuleDependencies dependencies;
+    dependencies.credential_storage = [&storage_requested]() {
+        storage_requested = true;
+        return std::make_unique<UnlistableCredentialStorage>();
+    };
+    cfg.security = vanetza::security::create_security_module("default", dependencies);
+    if (!storage_requested) {
+        GTEST_SKIP() << "security module keeps its keys without credential storage";
+    }
 
     RecordingOrphansVisitor v;
     EXPECT_THROW(prune_orphans(cfg, v), std::system_error);

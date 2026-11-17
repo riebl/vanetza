@@ -1,5 +1,6 @@
 #include "response_codes.hpp"
 #include "stub_certificate.hpp"
+#include "test_keys.hpp"
 #include <gtest/gtest.h>
 #include <chrono>
 
@@ -13,7 +14,7 @@ const Clock::time_point now { std::chrono::seconds(1'000'000'000) };
 
 Certificate ec_valid_until(Clock::time_point end)
 {
-    const PublicKey key = derive_public_key(generate_private_key(KeyType::NistP256));
+    const PublicKey key = compress(test_public_key(KeyType::NistP256));
     return build_stub_certificate(key, nullptr, end - std::chrono::hours(1), std::chrono::hours(1));
 }
 

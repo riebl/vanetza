@@ -3,7 +3,8 @@
 #include "certificate.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
-#include "openssl_security_module.hpp"
+#include "test_keys.hpp"
+#include "test_security.hpp"
 #include "stub_certificate.hpp"
 #include "time.hpp"
 #include "validation.hpp"
@@ -17,7 +18,6 @@
 #include <vanetza/asn1/security/Time64.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
-#include <vanetza/security/memory_credential_storage.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <gtest/gtest.h>
 #include <memory>
@@ -36,8 +36,8 @@ constexpr std::uint8_t protocol_version = 3;
 // invariants for negative tests.
 struct AtResponseBuilder
 {
-    OpenSslSecurityModule* security;
-    OpenSslCryptoProvider* crypto;
+    SecurityModule* security;
+    CryptoProvider* crypto;
     const Certificate* aa_cert;
     const KeyReference* aa_signing_key;
 
@@ -59,7 +59,7 @@ struct AtResponseBuilder
         OCTET_STRING_fromBuf(&at_resp.requestHash, reinterpret_cast<char*>(req_hash), 16);
         at_resp.responseCode = code;
         if (include_certificate) {
-            PublicKey dummy_key = derive_public_key(generate_private_key(KeyType::NistP256));
+            PublicKey dummy_key = compress(test_public_key(KeyType::NistP256));
             Certificate dummy_at = build_stub_certificate(dummy_key);
             ByteBuffer encoded_at = dummy_at.encode();
             void* decoded = nullptr;
@@ -114,19 +114,18 @@ class AuthorizationResponseTest : public ::testing::Test
 {
 protected:
     AuthorizationResponseTest() :
-        m_security(std::make_unique<security::MemoryCredentialStorage>()),
-        m_aa_key(m_security.create_signing_key(KeyType::NistP256).value()),
-        m_aa_certificate(build_stub_certificate(m_security.public_key(m_aa_key).value()))
+        m_aa_key(m_security->create_signing_key(KeyType::NistP256).value()),
+        m_aa_certificate(build_stub_certificate(m_security->public_key(m_aa_key).value()))
     {
     }
 
     AtResponseBuilder builder()
     {
-        return AtResponseBuilder { &m_security, &m_crypto, &m_aa_certificate, &m_aa_key };
+        return AtResponseBuilder { m_security.get(), m_crypto.get(), &m_aa_certificate, &m_aa_key };
     }
 
-    OpenSslSecurityModule m_security;
-    OpenSslCryptoProvider m_crypto;
+    std::unique_ptr<SecurityModule> m_security = create_test_security_module();
+    std::unique_ptr<CryptoProvider> m_crypto = create_test_crypto_provider();
     KeyReference m_aa_key;
     Certificate m_aa_certificate;
 };
@@ -134,7 +133,7 @@ protected:
 TEST_F(AuthorizationResponseTest, happy_path_returns_code_ok_and_certificate)
 {
     ByteBuffer payload = builder().build();
-    AuthorizationResponse resp = parse_authorization_response(m_crypto, payload, m_aa_certificate);
+    AuthorizationResponse resp = parse_authorization_response(*m_crypto, payload, m_aa_certificate);
     EXPECT_EQ(Vanetza_Security_AuthorizationResponseCode_ok, resp.code);
     ASSERT_TRUE(resp.certificate.has_value());
     EXPECT_EQ(16u, resp.request_hash.size());
@@ -147,7 +146,7 @@ TEST_F(AuthorizationResponseTest, rejects_signer_digest_mismatch)
     other.octets = { 0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22 };
     b.signer_digest_override = other;
     ByteBuffer payload = b.build();
-    EXPECT_THROW(parse_authorization_response(m_crypto, payload, m_aa_certificate), VerificationFailure);
+    EXPECT_THROW(parse_authorization_response(*m_crypto, payload, m_aa_certificate), VerificationFailure);
 }
 
 TEST_F(AuthorizationResponseTest, rejects_wrong_psid)
@@ -155,7 +154,7 @@ TEST_F(AuthorizationResponseTest, rejects_wrong_psid)
     AtResponseBuilder b = builder();
     b.psid_override = 0x20; // arbitrary non-SCR
     ByteBuffer payload = b.build();
-    EXPECT_THROW(parse_authorization_response(m_crypto, payload, m_aa_certificate), DecodingFailure);
+    EXPECT_THROW(parse_authorization_response(*m_crypto, payload, m_aa_certificate), DecodingFailure);
 }
 
 TEST_F(AuthorizationResponseTest, non_ok_code_returns_without_throwing)
@@ -164,7 +163,7 @@ TEST_F(AuthorizationResponseTest, non_ok_code_returns_without_throwing)
     b.code = Vanetza_Security_AuthorizationResponseCode_deniedpermissions;
     b.include_certificate = false;
     ByteBuffer payload = b.build();
-    AuthorizationResponse resp = parse_authorization_response(m_crypto, payload, m_aa_certificate);
+    AuthorizationResponse resp = parse_authorization_response(*m_crypto, payload, m_aa_certificate);
     EXPECT_EQ(Vanetza_Security_AuthorizationResponseCode_deniedpermissions, resp.code);
     EXPECT_FALSE(resp.certificate.has_value());
 }
@@ -175,7 +174,7 @@ TEST_F(AuthorizationResponseTest, rejects_ok_without_certificate)
     b.code = Vanetza_Security_AuthorizationResponseCode_ok;
     b.include_certificate = false;
     ByteBuffer payload = b.build();
-    EXPECT_THROW(parse_authorization_response(m_crypto, payload, m_aa_certificate), DecodingFailure);
+    EXPECT_THROW(parse_authorization_response(*m_crypto, payload, m_aa_certificate), DecodingFailure);
 }
 
 } // namespace pki

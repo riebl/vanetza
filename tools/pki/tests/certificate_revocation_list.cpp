@@ -1,6 +1,6 @@
 #include "certificate_revocation_list.hpp"
 #include "crl_test_fixture.hpp"
-#include "openssl_security_module.hpp"
+#include "test_security.hpp"
 #include <gtest/gtest.h>
 
 namespace vanetza
@@ -11,7 +11,7 @@ namespace pki
 class CertificateRevocationListTest : public ::testing::Test
 {
 protected:
-    OpenSslCryptoProvider m_crypto;
+    std::unique_ptr<CryptoProvider> m_crypto = create_test_crypto_provider();
 };
 
 TEST_F(CertificateRevocationListTest, decode_rejects_garbage)
@@ -25,7 +25,7 @@ TEST_F(CertificateRevocationListTest, get_hashed_id8_returns_signer_digest)
     HashedId8 issuer = make_id(0xAB);
     CertificateRevocationList crl = build_test_crl(issuer, { make_id(0x11) });
 
-    auto got = crl.get_hashed_id8(m_crypto);
+    auto got = crl.get_hashed_id8(*m_crypto);
     ASSERT_TRUE(got);
     EXPECT_EQ(issuer, *got);
 }
@@ -64,7 +64,7 @@ TEST_F(CertificateRevocationListTest, encode_decode_roundtrip)
     CertificateRevocationList decoded;
     ASSERT_TRUE(decoded.decode(bytes));
 
-    auto issuer_out = decoded.get_hashed_id8(m_crypto);
+    auto issuer_out = decoded.get_hashed_id8(*m_crypto);
     ASSERT_TRUE(issuer_out);
     EXPECT_EQ(issuer, *issuer_out);
 

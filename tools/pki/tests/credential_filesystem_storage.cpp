@@ -1,5 +1,6 @@
 #include "credential_filesystem_storage.hpp"
 #include "keys.hpp"
+#include "test_keys.hpp"
 #include "unique_test_directory.hpp"
 #include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
@@ -98,10 +99,10 @@ public:
 TEST_F(CredentialFilesystemStorageTest, visit_yields_stored_private_keys_only)
 {
     CredentialFilesystemStorage storage(root);
-    const PrivateKey p256 = generate_private_key(KeyType::NistP256);
-    const PrivateKey bp384 = generate_private_key(KeyType::BrainpoolP384r1);
-    storage.store(derive_public_key(p256), p256);
-    storage.store(derive_public_key(bp384), bp384);
+    const EcKeyPair p256 = test_key_pair(KeyType::NistP256);
+    const EcKeyPair bp384 = test_key_pair(KeyType::BrainpoolP384r1);
+    ASSERT_FALSE(storage.store(p256.public_key, p256.private_key));
+    ASSERT_FALSE(storage.store(bp384.public_key, bp384.private_key));
 
     // decoys that must not be visited
     std::ofstream(root / "030000000000000000000000000000000000000000000000000000000000000000.pem").put('x'); // no key
@@ -113,7 +114,7 @@ TEST_F(CredentialFilesystemStorageTest, visit_yields_stored_private_keys_only)
 
     ScalarCollector collector;
     ASSERT_EQ(std::error_code(), storage.visit(collector));
-    EXPECT_EQ((std::set<vanetza::ByteBuffer> { p256.key, bp384.key }), collector.scalars);
+    EXPECT_EQ((std::set<vanetza::ByteBuffer> { p256.private_key.key, bp384.private_key.key }), collector.scalars);
 }
 
 TEST_F(CredentialFilesystemStorageTest, visit_on_empty_directory)
@@ -128,9 +129,9 @@ TEST_F(CredentialFilesystemStorageTest, visit_on_empty_directory)
 TEST_F(CredentialFilesystemStorageTest, discard_reports_whether_key_was_removed)
 {
     CredentialFilesystemStorage storage(root);
-    const PrivateKey priv = generate_private_key(KeyType::NistP256);
-    const PublicKey pub = derive_public_key(priv);
-    ASSERT_FALSE(storage.store(pub, priv));
+    const EcKeyPair keys = test_key_pair(KeyType::NistP256);
+    const PublicKey& pub = keys.public_key;
+    ASSERT_FALSE(storage.store(pub, keys.private_key));
 
     EXPECT_TRUE(storage.discard(pub).value());
     EXPECT_FALSE(storage.fetch(pub).value());
@@ -140,7 +141,7 @@ TEST_F(CredentialFilesystemStorageTest, discard_reports_whether_key_was_removed)
 TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)
 {
     CredentialFilesystemStorage storage(root);
-    const PublicKey pub = derive_public_key(generate_private_key(KeyType::NistP256));
+    const PublicKey pub = test_public_key(KeyType::NistP256);
     std::ofstream(root / (vanetza::security::canonical_hexstring(pub) + ".pem")) << "no PEM content";
 
     EXPECT_TRUE(storage.fetch(pub).has_error());
@@ -149,10 +150,9 @@ TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)
 TEST_F(CredentialFilesystemStorageTest, key_file_of_other_key_type_is_content_mismatch)
 {
     CredentialFilesystemStorage storage(root);
-    const PublicKey p256 = derive_public_key(generate_private_key(KeyType::NistP256));
-    const PrivateKey brainpool = generate_private_key(KeyType::BrainpoolP256r1);
+    const PublicKey p256 = test_public_key(KeyType::NistP256);
     ASSERT_FALSE(vanetza::security::persistence::save_private_key_pem(
-        root / (vanetza::security::canonical_hexstring(p256) + ".pem"), EcKeyPair { brainpool, derive_public_key(brainpool) }));
+        root / (vanetza::security::canonical_hexstring(p256) + ".pem"), test_key_pair(KeyType::BrainpoolP256r1)));
 
     vanetza::expected<boost::optional<PrivateKey>> fetched = storage.fetch(p256);
     ASSERT_TRUE(fetched.has_error());
@@ -162,9 +162,9 @@ TEST_F(CredentialFilesystemStorageTest, key_file_of_other_key_type_is_content_mi
 TEST_F(CredentialFilesystemStorageTest, malformed_public_key_is_invalid_argument)
 {
     CredentialFilesystemStorage storage(root);
-    PublicKey truncated = derive_public_key(generate_private_key(KeyType::NistP256));
+    PublicKey truncated = test_public_key(KeyType::NistP256);
     truncated.x.pop_back();
-    EXPECT_EQ(std::errc::invalid_argument, storage.store(truncated, generate_private_key(KeyType::NistP256)));
+    EXPECT_EQ(std::errc::invalid_argument, storage.store(truncated, test_key_pair(KeyType::NistP256).private_key));
 }
 
 TEST_F(CredentialFilesystemStorageTest, fetch_keeps_leading_zeros)
@@ -177,8 +177,9 @@ TEST_F(CredentialFilesystemStorageTest, fetch_keeps_leading_zeros)
         PrivateKey leading_zero { type, vanetza::ByteBuffer(width, 0x5a) };
         leading_zero.key.front() = 0x00;
 
+        // the storage keeps a private key as given, it does not check its public key
+        const PublicKey pub = test_public_key(type);
         for (const PrivateKey& key : { priv, leading_zero }) {
-            const PublicKey pub = derive_public_key(key);
             ASSERT_FALSE(storage.store(pub, key));
             boost::optional<PrivateKey> fetched = storage.fetch(pub).value();
             ASSERT_TRUE(fetched);

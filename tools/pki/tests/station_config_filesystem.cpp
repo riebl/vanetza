@@ -1,5 +1,6 @@
 #include "station_config_filesystem.hpp"
 #include "keys.hpp"
+#include "test_keys.hpp"
 #include "unique_test_directory.hpp"
 #include <vanetza/security/public_key.hpp>
 #include <gtest/gtest.h>
@@ -34,7 +35,7 @@ TEST_F(StationConfigurationFilesystemTest, canonical_key_round_trips_with_key_ty
     // compressed keys of NistP256 and BrainpoolP256r1 have equal length, thus the type has to be preserved
     for (KeyType type : { KeyType::NistP256, KeyType::BrainpoolP256r1, KeyType::BrainpoolP384r1 }) {
         SCOPED_TRACE(key_type_name(type));
-        const PublicKey key = derive_public_key(generate_private_key(type));
+        const PublicKey key = test_public_key(type);
         StationConfigurationFilesystem(root).set_canonical_key(key);
 
         auto loaded = StationConfigurationFilesystem(root).get_canonical_key();

@@ -3,7 +3,8 @@
 #include "certificate.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
-#include "openssl_security_module.hpp"
+#include "test_keys.hpp"
+#include "test_security.hpp"
 #include "stub_certificate.hpp"
 #include "time.hpp"
 #include "validation.hpp"
@@ -17,7 +18,6 @@
 #include <vanetza/asn1/security/Time64.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
-#include <vanetza/security/memory_credential_storage.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <gtest/gtest.h>
 #include <memory>
@@ -36,8 +36,8 @@ constexpr std::uint8_t protocol_version = 3;
 // switches one invariant off so tests can assert the parser rejects it.
 struct ResponseBuilder
 {
-    OpenSslSecurityModule* security;
-    OpenSslCryptoProvider* crypto;
+    SecurityModule* security;
+    CryptoProvider* crypto;
     const Certificate* ea_cert;
     const KeyReference* ea_signing_key;
 
@@ -71,7 +71,7 @@ struct ResponseBuilder
             // Synthesize a dummy EC cert. Not cryptographically valid, just
             // OER-encodable, so the parser can decode it and the test can
             // check it came through intact.
-            PublicKey dummy_key = derive_public_key(generate_private_key(KeyType::NistP256));
+            PublicKey dummy_key = compress(test_public_key(KeyType::NistP256));
             Certificate dummy_ec = build_stub_certificate(dummy_key);
             ByteBuffer encoded_ec = dummy_ec.encode();
             void* decoded = nullptr;
@@ -156,19 +156,18 @@ class EnrolmentResponseTest : public ::testing::Test
 {
 protected:
     EnrolmentResponseTest() :
-        m_security(std::make_unique<security::MemoryCredentialStorage>()),
-        m_ea_key(m_security.create_signing_key(KeyType::NistP256).value()),
-        m_ea_certificate(build_stub_certificate(m_security.public_key(m_ea_key).value()))
+        m_ea_key(m_security->create_signing_key(KeyType::NistP256).value()),
+        m_ea_certificate(build_stub_certificate(m_security->public_key(m_ea_key).value()))
     {
     }
 
     ResponseBuilder builder()
     {
-        return ResponseBuilder { &m_security, &m_crypto, &m_ea_certificate, &m_ea_key };
+        return ResponseBuilder { m_security.get(), m_crypto.get(), &m_ea_certificate, &m_ea_key };
     }
 
-    OpenSslSecurityModule m_security;
-    OpenSslCryptoProvider m_crypto;
+    std::unique_ptr<SecurityModule> m_security = create_test_security_module();
+    std::unique_ptr<CryptoProvider> m_crypto = create_test_crypto_provider();
     KeyReference m_ea_key;
     Certificate m_ea_certificate;
 };
@@ -179,7 +178,7 @@ TEST_F(EnrolmentResponseTest, happy_path_returns_code_ok_and_certificate)
 {
     ByteBuffer payload = builder().build();
 
-    EnrolmentResponse resp = parse_enrolment_response(m_crypto, payload, m_ea_certificate);
+    EnrolmentResponse resp = parse_enrolment_response(*m_crypto, payload, m_ea_certificate);
 
     EXPECT_EQ(Vanetza_Security_EnrolmentResponseCode_ok, resp.code);
     ASSERT_TRUE(resp.certificate.has_value());
@@ -190,7 +189,7 @@ TEST_F(EnrolmentResponseTest, happy_path_returns_code_ok_and_certificate)
 TEST_F(EnrolmentResponseTest, rejects_undecodable_input)
 {
     ByteBuffer garbage(16, 0xFF);
-    EXPECT_THROW(parse_enrolment_response(m_crypto, garbage, m_ea_certificate), DecodingFailure);
+    EXPECT_THROW(parse_enrolment_response(*m_crypto, garbage, m_ea_certificate), DecodingFailure);
 }
 
 // The outer content must be signedData: unsecuredData is not acceptable for
@@ -201,7 +200,7 @@ TEST_F(EnrolmentResponseTest, rejects_outer_unsecured_data)
     b.outer_as_unsecured = true;
     ByteBuffer payload = b.build();
 
-    EXPECT_THROW(parse_enrolment_response(m_crypto, payload, m_ea_certificate), DecodingFailure);
+    EXPECT_THROW(parse_enrolment_response(*m_crypto, payload, m_ea_certificate), DecodingFailure);
 }
 
 // TS 102 941 §6.2.3.2.2: the outer signer shall be `digest` naming the EA.
@@ -212,7 +211,7 @@ TEST_F(EnrolmentResponseTest, rejects_self_signer)
     b.signer_variant = Vanetza_Security_SignerIdentifier_PR_self;
     ByteBuffer payload = b.build();
 
-    EXPECT_THROW(parse_enrolment_response(m_crypto, payload, m_ea_certificate), DecodingFailure);
+    EXPECT_THROW(parse_enrolment_response(*m_crypto, payload, m_ea_certificate), DecodingFailure);
 }
 
 // The signer's digest must match HashedId8(ea_certificate). A mismatch means
@@ -225,7 +224,7 @@ TEST_F(EnrolmentResponseTest, rejects_signer_digest_mismatch)
     b.signer_digest_override = other;
     ByteBuffer payload = b.build();
 
-    EXPECT_THROW(parse_enrolment_response(m_crypto, payload, m_ea_certificate), VerificationFailure);
+    EXPECT_THROW(parse_enrolment_response(*m_crypto, payload, m_ea_certificate), VerificationFailure);
 }
 
 // TS 102 941 §6.2.3.2.2: the outer tbsData.headerInfo.psid shall be SCR.
@@ -235,7 +234,7 @@ TEST_F(EnrolmentResponseTest, rejects_wrong_psid)
     b.psid_override = 0x20; // arbitrary non-SCR
     ByteBuffer payload = b.build();
 
-    EXPECT_THROW(parse_enrolment_response(m_crypto, payload, m_ea_certificate), DecodingFailure);
+    EXPECT_THROW(parse_enrolment_response(*m_crypto, payload, m_ea_certificate), DecodingFailure);
 }
 
 // A signature that does not verify against the EA certificate must be
@@ -246,7 +245,7 @@ TEST_F(EnrolmentResponseTest, rejects_bad_signature)
     b.corrupt_signature = true;
     ByteBuffer payload = b.build();
 
-    EXPECT_THROW(parse_enrolment_response(m_crypto, payload, m_ea_certificate), VerificationFailure);
+    EXPECT_THROW(parse_enrolment_response(*m_crypto, payload, m_ea_certificate), VerificationFailure);
 }
 
 // A non-ok response code is not a structural failure; the parser returns it
@@ -260,7 +259,7 @@ TEST_F(EnrolmentResponseTest, non_ok_code_returns_without_throwing)
     b.include_certificate = false;
     ByteBuffer payload = b.build();
 
-    EnrolmentResponse resp = parse_enrolment_response(m_crypto, payload, m_ea_certificate);
+    EnrolmentResponse resp = parse_enrolment_response(*m_crypto, payload, m_ea_certificate);
 
     EXPECT_EQ(Vanetza_Security_EnrolmentResponseCode_deniedpermissions, resp.code);
     EXPECT_FALSE(resp.certificate.has_value());
@@ -274,7 +273,7 @@ TEST_F(EnrolmentResponseTest, rejects_ok_without_certificate)
     b.include_certificate = false;
     ByteBuffer payload = b.build();
 
-    EXPECT_THROW(parse_enrolment_response(m_crypto, payload, m_ea_certificate), DecodingFailure);
+    EXPECT_THROW(parse_enrolment_response(*m_crypto, payload, m_ea_certificate), DecodingFailure);
 }
 
 } // namespace pki
