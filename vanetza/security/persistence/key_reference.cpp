@@ -1,3 +1,4 @@
+#include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/key_reference.hpp>
 #include <utility>
@@ -15,7 +16,7 @@ expected<KeyReference> load_key_reference(const std::filesystem::path& path)
     if (!content) {
         return content.error();
     } else if (content->empty()) {
-        return std::make_error_code(std::errc::illegal_byte_sequence);
+        return make_error_code(PersistenceError::MalformedContent);
     }
     return KeyReference { std::move(*content) };
 }

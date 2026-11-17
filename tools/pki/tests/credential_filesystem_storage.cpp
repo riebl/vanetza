@@ -1,6 +1,8 @@
 #include "credential_filesystem_storage.hpp"
 #include "keys.hpp"
 #include "unique_test_directory.hpp"
+#include <vanetza/security/persistence/error.hpp>
+#include <vanetza/security/persistence/private_key.hpp>
 #include <gtest/gtest.h>
 #include <fstream>
 #include <set>
@@ -142,6 +144,19 @@ TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)
     std::ofstream(root / (vanetza::security::canonical_hexstring(pub) + ".pem")) << "no PEM content";
 
     EXPECT_TRUE(storage.fetch(pub).has_error());
+}
+
+TEST_F(CredentialFilesystemStorageTest, key_file_of_other_key_type_is_content_mismatch)
+{
+    CredentialFilesystemStorage storage(root);
+    const PublicKey p256 = derive_public_key(generate_private_key(KeyType::NistP256));
+    const PrivateKey brainpool = generate_private_key(KeyType::BrainpoolP256r1);
+    ASSERT_FALSE(vanetza::security::persistence::save_private_key_pem(
+        root / (vanetza::security::canonical_hexstring(p256) + ".pem"), EcKeyPair { brainpool, derive_public_key(brainpool) }));
+
+    vanetza::expected<boost::optional<PrivateKey>> fetched = storage.fetch(p256);
+    ASSERT_TRUE(fetched.has_error());
+    EXPECT_EQ(vanetza::security::persistence::PersistenceError::ContentMismatch, fetched.error());
 }
 
 TEST_F(CredentialFilesystemStorageTest, malformed_public_key_is_invalid_argument)

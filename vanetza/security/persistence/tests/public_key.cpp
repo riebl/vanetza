@@ -82,11 +82,11 @@ TEST_F(PublicKeyFileTest, loading_missing_file_is_no_such_file)
     EXPECT_EQ(std::errc::no_such_file_or_directory, load_public_key_der(path).error());
 }
 
-TEST_F(PublicKeyFileTest, loading_malformed_content_is_illegal_byte_sequence)
+TEST_F(PublicKeyFileTest, loading_malformed_content_is_malformed_content)
 {
     write("-----BEGIN PRIVATE KEY-----\nZm9v\n-----END PRIVATE KEY-----\n");
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_public_key_pem(path).error());
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_public_key_der(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_public_key_pem(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_public_key_der(path).error());
 }
 
 TEST_F(PublicKeyFileTest, saving_malformed_key_is_invalid_argument)

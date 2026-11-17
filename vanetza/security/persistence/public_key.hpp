@@ -1,5 +1,6 @@
 #pragma once
 #include <vanetza/common/expected.hpp>
+#include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <filesystem>
 #include <system_error>
@@ -14,14 +15,14 @@ namespace persistence
 /**
  * Load an EC public key from a PEM file containing its SubjectPublicKeyInfo
  * \param path PEM file of label "PUBLIC KEY"
- * \return public key or error, std::errc::illegal_byte_sequence for malformed content
+ * \return public key or error, PersistenceError::MalformedContent for malformed content
  */
 expected<PublicKey> load_public_key_pem(const std::filesystem::path& path);
 
 /**
  * Load an EC public key from a DER file containing its SubjectPublicKeyInfo
  * \param path DER file
- * \return public key or error, std::errc::illegal_byte_sequence for malformed content
+ * \return public key or error, PersistenceError::MalformedContent for malformed content
  */
 expected<PublicKey> load_public_key_der(const std::filesystem::path& path);
 

@@ -1,4 +1,5 @@
 #include <vanetza/security/pem.hpp>
+#include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/public_key.hpp>
 #include <string>
@@ -19,7 +20,7 @@ expected<PublicKey> decode_public_key(const ByteBuffer& der)
 {
     const boost::optional<PublicKey> key = decode_subject_public_key_info_der(der);
     if (!key) {
-        return std::make_error_code(std::errc::illegal_byte_sequence);
+        return make_error_code(PersistenceError::MalformedContent);
     }
     return *key;
 }
@@ -34,7 +35,7 @@ expected<PublicKey> load_public_key_pem(const std::filesystem::path& path)
     }
     const boost::optional<ByteBuffer> der = decode_pem(pem_label, std::string(content->begin(), content->end()));
     if (!der) {
-        return std::make_error_code(std::errc::illegal_byte_sequence);
+        return make_error_code(PersistenceError::MalformedContent);
     }
     return decode_public_key(*der);
 }

@@ -1,4 +1,5 @@
 #include "credential_filesystem_storage.hpp"
+#include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
 #include <system_error>
 
@@ -65,7 +66,7 @@ expected<boost::optional<PrivateKey>> CredentialFilesystemStorage::fetch(const P
     if (!keys) {
         return keys.error();
     } else if (keys->private_key.type != pub.type) {
-        return std::make_error_code(std::errc::illegal_byte_sequence);
+        return make_error_code(security::persistence::PersistenceError::ContentMismatch);
     }
     return boost::optional<PrivateKey>(keys->private_key);
 }
@@ -98,7 +99,7 @@ std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const
         const expected<EcKeyPair> keys = security::persistence::load_private_key_pem(path);
         if (keys) {
             visitor.visit(keys->private_key);
-        } else if (keys.error() != std::errc::illegal_byte_sequence) {
+        } else if (keys.error() != security::persistence::PersistenceError::MalformedContent) {
             return keys.error(); // files not holding a key pair are skipped like unknown files
         }
     }

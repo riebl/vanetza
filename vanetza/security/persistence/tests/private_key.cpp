@@ -66,13 +66,13 @@ TEST_F(PrivateKeyFileTest, load_reads_sec1_ec_private_key)
     EXPECT_EQ(ByteBuffer(32, 0x11), loaded->private_key.key);
 }
 
-TEST_F(PrivateKeyFileTest, loading_other_content_is_illegal_byte_sequence)
+TEST_F(PrivateKeyFileTest, loading_other_content_is_malformed_content)
 {
     write("-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n");
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_private_key_pem(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_private_key_pem(path).error());
 
     write("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n");
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_private_key_pem(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_private_key_pem(path).error());
 }
 
 TEST_F(PrivateKeyFileTest, loading_missing_file_is_no_such_file)

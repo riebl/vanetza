@@ -71,21 +71,21 @@ TEST_F(CertificateFileTest, loading_v2_from_missing_file_is_no_such_file)
     EXPECT_EQ(std::errc::no_such_file_or_directory, load_v2_certificate(path).error());
 }
 
-TEST_F(CertificateFileTest, loading_v2_from_truncated_file_is_illegal_byte_sequence)
+TEST_F(CertificateFileTest, loading_v2_from_truncated_file_is_malformed_content)
 {
     ByteBuffer truncated = security::buffer_from_hexstring(v2_ticket_hex);
     truncated.pop_back();
     write(truncated);
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_v2_certificate(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_v2_certificate(path).error());
 }
 
-TEST_F(CertificateFileTest, loading_v2_from_v3_file_is_illegal_byte_sequence)
+TEST_F(CertificateFileTest, loading_v2_from_v3_file_is_malformed_content)
 {
     write(authorization_ticket().encode());
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_v2_certificate(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_v2_certificate(path).error());
 }
 
-TEST_F(CertificateFileTest, loading_v2_with_undecodable_length_is_illegal_byte_sequence)
+TEST_F(CertificateFileTest, loading_v2_with_undecodable_length_is_malformed_content)
 {
     // validity restrictions (length 11) replaced by a length exceeding 64 bit, decoding continues at signature
     const std::size_t validity_restrictions = 95;
@@ -94,7 +94,7 @@ TEST_F(CertificateFileTest, loading_v2_with_undecodable_length_is_illegal_byte_s
     malformed.erase(malformed.begin() + validity_restrictions, malformed.begin() + validity_restrictions + 1 + 11);
     malformed.insert(malformed.begin() + validity_restrictions, 9, 0xFF);
     write(malformed);
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_v2_certificate(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_v2_certificate(path).error());
 }
 
 TEST_F(CertificateFileTest, saving_v2_failing_serialization_is_invalid_argument)
@@ -129,12 +129,12 @@ TEST_F(CertificateFileTest, loading_v3_from_missing_file_is_no_such_file)
     EXPECT_EQ(std::errc::no_such_file_or_directory, load_v3_certificate(path).error());
 }
 
-TEST_F(CertificateFileTest, loading_v3_from_truncated_file_is_illegal_byte_sequence)
+TEST_F(CertificateFileTest, loading_v3_from_truncated_file_is_malformed_content)
 {
     ByteBuffer truncated = authorization_ticket().encode();
     truncated.pop_back();
     write(truncated);
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_v3_certificate(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_v3_certificate(path).error());
 }
 
 TEST_F(CertificateFileTest, saving_v3_failing_encoding_is_invalid_argument)

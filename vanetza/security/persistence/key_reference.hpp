@@ -1,6 +1,7 @@
 #pragma once
 #include <vanetza/common/expected.hpp>
 #include <vanetza/security/key_reference.hpp>
+#include <vanetza/security/persistence/error.hpp>
 #include <filesystem>
 #include <system_error>
 
@@ -14,7 +15,7 @@ namespace persistence
 /**
  * Load a key reference of a SecurityModule from a file
  * \param path file containing the reference
- * \return key reference or error, std::errc::illegal_byte_sequence for an empty file
+ * \return key reference or error, PersistenceError::MalformedContent for an empty file
  */
 expected<KeyReference> load_key_reference(const std::filesystem::path& path);
 

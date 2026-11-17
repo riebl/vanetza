@@ -1,4 +1,5 @@
 #include <vanetza/security/pem.hpp>
+#include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
 #include <string>
@@ -32,7 +33,7 @@ expected<EcKeyPair> load_private_key_pem(const std::filesystem::path& path)
         keys = decode_ec_private_key_der(*sec1);
     }
     if (!keys) {
-        return std::make_error_code(std::errc::illegal_byte_sequence);
+        return make_error_code(PersistenceError::MalformedContent);
     }
     return *keys;
 }

@@ -1,6 +1,7 @@
 #pragma once
 #include <vanetza/common/expected.hpp>
 #include <vanetza/security/ec_private_key.hpp>
+#include <vanetza/security/persistence/error.hpp>
 #include <filesystem>
 #include <system_error>
 
@@ -14,7 +15,7 @@ namespace persistence
 /**
  * Load an EC key pair from a PEM file
  * \param path PEM file of label "PRIVATE KEY" (PKCS #8) or "EC PRIVATE KEY" (SEC 1)
- * \return key pair or error, std::errc::illegal_byte_sequence for malformed content or a missing public key
+ * \return key pair or error, PersistenceError::MalformedContent for malformed content or a missing public key
  */
 expected<EcKeyPair> load_private_key_pem(const std::filesystem::path& path);
 

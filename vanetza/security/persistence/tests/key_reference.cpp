@@ -44,7 +44,7 @@ TEST_F(KeyReferenceFileTest, empty_reference_is_malformed)
 {
     EXPECT_EQ(std::errc::invalid_argument, save_key_reference(path, KeyReference {}));
     write(ByteBuffer {});
-    EXPECT_EQ(std::errc::illegal_byte_sequence, load_key_reference(path).error());
+    EXPECT_EQ(PersistenceError::MalformedContent, load_key_reference(path).error());
 }
 
 TEST_F(KeyReferenceFileTest, file_errors_are_reported)
