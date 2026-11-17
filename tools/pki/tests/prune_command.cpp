@@ -316,6 +316,19 @@ TEST_F(PruneTestFixture, prune_orphans_emits_only_unreferenced_credentials)
     EXPECT_EQ(1u, v.summary_count);
 }
 
+TEST_F(PruneTestFixture, prune_orphans_keeps_canonical_key)
+{
+    // no certificate references the canonical key
+    PublicKey canonical_key = make_random_pubkey();
+    station().set_canonical_key(canonical_key);
+    cfg.credentials->store(canonical_key, PrivateKey {});
+
+    RecordingOrphansVisitor v;
+    prune_orphans(cfg, v);
+
+    EXPECT_TRUE(v.orphans.empty());
+}
+
 TEST_F(PruneTestFixture, prune_orphans_visitor_may_discard_orphans)
 {
     PublicKey ec_key = make_random_pubkey();

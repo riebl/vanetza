@@ -89,7 +89,7 @@ public:
 /**
  * Stream every orphan credential through the visitor.
  * A credential is orphan when its canonical-hex name does not match any public key
- * referenced by a certificate in either store.
+ * referenced by a certificate in either store or the station's canonical key.
  */
 void prune_orphans(const MainConfig& cfg, PruneOrphansVisitor& visitor);
 

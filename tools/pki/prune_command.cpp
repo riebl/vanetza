@@ -378,6 +378,9 @@ void prune_orphans(const MainConfig& cfg, PruneOrphansVisitor& visitor)
     std::unordered_set<std::string> referenced;
     collect_pubkey_hexes_from_store(*cfg.enrolment_credentials, "EC", referenced);
     collect_pubkey_hexes_from_store(*cfg.tickets, "AT", referenced);
+    if (auto canonical_key = cfg.station->get_canonical_key()) {
+        referenced.insert(security::canonical_hexstring(*canonical_key));
+    }
 
     // collect names first because visitor may discard credentials, which is forbidden while visiting the storage
     CredentialNameCollector credentials;
