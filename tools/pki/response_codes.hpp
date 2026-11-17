@@ -1,8 +1,11 @@
 #pragma once
 
 #include "asn1.hpp"
+#include "certificate.hpp"
 #include <vanetza/asn1/security/AuthorizationResponseCode.h>
 #include <vanetza/asn1/security/EnrolmentResponseCode.h>
+#include <vanetza/common/clock.hpp>
+#include <boost/optional/optional.hpp>
 #include <string>
 
 namespace vanetza
@@ -15,6 +18,12 @@ using AuthorizationResponseCode = asn1c_enum<enum Vanetza_Security_Authorization
 
 std::string to_string(EnrolmentResponseCode);
 std::string to_string(AuthorizationResponseCode);
+
+/**
+ * Note on a rejected request signed by an EC which has expired, a possible cause of the rejection
+ * \return note if the EC has expired by now
+ */
+boost::optional<std::string> expired_ec_note(const Certificate& ec, Clock::time_point now);
 
 } // namespace pki
 } // namespace vanetza

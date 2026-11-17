@@ -293,6 +293,11 @@ void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, c
     }
 
     if (ec_resp.code != Vanetza_Security_EnrolmentResponseCode_ok) {
+        if (params.outer_signer_certificate) {
+            if (auto note = expired_ec_note(*params.outer_signer_certificate, current_time())) {
+                std::cerr << *note << "\n";
+            }
+        }
         throw std::runtime_error("inner EC response code: " + vanetza::pki::to_string(ec_resp.code));
     }
 

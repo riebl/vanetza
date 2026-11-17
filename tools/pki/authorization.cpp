@@ -284,6 +284,9 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
         throw VerificationFailure("mismatch between request and response hash");
     }
     if (at_resp.code != Vanetza_Security_AuthorizationResponseCode_ok) {
+        if (auto note = expired_ec_note(ec, current_time())) {
+            std::cerr << *note << "\n";
+        }
         throw std::runtime_error("AA response code: " + vanetza::pki::to_string(at_resp.code));
     }
 
