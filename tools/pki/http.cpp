@@ -335,7 +335,15 @@ template<typename T> HttpResponse query_http(const HttpQuery& query, const beast
     asio::io_context io;
 
 #if VANETZA_PKI_WITH_TLS
-    ssl::context ssl(ssl::context::tlsv13_client);
+    // negotiate TLS 1.3 where offered, but accept TLS 1.2 servers with forward-secret AEAD ciphers only
+    ssl::context ssl(ssl::context::tls_client);
+    if (!SSL_CTX_set_min_proto_version(ssl.native_handle(), TLS1_2_VERSION)) {
+        throw HttpException("failed to set minimum TLS version");
+    }
+    if (!SSL_CTX_set_cipher_list(ssl.native_handle(), "ECDHE+AESGCM:ECDHE+CHACHA20")) {
+        // cipher lists apply only up to TLS 1.2; see cipher suites for TLS 1.3
+        throw HttpException("failed to set TLS 1.2 cipher list");
+    }
     ssl.set_default_verify_paths();
     ssl.set_verify_mode(ssl::context::verify_peer);
     ssl.set_verify_callback(ssl::host_name_verification(query.host));
