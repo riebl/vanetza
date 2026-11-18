@@ -46,8 +46,14 @@ struct Context
     std::string url_override;
     std::function<void()> action;
     bool forced = false;
-    KeyType key_type = KeyType::BrainpoolP256r1;
+    KeyType key_type = KeyType::Unspecified;
     HashAlgorithm hash_algo = HashAlgorithm::Unspecified;
+
+    // requested type of the new verification key, otherwise the reference key's type
+    KeyType verification_key_type(const PublicKey& reference) const
+    {
+        return key_type != KeyType::Unspecified ? key_type : reference.type;
+    }
 
     // Manual enrolment: EA certificate and endpoint supplied directly instead of CTL lookup
     std::string ea_cert_file;
@@ -127,9 +133,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
     initial->add_option("--canonical-keyfile", canonical_keyfile_cb,
                "import canonical key (PEM encoded file) first, see 'pki key import'")
         ->check(CLI::ExistingFile);
-    initial->add_option("--key-type", ctx->key_type, "type of generated verification key")
-        ->default_val(KeyType::BrainpoolP256r1)
-        ->capture_default_str()
+    initial->add_option("--key-type", ctx->key_type, "type of generated verification key (default: canonical key's type)")
         ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
     initial->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
@@ -150,9 +154,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
     auto renewal = app->add_subcommand("renewal", "renew enrolment credential (re-keying)");
     renewal->alias("renew");
     renewal->fallthrough();
-    renewal->add_option("--key-type", ctx->key_type, "type of generated verification key")
-        ->default_val(KeyType::BrainpoolP256r1)
-        ->capture_default_str()
+    renewal->add_option("--key-type", ctx->key_type, "type of generated verification key (default: current EC's type)")
         ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
     renewal->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
@@ -334,7 +336,7 @@ void perform_initial_enrolment(Context& ctx)
     std::cout << "Canonical public key: " << security::canonical_hexstring(*canonical_key) << "\n";
 
     ScopedKeyPair scoped_verification_key(*ctx.cfg.security,
-        ctx.cfg.security->create_signing_key(ctx.key_type).value());
+        ctx.cfg.security->create_signing_key(ctx.verification_key_type(*canonical_key)).value());
 
     EnrolmentRequestParameters params;
     params.its_id = ctx.bootstrap.its_id();
@@ -366,7 +368,7 @@ void perform_enrolment_renewal(Context& ctx)
     // Fresh verification key for the new EC
     // TS 102 941 §6.2.3.2.1 mandates a new key pair on every enrolment request).
     ScopedKeyPair scoped_verification_key(*ctx.cfg.security,
-        ctx.cfg.security->create_signing_key(ctx.key_type).value());
+        ctx.cfg.security->create_signing_key(ctx.verification_key_type(ec_cert->get_public_key())).value());
 
     std::cout << "Renewing EC " << hexstring(*ec_id) << "\n";
 

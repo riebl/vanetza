@@ -47,8 +47,14 @@ struct Context
     std::string url_override;
     std::function<void()> action;
 
-    KeyType key_type = KeyType::BrainpoolP256r1;
+    KeyType key_type = KeyType::Unspecified;
     HashAlgorithm hash_algo = HashAlgorithm::Unspecified;
+
+    // requested type of the new AT key, otherwise the EC key's type
+    KeyType at_key_type(const Certificate& ec) const
+    {
+        return key_type != KeyType::Unspecified ? key_type : ec.get_public_key().type;
+    }
     std::list<PsidSsp> permissions;
     unsigned count = 1;
     Clock::time_point validity_start = current_time();
@@ -79,9 +85,7 @@ std::shared_ptr<CLI::App> build_authorization_command(const MainConfig& cfg)
 
     auto request = app->add_subcommand("request", "request a new authorization ticket");
     request->fallthrough();
-    request->add_option("--key-type", ctx->key_type, "type of generated verification key")
-        ->default_val(KeyType::BrainpoolP256r1)
-        ->capture_default_str()
+    request->add_option("--key-type", ctx->key_type, "type of generated verification key (default: EC's type)")
         ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
     request->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
@@ -244,7 +248,7 @@ void list_tickets(Context& ctx)
 void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference& ec_key,
     const AuthoritiesFromCtl& auth, const boost::optional<ValidityPeriodHint>& validity)
 {
-    ScopedKeyPair scoped_at_key(*ctx.cfg.security, ctx.cfg.security->create_signing_key(ctx.key_type).value());
+    ScopedKeyPair scoped_at_key(*ctx.cfg.security, ctx.cfg.security->create_signing_key(ctx.at_key_type(ec)).value());
 
     AuthorizationRequestParameters params;
     params.ec = &ec;
