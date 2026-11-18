@@ -44,7 +44,7 @@ struct AuthorizationRequestParameters
     KeyReference pop_signer_key; // private key of verification_key, signs POP if include_pop
     boost::optional<PublicKey> at_encryption_key; // optional encryption key embedded in the AT
     std::list<PsidSsp> permissions; // requested PSID/SSP set; must be non-empty
-    HashAlgorithm hash_algo = HashAlgorithm::SHA256; // EC proof and extDataHash; SHA-256 only
+    HashAlgorithm hash_algo = HashAlgorithm::Unspecified; // EC proof and extDataHash
     boost::optional<ValidityPeriodHint> validity_period; // optional; AA decides within CP §7.2.1 bounds
     bool include_pop = true; // send AuthorizationRequestMessageWithPop; required by deployed AAs
 };

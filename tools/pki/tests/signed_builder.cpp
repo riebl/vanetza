@@ -65,6 +65,59 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
         m_crypto->verify(digest, make_signature(sd->signature), m_security->public_key(ec_key).value()).value());
 }
 
+// TS 103 097 §5.2: unspecified hash algorithm follows the signing key's curve
+TEST_F(SignedBuilderTest, unspecified_hash_follows_curve_of_signing_key)
+{
+    const std::pair<KeyType, long> expectations[] = {
+        { KeyType::NistP256, Vanetza_Security2_HashAlgorithm_sha256 },
+        { KeyType::BrainpoolP256r1, Vanetza_Security2_HashAlgorithm_sha256 },
+        { KeyType::BrainpoolP384r1, Vanetza_Security2_HashAlgorithm_sha384 },
+    };
+    for (const auto& [key_type, hash_id] : expectations) {
+        SCOPED_TRACE(key_type_name(key_type));
+        KeyReference key = m_security->create_signing_key(key_type).value();
+        Certificate cert = build_stub_certificate(m_security->public_key(key).value());
+
+        SignedData envelope =
+            create_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, key, HashAlgorithm::Unspecified, &cert);
+        const auto& sd = *envelope->content->choice.signedData;
+        EXPECT_EQ(hash_id, sd.hashId);
+        EXPECT_TRUE(validate(*m_crypto, sd, cert.raw()));
+    }
+}
+
+// SHA-384 signatures carry their external payload hash as sha384HashedData
+TEST_F(SignedBuilderTest, external_signed_with_brainpool_p384_key_hashes_payload_with_sha384)
+{
+    KeyReference ec_key = m_security->create_signing_key(KeyType::BrainpoolP384r1).value();
+    Certificate ec_cert = build_stub_certificate(m_security->public_key(ec_key).value());
+    ByteBuffer payload { 0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE };
+
+    SignedData envelope =
+        create_external_signed(payload, *m_security, *m_crypto, ec_key, HashAlgorithm::Unspecified, &ec_cert);
+    const auto& sd = *envelope->content->choice.signedData;
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, sd.hashId);
+
+    const auto* ext_hash = sd.tbsData->payload->extDataHash;
+    ASSERT_NE(nullptr, ext_hash);
+    ASSERT_EQ(Vanetza_Security2_HashedData_PR_sha384HashedData, ext_hash->present);
+    Sha384Hash expected = m_crypto->calculate_sha384_hash(payload.data(), payload.size());
+    ASSERT_EQ(48, ext_hash->choice.sha384HashedData.size);
+    EXPECT_EQ(0, std::memcmp(ext_hash->choice.sha384HashedData.buf, expected.octets.data(), 48));
+    EXPECT_TRUE(validate(*m_crypto, sd, ec_cert.raw()));
+}
+
+// explicitly requested hash algorithm takes precedence over the signing key's curve
+TEST_F(SignedBuilderTest, requested_hash_algorithm_overrides_curve)
+{
+    KeyReference key = m_security->create_signing_key(KeyType::NistP256).value();
+    SignedData envelope =
+        create_external_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, key, HashAlgorithm::SHA384, nullptr);
+    const auto& sd = *envelope->content->choice.signedData;
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, sd.hashId);
+    EXPECT_EQ(Vanetza_Security2_HashedData_PR_sha384HashedData, sd.tbsData->payload->extDataHash->present);
+}
+
 // unusable key of a received certificate invalidates the signed data instead of failing validation
 TEST_F(SignedBuilderTest, signed_data_is_invalid_for_certificate_with_unusable_key)
 {

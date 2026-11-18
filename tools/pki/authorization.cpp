@@ -48,7 +48,7 @@ struct Context
     std::function<void()> action;
 
     KeyType key_type = KeyType::BrainpoolP256r1;
-    HashAlgorithm hash_algo = HashAlgorithm::SHA256;
+    HashAlgorithm hash_algo = HashAlgorithm::Unspecified;
     std::list<PsidSsp> permissions;
     unsigned count = 1;
     Clock::time_point validity_start = current_time();
@@ -83,9 +83,7 @@ std::shared_ptr<CLI::App> build_authorization_command(const MainConfig& cfg)
         ->default_val(KeyType::BrainpoolP256r1)
         ->capture_default_str()
         ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
-    request->add_option("--hash-algorithm", ctx->hash_algo, "hash algorithm for signing")
-        ->default_val(HashAlgorithm::SHA256)
-        ->capture_default_str()
+    request->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     request->add_option("--permission", ctx->permissions, "requested AT permission (PSID[:HEX_SSP]); repeatable")
         ->required();

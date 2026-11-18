@@ -126,6 +126,27 @@ TEST_F(EnrolmentRequestTest, pop_signature_verifies_with_verification_key)
     EXPECT_TRUE(m_crypto->verify(digest, signature, params.verification_key).value());
 }
 
+// TS 103 097 §5.2: each signature's hash follows the curve of its own signing key
+TEST_F(EnrolmentRequestTest, hash_follows_curve_of_each_signing_key)
+{
+    EnrolmentRequestParameters params;
+    params.its_id = "test-station-42";
+    create_verification_key(params, KeyType::BrainpoolP384r1);
+    params.outer_signer_key = m_security->create_signing_key(KeyType::NistP256).value();
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+
+    SignedData outer;
+    ASSERT_TRUE(outer.decode(encoded));
+    const auto& outer_sd = *outer->content->choice.signedData;
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha256, outer_sd.hashId);
+
+    MgmtData mgmt = decode_unsecured<MgmtData>(outer_sd);
+    const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, pop_sd.hashId);
+    Sha384Hash digest = calculate_digest<Sha384Hash>(*m_crypto, *pop_sd.tbsData, nullptr);
+    EXPECT_TRUE(m_crypto->verify(digest, make_signature(pop_sd.signature), params.verification_key).value());
+}
+
 // The innermost InnerEcRequest must carry the inputs unchanged: itsId, the
 // requested verification key, and the permission list.
 TEST_F(EnrolmentRequestTest, inner_ec_request_carries_inputs)

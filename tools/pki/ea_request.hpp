@@ -26,7 +26,7 @@ struct EnrolmentRequestParameters
     PublicKey verification_key; // to be certified
     KeyReference pop_signer_key; // private key of verification_key, signs POP
     KeyReference outer_signer_key; // signs outer Data-Signed; canonical key (initial) or current EC key (re-enrolment)
-    HashAlgorithm hash_algo = HashAlgorithm::SHA256; // POP and outer signatures
+    HashAlgorithm hash_algo = HashAlgorithm::Unspecified; // POP and outer signatures
     const Certificate* outer_signer_certificate = nullptr; // null → signer=self; non-null → signer=digest of this cert
 };
 

@@ -23,6 +23,7 @@ inline constexpr std::uint8_t ieee1609dot2_protocol_version = 3;
  * Build an EtsiTs103097Data-Signed envelope carrying `payload` as inline
  * `unsecuredData`, signed with `signing_key`. PSID is fixed to SCR.
  *
+ * \param hash_algo Unspecified selects the hash algorithm specified for the curve of `signing_key`
  * \param signer_cert selects the SignerIdentifier variant per IEEE 1609.2 §5.3.1:
  *   nullptr  → signer = self    (hash of signer is hash of empty string)
  *   non-null → signer = digest  with HashedId8(cert); hash of signer is hash
@@ -34,11 +35,10 @@ SignedData create_signed(const ByteBuffer& payload, SecurityModule& security, Cr
 /**
  * Build an EtsiTs103097Data-SignedExternalPayload (TS 102 941 §6.2.3.3.1) used
  * for the EC-signed proof inside an AT request: SignedData with
- * `extDataHash = hash_algo(external_payload)` and no inline data.
+ * `extDataHash = hash(external_payload)` and no inline data.
  *
- * The same `hash_algo` covers both the external-payload hash placed in
- * extDataHash and the signature hash chain. Other parameters mirror
- * create_signed(); PSID is fixed to SCR.
+ * The same hash algorithm covers both extDataHash and the signature hash chain.
+ * Parameters mirror create_signed(); PSID is fixed to SCR.
  */
 SignedData create_external_signed(const ByteBuffer& external_payload, SecurityModule& security,
     CryptoProvider& crypto, const KeyReference& signing_key, HashAlgorithm hash_algo, const Certificate* signer_cert);

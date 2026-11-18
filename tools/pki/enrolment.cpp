@@ -47,7 +47,7 @@ struct Context
     std::function<void()> action;
     bool forced = false;
     KeyType key_type = KeyType::BrainpoolP256r1;
-    HashAlgorithm hash_algo = HashAlgorithm::SHA256;
+    HashAlgorithm hash_algo = HashAlgorithm::Unspecified;
 
     // Manual enrolment: EA certificate and endpoint supplied directly instead of CTL lookup
     std::string ea_cert_file;
@@ -131,9 +131,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
         ->default_val(KeyType::BrainpoolP256r1)
         ->capture_default_str()
         ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
-    initial->add_option("--hash-algorithm", ctx->hash_algo, "hash algorithm for signing")
-        ->default_val(HashAlgorithm::SHA256)
-        ->capture_default_str()
+    initial->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     add_manual_options(initial);
 
@@ -156,9 +154,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
         ->default_val(KeyType::BrainpoolP256r1)
         ->capture_default_str()
         ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
-    renewal->add_option("--hash-algorithm", ctx->hash_algo, "hash algorithm for signing")
-        ->default_val(HashAlgorithm::SHA256)
-        ->capture_default_str()
+    renewal->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     add_manual_options(renewal);
     renewal->callback([ctx]() { ctx->action = [ctx]() { perform_enrolment_renewal(*ctx); }; });

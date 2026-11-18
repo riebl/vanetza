@@ -7,6 +7,7 @@
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
+#include <vanetza/security/v3/hash.hpp>
 #include <stdexcept>
 
 namespace vanetza
@@ -79,6 +80,51 @@ SignedData init_signed_envelope(CryptoProvider& crypto, HashAlgorithm hash_algo,
     return envelope;
 }
 
+// TS 103 097 §5.2: hashId follows the signing key's curve unless explicitly requested
+HashAlgorithm select_hash_algorithm(SecurityModule& security, const KeyReference& signing_key, HashAlgorithm requested)
+{
+    if (requested != HashAlgorithm::Unspecified) {
+        return requested;
+    }
+    expected<PublicKey> public_key = security.public_key(signing_key);
+    if (!public_key) {
+        throw std::runtime_error("public key of signing key unavailable: " + public_key.error().message());
+    }
+    HashAlgorithm hash_algo = security::v3::specified_hash_algorithm(public_key->type);
+    if (hash_algo == HashAlgorithm::Unspecified) {
+        throw std::runtime_error("no hash algorithm specified for curve of signing key");
+    }
+    return hash_algo;
+}
+
+// Set extDataHash to the hash of the external payload
+void set_ext_data_hash(Vanetza_Security2_HashedData_t& dest, CryptoProvider& crypto, HashAlgorithm hash_algo,
+    const ByteBuffer& external_payload)
+{
+    int result = -1;
+    switch (hash_algo) {
+        case HashAlgorithm::SHA256: {
+            Sha256Hash h = crypto.calculate_sha256_hash(external_payload.data(), external_payload.size());
+            dest.present = Vanetza_Security2_HashedData_PR_sha256HashedData;
+            result = OCTET_STRING_fromBuf(&dest.choice.sha256HashedData,
+                reinterpret_cast<const char*>(h.octets.data()), h.octets.size());
+            break;
+        }
+        case HashAlgorithm::SHA384: {
+            Sha384Hash h = crypto.calculate_sha384_hash(external_payload.data(), external_payload.size());
+            dest.present = Vanetza_Security2_HashedData_PR_sha384HashedData;
+            result = OCTET_STRING_fromBuf(&dest.choice.sha384HashedData,
+                reinterpret_cast<const char*>(h.octets.data()), h.octets.size());
+            break;
+        }
+        default:
+            throw std::runtime_error("unknown hash algorithm");
+    }
+    if (result != 0) {
+        throw std::runtime_error("setting extDataHash failed");
+    }
+}
+
 // Sign the tbsData (already populated by the caller) and copy the resulting
 // signature into signed_data->signature.
 void sign_and_finalize(Vanetza_Security2_SignedData_t* signed_data, SecurityModule& security, CryptoProvider& crypto,
@@ -111,8 +157,9 @@ void sign_and_finalize(Vanetza_Security2_SignedData_t* signed_data, SecurityModu
 } // namespace
 
 SignedData create_signed(const ByteBuffer& payload, SecurityModule& security, CryptoProvider& crypto,
-    const KeyReference& signing_key, HashAlgorithm hash_algo, const Certificate* signer_cert)
+    const KeyReference& signing_key, HashAlgorithm requested_hash_algo, const Certificate* signer_cert)
 {
+    const HashAlgorithm hash_algo = select_hash_algorithm(security, signing_key, requested_hash_algo);
     SignedData envelope = init_signed_envelope(crypto, hash_algo, signer_cert);
     Vanetza_Security2_SignedData_t* signed_data = envelope->content->choice.signedData;
 
@@ -128,26 +175,16 @@ SignedData create_signed(const ByteBuffer& payload, SecurityModule& security, Cr
 }
 
 SignedData create_external_signed(const ByteBuffer& external_payload, SecurityModule& security,
-    CryptoProvider& crypto, const KeyReference& signing_key, HashAlgorithm hash_algo, const Certificate* signer_cert)
+    CryptoProvider& crypto, const KeyReference& signing_key, HashAlgorithm requested_hash_algo,
+    const Certificate* signer_cert)
 {
-    // The asn1c HashedData CHOICE only carries sha256HashedData; SHA-384
-    // would need a newer 1609.2 schema. SharedAtRequest in TS 102 941
-    // is hashed with SHA-256 in practice, so this restriction is fine.
-    if (hash_algo != HashAlgorithm::SHA256) {
-        throw std::invalid_argument("create_external_signed: only SHA-256 is supported for extDataHash");
-    }
-
+    const HashAlgorithm hash_algo = select_hash_algorithm(security, signing_key, requested_hash_algo);
     SignedData envelope = init_signed_envelope(crypto, hash_algo, signer_cert);
     Vanetza_Security2_SignedData_t* signed_data = envelope->content->choice.signedData;
 
     auto* sdp = signed_data->tbsData->payload;
     sdp->extDataHash = asn1::allocate<Vanetza_Security2_HashedData_t>();
-    Sha256Hash h = crypto.calculate_sha256_hash(external_payload.data(), external_payload.size());
-    sdp->extDataHash->present = Vanetza_Security2_HashedData_PR_sha256HashedData;
-    if (OCTET_STRING_fromBuf(&sdp->extDataHash->choice.sha256HashedData,
-            reinterpret_cast<const char*>(h.octets.data()), h.octets.size()) != 0) {
-        throw std::runtime_error("setting extDataHash failed");
-    }
+    set_ext_data_hash(*sdp->extDataHash, crypto, hash_algo, external_payload);
 
     sign_and_finalize(signed_data, security, crypto, signing_key, hash_algo, signer_cert);
     return envelope;

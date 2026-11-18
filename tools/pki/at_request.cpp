@@ -83,9 +83,6 @@ void validate(const AuthorizationRequestParameters& p)
     if (p.permissions.empty()) {
         throw std::invalid_argument("AuthorizationRequest: at least one permission must be requested");
     }
-    if (p.hash_algo != HashAlgorithm::SHA256) {
-        throw std::invalid_argument("AuthorizationRequest: only SHA-256 is supported");
-    }
 }
 
 } // namespace

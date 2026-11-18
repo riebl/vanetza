@@ -150,6 +150,24 @@ TEST_F(AuthorizationRequestTest, default_includes_pop_signed_envelope)
     EXPECT_TRUE(m_crypto->verify(digest, make_signature(sd.signature), params.verification_key).value());
 }
 
+// TS 103 097 §5.2: brainpoolP384r1 keys sign with SHA-384
+TEST_F(AuthorizationRequestTest, brainpool_p384_keys_sign_with_sha384)
+{
+    m_ec_key = m_security->create_signing_key(KeyType::BrainpoolP384r1).value();
+    m_ec = build_stub_certificate(m_security->public_key(m_ec_key).value());
+    auto params = make_params();
+    params.pop_signer_key = m_security->create_signing_key(KeyType::BrainpoolP384r1).value();
+    params.verification_key = m_security->public_key(params.pop_signer_key).value();
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+
+    SignedData pop;
+    ASSERT_TRUE(pop.decode(encoded));
+    const auto& sd = *pop->content->choice.signedData;
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, sd.hashId);
+    Sha384Hash digest = calculate_digest<Sha384Hash>(*m_crypto, *sd.tbsData, nullptr);
+    EXPECT_TRUE(m_crypto->verify(digest, make_signature(sd.signature), params.verification_key).value());
+}
+
 // With include_pop = false, the bytes returned are the bare EtsiTs102941Data
 // (AuthorizationRequestMessage variant — no POP envelope).
 TEST_F(AuthorizationRequestTest, opt_out_of_pop_returns_bare_management_data)
