@@ -8,7 +8,7 @@
 #include "certificate.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
-#include <vanetza/asn1/security/EtsiTs103097Data-Encrypted.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Data-Encrypted.h>
 #include <vanetza/security/ecies.hpp>
 #include <algorithm>
 #include <stdexcept>
@@ -30,16 +30,16 @@ namespace pki
  * \throws std::runtime_error unless the AES key is encrypted for the recipient and decrypts the data's ciphertext
  */
 inline security::Aes128Key recover_key(CryptoProvider& crypto,
-    const Vanetza_Security_EtsiTs103097Data_Encrypted_85P0_t& data, const PrivateKey& recipient_key,
+    const Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t& data, const PrivateKey& recipient_key,
     const Certificate& recipient_certificate)
 {
-    if (!data.content || data.content->present != Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData) {
+    if (!data.content || data.content->present != Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData) {
         throw std::runtime_error("data is not encrypted");
     }
     const auto& encrypted_data = data.content->choice.encryptedData;
     const auto& recipients = encrypted_data.recipients;
     if (recipients.list.count != 1 ||
-        recipients.list.array[0]->present != Vanetza_Security_RecipientInfo_PR_certRecipInfo) {
+        recipients.list.array[0]->present != Vanetza_Security2_RecipientInfo_PR_certRecipInfo) {
         throw std::runtime_error("data is not addressed to a single certificate");
     }
     const auto& recipient = recipients.list.array[0]->choice.certRecipInfo;
@@ -47,10 +47,10 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
         throw std::runtime_error("data is addressed to another certificate");
     }
 
-    const Vanetza_Security_EciesP256EncryptedKey_t* encrypted_key = nullptr;
-    if (recipient.encKey.present == Vanetza_Security_EncryptedDataEncryptionKey_PR_eciesNistP256) {
+    const Vanetza_Security2_EciesP256EncryptedKey_t* encrypted_key = nullptr;
+    if (recipient.encKey.present == Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesNistP256) {
         encrypted_key = &recipient.encKey.choice.eciesNistP256;
-    } else if (recipient.encKey.present == Vanetza_Security_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1) {
+    } else if (recipient.encKey.present == Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1) {
         encrypted_key = &recipient.encKey.choice.eciesBrainpoolP256r1;
     } else {
         throw std::runtime_error("data has unsupported encrypted key");
@@ -58,10 +58,10 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
 
     PublicKey ephemeral;
     ephemeral.type = recipient_key.type;
-    if (encrypted_key->v.present == Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0) {
+    if (encrypted_key->v.present == Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0) {
         ephemeral.compression = KeyCompression::Y0;
         ephemeral.x = copy(encrypted_key->v.choice.compressed_y_0);
-    } else if (encrypted_key->v.present == Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1) {
+    } else if (encrypted_key->v.present == Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1) {
         ephemeral.compression = KeyCompression::Y1;
         ephemeral.x = copy(encrypted_key->v.choice.compressed_y_1);
     } else {
@@ -90,7 +90,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
         throw std::runtime_error("data's key is not encrypted for the recipient");
     }
 
-    if (encrypted_data.ciphertext.present != Vanetza_Security_SymmetricCiphertext_PR_aes128ccm) {
+    if (encrypted_data.ciphertext.present != Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm) {
         throw std::runtime_error("data lacks AES-CCM ciphertext");
     }
     const auto& aes_ccm = encrypted_data.ciphertext.choice.aes128ccm;

@@ -165,17 +165,17 @@ AuthoritiesFromCtl lookup_authorities(Context& ctx)
 }
 
 /// \brief Format one appPermissions entry as 'PSID[:HEX_SSP]', mirroring --permission.
-std::string format_app_permission(const Vanetza_Security_PsidSsp_t& entry)
+std::string format_app_permission(const Vanetza_Security2_PsidSsp_t& entry)
 {
     std::string out = std::to_string(entry.psid);
     if (entry.ssp) {
         const auto& ssp = *entry.ssp;
         const std::uint8_t* buf = nullptr;
         std::size_t len = 0;
-        if (ssp.present == Vanetza_Security_ServiceSpecificPermissions_PR_bitmapSsp) {
+        if (ssp.present == Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp) {
             buf = ssp.choice.bitmapSsp.buf;
             len = ssp.choice.bitmapSsp.size;
-        } else if (ssp.present == Vanetza_Security_ServiceSpecificPermissions_PR_opaque) {
+        } else if (ssp.present == Vanetza_Security2_ServiceSpecificPermissions_PR_opaque) {
             buf = ssp.choice.opaque.buf;
             len = ssp.choice.opaque.size;
         }
@@ -283,7 +283,7 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
     if (!check_request_hash(req_hash, at_resp.request_hash)) {
         throw VerificationFailure("mismatch between request and response hash");
     }
-    if (at_resp.code != Vanetza_Security_AuthorizationResponseCode_ok) {
+    if (at_resp.code != Vanetza_Security2_AuthorizationResponseCode_ok) {
         if (auto note = expired_ec_note(ec, current_time())) {
             std::cerr << *note << "\n";
         }

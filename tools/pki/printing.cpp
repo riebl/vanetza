@@ -2,9 +2,9 @@
 #include "certificate.hpp"
 #include "exception.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/EtsiTs102941Data.h>
-#include <vanetza/asn1/security/EtsiTs103097Certificate.h>
-#include <vanetza/asn1/security/EtsiTs103097Data.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Certificate.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Data.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <boost/optional/optional.hpp>
 #include <fstream>
@@ -84,10 +84,10 @@ void print_certificate(const ByteBuffer& input, bool role)
         }
         return;
     }
-    asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs103097Certificate_t>
-        cert(asn_DEF_Vanetza_Security_EtsiTs103097Certificate);
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Certificate_t>
+        cert(asn_DEF_Vanetza_Security2_EtsiTs103097Certificate);
     if (cert.decode(input)) {
-        xer_fprint(stdout, &asn_DEF_Vanetza_Security_EtsiTs103097Certificate, &*cert);
+        xer_fprint(stdout, &asn_DEF_Vanetza_Security2_EtsiTs103097Certificate, &*cert);
     } else {
         throw DecodingFailure("EtsiTs103097Certificate");
     }
@@ -95,9 +95,9 @@ void print_certificate(const ByteBuffer& input, bool role)
 
 void print_data(const ByteBuffer& input)
 {
-    asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs103097Data_t> data(asn_DEF_Vanetza_Security_EtsiTs103097Data);
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Data_t> data(asn_DEF_Vanetza_Security2_EtsiTs103097Data);
     if (data.decode(input)) {
-        xer_fprint(stdout, &asn_DEF_Vanetza_Security_EtsiTs103097Data, &*data);
+        xer_fprint(stdout, &asn_DEF_Vanetza_Security2_EtsiTs103097Data, &*data);
     } else {
         throw DecodingFailure("EtsiTs103097Data");
     }
@@ -105,9 +105,9 @@ void print_data(const ByteBuffer& input)
 
 void print_mgmt_data(const ByteBuffer& input)
 {
-    asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs102941Data_t> data(asn_DEF_Vanetza_Security_EtsiTs102941Data);
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> data(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
     if (data.decode(input)) {
-        xer_fprint(stdout, &asn_DEF_Vanetza_Security_EtsiTs102941Data, &*data);
+        xer_fprint(stdout, &asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data, &*data);
     } else {
         throw DecodingFailure("EtsiTs102941Data");
     }

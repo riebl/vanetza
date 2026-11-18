@@ -4,8 +4,8 @@
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/CtlCommand.h>
-#include <vanetza/asn1/security/TlmCertificateTrustListMessage.h>
+#include <vanetza/asn1/security/r2/CtlCommand.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_TlmCertificateTrustListMessage.h>
 #include <boost/optional/optional.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -29,32 +29,32 @@ public:
     virtual ~CtlVisitor() = default;
 
     // add commands
-    virtual void add_root_ca(const Vanetza_Security_RootCaEntry_t&)
+    virtual void add_root_ca(const Vanetza_Security2_RootCaEntry_t&)
     {
     }
 
-    virtual void add_trust_list_manager(const Vanetza_Security_TlmEntry_t&)
+    virtual void add_trust_list_manager(const Vanetza_Security2_TlmEntry_t&)
     {
     }
 
-    virtual void add_distribution_centre(const Vanetza_Security_DcEntry_t&)
+    virtual void add_distribution_centre(const Vanetza_Security2_DcEntry_t&)
     {
     }
 
-    virtual void add_authorization_authority(const Vanetza_Security_AaEntry_t&)
+    virtual void add_authorization_authority(const Vanetza_Security2_AaEntry_t&)
     {
     }
 
-    virtual void add_enrolment_authority(const Vanetza_Security_EaEntry_t&)
+    virtual void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&)
     {
     }
 
     // delete commands
-    virtual void remove_certificate(const Vanetza_Security_HashedId8_t&)
+    virtual void remove_certificate(const Vanetza_Security2_HashedId8_t&)
     {
     }
 
-    virtual void remove_distribution_centre(const Vanetza_Security_Url_t&)
+    virtual void remove_distribution_centre(const Vanetza_Security2_Url_t&)
     {
     }
 };
@@ -71,11 +71,11 @@ public:
     {
     }
 
-    void add_root_ca(const Vanetza_Security_RootCaEntry_t&) override;
-    void add_trust_list_manager(const Vanetza_Security_TlmEntry_t&) override;
-    void add_distribution_centre(const Vanetza_Security_DcEntry_t&) override;
-    void add_authorization_authority(const Vanetza_Security_AaEntry_t&) override;
-    void add_enrolment_authority(const Vanetza_Security_EaEntry_t&) override;
+    void add_root_ca(const Vanetza_Security2_RootCaEntry_t&) override;
+    void add_trust_list_manager(const Vanetza_Security2_TlmEntry_t&) override;
+    void add_distribution_centre(const Vanetza_Security2_DcEntry_t&) override;
+    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&) override;
+    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&) override;
 
 private:
     CryptoProvider& m_crypto;
@@ -93,8 +93,8 @@ class CertificateExportVisitor : public CtlVisitor
 public:
     CertificateExportVisitor(std::shared_ptr<CertificateStorage> aa, std::shared_ptr<CertificateStorage> ea);
 
-    void add_authorization_authority(const Vanetza_Security_AaEntry_t&) override;
-    void add_enrolment_authority(const Vanetza_Security_EaEntry_t&) override;
+    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&) override;
+    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&) override;
 
     std::size_t exported_aa_certificates() const { return m_exported_aa; }
     std::size_t exported_ea_certificates() const { return m_exported_ea; }
@@ -146,13 +146,13 @@ public:
 
     void print() const;
 
-    const Vanetza_Security_EtsiTs103097Data_t& raw() const
+    const Vanetza_Security2_EtsiTs103097Data_t& raw() const
     {
         return *m_asn1;
     }
 
 private:
-    asn1::asn1c_oer_wrapper<Vanetza_Security_TlmCertificateTrustListMessage_t> m_asn1;
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_TlmCertificateTrustListMessage_t> m_asn1;
 };
 
 struct EnrolmentAuthority
@@ -190,18 +190,18 @@ public:
     boost::optional<std::string> get_distribution_centre(const HashedId8&) const;
 
 protected:
-    void process(const Vanetza_Security_CtlCommand_t&, const HashedId8& ctl_signer);
-    void add(const Vanetza_Security_CtlEntry_t&, const HashedId8& ctl_signer);
-    void remove(const Vanetza_Security_CtlDelete_t&);
+    void process(const Vanetza_Security2_CtlCommand_t&, const HashedId8& ctl_signer);
+    void add(const Vanetza_Security2_CtlEntry_t&, const HashedId8& ctl_signer);
+    void remove(const Vanetza_Security2_CtlDelete_t&);
 
-    void add_root_ca(const Vanetza_Security_RootCaEntry_t&);
-    void add_authorization_authority(const Vanetza_Security_AaEntry_t&, const HashedId8& ctl_signer); // signer = issuing RCA, key for AA map
-    void add_enrolment_authority(const Vanetza_Security_EaEntry_t&, const HashedId8& ctl_signer); // signer = issuing RCA, key for EA map
-    void add_distribution_centre(const Vanetza_Security_DcEntry_t&);
-    void add_trust_list_manager(const Vanetza_Security_TlmEntry_t&);
+    void add_root_ca(const Vanetza_Security2_RootCaEntry_t&);
+    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&, const HashedId8& ctl_signer); // signer = issuing RCA, key for AA map
+    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&, const HashedId8& ctl_signer); // signer = issuing RCA, key for EA map
+    void add_distribution_centre(const Vanetza_Security2_DcEntry_t&);
+    void add_trust_list_manager(const Vanetza_Security2_TlmEntry_t&);
 
-    void remove_certificate(const Vanetza_Security_HashedId8_t&);
-    void remove_dc(const Vanetza_Security_Url_t&);
+    void remove_certificate(const Vanetza_Security2_HashedId8_t&);
+    void remove_dc(const Vanetza_Security2_Url_t&);
 
 private:
     std::shared_ptr<CryptoProvider> m_crypto;

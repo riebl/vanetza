@@ -2,7 +2,7 @@
 #include "exception.hpp"
 #include "keys.hpp"
 #include "sha.hpp"
-#include <vanetza/asn1/security/EtsiTs103097Data.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Data.h>
 #include <vanetza/asn1/support/OCTET_STRING.h>
 #include <algorithm>
 #include <cstring>
@@ -20,15 +20,15 @@ ByteBuffer copy(const OCTET_STRING_t& octets)
     return buffer;
 }
 
-const OCTET_STRING_t* get_signed_payload(const Vanetza_Security_Ieee1609Dot2Content_t* content)
+const OCTET_STRING_t* get_signed_payload(const Vanetza_Security2_Ieee1609Dot2Content_t* content)
 {
     const OCTET_STRING_t* payload = nullptr;
-    if (content && content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
-        const Vanetza_Security_SignedData_t* data = content->choice.signedData;
+    if (content && content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
+        const Vanetza_Security2_SignedData_t* data = content->choice.signedData;
         if (data && data->tbsData && data->tbsData->payload) {
-            const Vanetza_Security_SignedDataPayload_t& spayload = *data->tbsData->payload;
+            const Vanetza_Security2_SignedDataPayload_t& spayload = *data->tbsData->payload;
             if (spayload.data && spayload.data->content &&
-                spayload.data->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_unsecuredData) {
+                spayload.data->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData) {
                 payload = &spayload.data->content->choice.unsecuredData;
             }
         }
@@ -37,13 +37,13 @@ const OCTET_STRING_t* get_signed_payload(const Vanetza_Security_Ieee1609Dot2Cont
     return payload;
 }
 
-bool MgmtData::decode(const Vanetza_Security_Opaque_t& opaque)
+bool MgmtData::decode(const Vanetza_Security2_Opaque_t& opaque)
 {
     return wrapper::decode(opaque.buf, opaque.size);
 }
 
 MgmtData MgmtData::decode_expecting(const void* buffer, std::size_t size,
-    Vanetza_Security_EtsiTs102941DataContent_PR expected)
+    Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected)
 {
     MgmtData mgmt;
     if (!mgmt.decode(buffer, size)) {
@@ -55,8 +55,8 @@ MgmtData MgmtData::decode_expecting(const void* buffer, std::size_t size,
     return mgmt;
 }
 
-MgmtData MgmtData::decode_expecting(const Vanetza_Security_Opaque_t& opaque,
-    Vanetza_Security_EtsiTs102941DataContent_PR expected)
+MgmtData MgmtData::decode_expecting(const Vanetza_Security2_Opaque_t& opaque,
+    Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected)
 {
     return decode_expecting(opaque.buf, opaque.size, expected);
 }
@@ -64,10 +64,10 @@ MgmtData MgmtData::decode_expecting(const Vanetza_Security_Opaque_t& opaque,
 TlmCtlData TlmCtlData::from_buffer(const void* buffer, std::size_t size)
 {
     return TlmCtlData { decode_expecting(buffer, size,
-        Vanetza_Security_EtsiTs102941DataContent_PR_certificateTrustListTlm) };
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListTlm) };
 }
 
-TlmCtlData TlmCtlData::from_opaque(const Vanetza_Security_Opaque_t& opaque)
+TlmCtlData TlmCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
@@ -75,10 +75,10 @@ TlmCtlData TlmCtlData::from_opaque(const Vanetza_Security_Opaque_t& opaque)
 RcaCtlData RcaCtlData::from_buffer(const void* buffer, std::size_t size)
 {
     return RcaCtlData { decode_expecting(buffer, size,
-        Vanetza_Security_EtsiTs102941DataContent_PR_certificateTrustListRca) };
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListRca) };
 }
 
-RcaCtlData RcaCtlData::from_opaque(const Vanetza_Security_Opaque_t& opaque)
+RcaCtlData RcaCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
@@ -86,10 +86,10 @@ RcaCtlData RcaCtlData::from_opaque(const Vanetza_Security_Opaque_t& opaque)
 EnrolmentResponseData EnrolmentResponseData::from_buffer(const void* buffer, std::size_t size)
 {
     return EnrolmentResponseData { decode_expecting(buffer, size,
-        Vanetza_Security_EtsiTs102941DataContent_PR_enrolmentResponse) };
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_enrolmentResponse) };
 }
 
-EnrolmentResponseData EnrolmentResponseData::from_opaque(const Vanetza_Security_Opaque_t& opaque)
+EnrolmentResponseData EnrolmentResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
@@ -97,10 +97,10 @@ EnrolmentResponseData EnrolmentResponseData::from_opaque(const Vanetza_Security_
 AuthorizationResponseData AuthorizationResponseData::from_buffer(const void* buffer, std::size_t size)
 {
     return AuthorizationResponseData { decode_expecting(buffer, size,
-        Vanetza_Security_EtsiTs102941DataContent_PR_authorizationResponse) };
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_authorizationResponse) };
 }
 
-AuthorizationResponseData AuthorizationResponseData::from_opaque(const Vanetza_Security_Opaque_t& opaque)
+AuthorizationResponseData AuthorizationResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
@@ -144,20 +144,20 @@ void copy_left_padded(const ByteBuffer& src, OCTET_STRING_t& dst, std::size_t le
     }
 }
 
-void fill_curve_point(const PublicKey& key, Vanetza_Security_EccP256CurvePoint_t& point)
+void fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP256CurvePoint_t& point)
 {
     switch (key.compression) {
         case KeyCompression::NoCompression:
-            point.present = Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256;
+            point.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
             copy_left_padded(key.x, point.choice.uncompressedP256.x, 32);
             copy_left_padded(key.y, point.choice.uncompressedP256.y, 32);
             break;
         case KeyCompression::Y0:
-            point.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0;
+            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
             copy_left_padded(key.x, point.choice.compressed_y_0, 32);
             break;
         case KeyCompression::Y1:
-            point.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1;
+            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
             copy_left_padded(key.x, point.choice.compressed_y_1, 32);
             break;
         default:
@@ -165,20 +165,20 @@ void fill_curve_point(const PublicKey& key, Vanetza_Security_EccP256CurvePoint_t
     }
 }
 
-void fill_curve_point(const PublicKey& key, Vanetza_Security_EccP384CurvePoint_t& point)
+void fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP384CurvePoint_t& point)
 {
     switch (key.compression) {
         case KeyCompression::NoCompression:
-            point.present = Vanetza_Security_EccP384CurvePoint_PR_uncompressedP384;
+            point.present = Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384;
             copy_left_padded(key.x, point.choice.uncompressedP384.x, 48);
             copy_left_padded(key.y, point.choice.uncompressedP384.y, 48);
             break;
         case KeyCompression::Y0:
-            point.present = Vanetza_Security_EccP384CurvePoint_PR_compressed_y_0;
+            point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0;
             copy_left_padded(key.x, point.choice.compressed_y_0, 48);
             break;
         case KeyCompression::Y1:
-            point.present = Vanetza_Security_EccP384CurvePoint_PR_compressed_y_1;
+            point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1;
             copy_left_padded(key.x, point.choice.compressed_y_1, 48);
             break;
         default:
@@ -186,14 +186,14 @@ void fill_curve_point(const PublicKey& key, Vanetza_Security_EccP384CurvePoint_t
     }
 }
 
-Vanetza_Security_HashAlgorithm_t convert(HashAlgorithm from)
+Vanetza_Security2_HashAlgorithm_t convert(HashAlgorithm from)
 {
     switch (from) {
         case HashAlgorithm::SHA256:
-            return Vanetza_Security_HashAlgorithm_sha256;
+            return Vanetza_Security2_HashAlgorithm_sha256;
             break;
         case HashAlgorithm::SHA384:
-            return Vanetza_Security_HashAlgorithm_sha384;
+            return Vanetza_Security2_HashAlgorithm_sha384;
             break;
         default:
             throw std::invalid_argument("unknown hash algorithm");

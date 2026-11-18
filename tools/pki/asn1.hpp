@@ -3,7 +3,7 @@
 #include "keys.hpp"
 #include "sha.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/EtsiTs102941Data.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <array>
 #include <cstdint>
@@ -18,19 +18,19 @@ namespace pki
 {
 
 ByteBuffer copy(const OCTET_STRING_t&);
-const OCTET_STRING_t* get_signed_payload(const Vanetza_Security_Ieee1609Dot2Content_t*);
+const OCTET_STRING_t* get_signed_payload(const Vanetza_Security2_Ieee1609Dot2Content_t*);
 
-class MgmtData : public asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs102941Data_t>
+class MgmtData : public asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>
 {
 public:
-    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs102941Data_t>;
+    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>;
 
-    MgmtData() : asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs102941Data_t>(asn_DEF_Vanetza_Security_EtsiTs102941Data)
+    MgmtData() : asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data)
     {
     }
 
     using wrapper::decode;
-    bool decode(const Vanetza_Security_Opaque_t&);
+    bool decode(const Vanetza_Security2_Opaque_t&);
 
 protected:
     /**
@@ -39,9 +39,9 @@ protected:
      * \throws DecodingFailure on decode failure or unexpected content variant
      */
     static MgmtData decode_expecting(const void* buffer, std::size_t size,
-        Vanetza_Security_EtsiTs102941DataContent_PR expected);
-    static MgmtData decode_expecting(const Vanetza_Security_Opaque_t&,
-        Vanetza_Security_EtsiTs102941DataContent_PR expected);
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected);
+    static MgmtData decode_expecting(const Vanetza_Security2_Opaque_t&,
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected);
 };
 
 // Management data known to carry a TLM certificate trust list.
@@ -51,7 +51,7 @@ public:
     TlmCtlData() = default;
 
     static TlmCtlData from_buffer(const void* buffer, std::size_t size);
-    static TlmCtlData from_opaque(const Vanetza_Security_Opaque_t&);
+    static TlmCtlData from_opaque(const Vanetza_Security2_Opaque_t&);
 
 private:
     explicit TlmCtlData(MgmtData&& base) : MgmtData(std::move(base))
@@ -66,7 +66,7 @@ public:
     RcaCtlData() = default;
 
     static RcaCtlData from_buffer(const void* buffer, std::size_t size);
-    static RcaCtlData from_opaque(const Vanetza_Security_Opaque_t&);
+    static RcaCtlData from_opaque(const Vanetza_Security2_Opaque_t&);
 
 private:
     explicit RcaCtlData(MgmtData&& base) : MgmtData(std::move(base))
@@ -81,7 +81,7 @@ public:
     EnrolmentResponseData() = default;
 
     static EnrolmentResponseData from_buffer(const void* buffer, std::size_t size);
-    static EnrolmentResponseData from_opaque(const Vanetza_Security_Opaque_t&);
+    static EnrolmentResponseData from_opaque(const Vanetza_Security2_Opaque_t&);
 
 private:
     explicit EnrolmentResponseData(MgmtData&& base) : MgmtData(std::move(base))
@@ -96,7 +96,7 @@ public:
     AuthorizationResponseData() = default;
 
     static AuthorizationResponseData from_buffer(const void* buffer, std::size_t size);
-    static AuthorizationResponseData from_opaque(const Vanetza_Security_Opaque_t&);
+    static AuthorizationResponseData from_opaque(const Vanetza_Security2_Opaque_t&);
 
 private:
     explicit AuthorizationResponseData(MgmtData&& base) : MgmtData(std::move(base))
@@ -104,8 +104,8 @@ private:
     }
 };
 
-void fill_curve_point(const PublicKey&, Vanetza_Security_EccP256CurvePoint_t&);
-void fill_curve_point(const PublicKey&, Vanetza_Security_EccP384CurvePoint_t&);
+void fill_curve_point(const PublicKey&, Vanetza_Security2_EccP256CurvePoint_t&);
+void fill_curve_point(const PublicKey&, Vanetza_Security2_EccP384CurvePoint_t&);
 
 void copy(const OCTET_STRING_t& src, ByteBuffer& dst);
 void copy(const std::uint8_t* src, std::size_t size, OCTET_STRING_t& dst);
@@ -116,7 +116,7 @@ template<std::size_t N> void copy(const std::array<std::uint8_t, N>& src, OCTET_
 }
 void copy_left_padded(const ByteBuffer& src, OCTET_STRING_t& dst, std::size_t len);
 
-Vanetza_Security_HashAlgorithm_t convert(HashAlgorithm);
+Vanetza_Security2_HashAlgorithm_t convert(HashAlgorithm);
 ByteBuffer to_buffer(const OCTET_STRING_t&);
 
 std::string to_string(const OCTET_STRING_t&);

@@ -271,12 +271,12 @@ public:
     {
     }
 
-    void add_authorization_authority(const Vanetza_Security_AaEntry_t& entry) override
+    void add_authorization_authority(const Vanetza_Security2_AaEntry_t& entry) override
     {
         m_aa.insert(Certificate(entry.aaCertificate).calculate_hashed_id8(m_crypto));
     }
 
-    void add_enrolment_authority(const Vanetza_Security_EaEntry_t& entry) override
+    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t& entry) override
     {
         m_ea.insert(Certificate(entry.eaCertificate).calculate_hashed_id8(m_crypto));
     }

@@ -17,12 +17,12 @@ namespace pki
 namespace
 {
 
-const Vanetza_Security_AesCcmCiphertext_t*
-get_aes_ccm_ciphertext(const Vanetza_Security_EtsiTs103097Data_Encrypted_85P0_t& dest)
+const Vanetza_Security2_One28BitCcmCiphertext_t*
+get_aes_ccm_ciphertext(const Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t& dest)
 {
-    if (dest.content && dest.content->present == Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData) {
+    if (dest.content && dest.content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData) {
         const auto& enc = dest.content->choice.encryptedData;
-        if (enc.ciphertext.present == Vanetza_Security_SymmetricCiphertext_PR_aes128ccm) {
+        if (enc.ciphertext.present == Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm) {
             return &enc.ciphertext.choice.aes128ccm;
         }
     }
@@ -34,8 +34,8 @@ get_aes_ccm_ciphertext(const Vanetza_Security_EtsiTs103097Data_Encrypted_85P0_t&
 void EncryptedData::init(asn1c_type& dest)
 {
     dest.protocolVersion = ieee1609dot2_protocol_version;
-    dest.content = asn1::allocate<Vanetza_Security_Ieee1609Dot2Content_t>();
-    dest.content->present = Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData;
+    dest.content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+    dest.content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData;
 }
 
 void EncryptedData::set_aes_ccm_ciphertext(asn1c_type& dest, CryptoProvider& crypto,
@@ -46,29 +46,29 @@ void EncryptedData::set_aes_ccm_ciphertext(asn1c_type& dest, CryptoProvider& cry
         throw std::runtime_error("encryption failed: " + encrypted.error().message());
     }
     auto& aes = dest.content->choice.encryptedData.ciphertext;
-    aes.present = Vanetza_Security_SymmetricCiphertext_PR_aes128ccm;
+    aes.present = Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm;
     copy(encrypted->nonce, aes.choice.aes128ccm.nonce);
     copy(encrypted->ciphertext, aes.choice.aes128ccm.ccmCiphertext);
 }
 
 void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymmetricKey& key, const HashedId8& cert)
 {
-    auto recipient = asn1::allocate<Vanetza_Security_RecipientInfo_t>();
+    auto recipient = asn1::allocate<Vanetza_Security2_RecipientInfo_t>();
     asn_sequence_add(&dest.content->choice.encryptedData.recipients.list, recipient);
-    recipient->present = Vanetza_Security_RecipientInfo_PR_certRecipInfo;
+    recipient->present = Vanetza_Security2_RecipientInfo_PR_certRecipInfo;
     OCTET_STRING_fromBuf(&recipient->choice.certRecipInfo.recipientId,
         reinterpret_cast<const char*>(cert.octets.data()), cert.octets.size());
 
-    Vanetza_Security_EncryptedDataEncryptionKey_t& enckey = recipient->choice.certRecipInfo.encKey;
+    Vanetza_Security2_EncryptedDataEncryptionKey_t& enckey = recipient->choice.certRecipInfo.encKey;
     switch (key.public_key.type) {
         case KeyType::NistP256:
-            enckey.present = Vanetza_Security_EncryptedDataEncryptionKey_PR_eciesNistP256;
+            enckey.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesNistP256;
             fill_curve_point(key.public_key, enckey.choice.eciesNistP256.v);
             copy(key.authentication_tag.octets, enckey.choice.eciesNistP256.t);
             copy(key.wrapped_key, enckey.choice.eciesNistP256.c);
             break;
         case KeyType::BrainpoolP256r1:
-            enckey.present = Vanetza_Security_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1;
+            enckey.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1;
             fill_curve_point(key.public_key, enckey.choice.eciesBrainpoolP256r1.v);
             copy(key.authentication_tag.octets, enckey.choice.eciesBrainpoolP256r1.t);
             copy(key.wrapped_key, enckey.choice.eciesBrainpoolP256r1.c);
@@ -79,7 +79,7 @@ void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymme
     }
 }
 
-EncryptedData::EncryptedData() : wrapper(asn_DEF_Vanetza_Security_EtsiTs103097Data_Encrypted_85P0)
+EncryptedData::EncryptedData() : wrapper(asn_DEF_Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0)
 {
     init(*m_struct);
 }
@@ -107,12 +107,12 @@ const OCTET_STRING_t* EncryptedData::get_ciphertext() const
     return aes_ccm ? &aes_ccm->ccmCiphertext : nullptr;
 }
 
-const Vanetza_Security_HashedId8_t* EncryptedData::find_psk_recipient() const
+const Vanetza_Security2_HashedId8_t* EncryptedData::find_psk_recipient() const
 {
     const auto& recipients = m_struct->content->choice.encryptedData.recipients;
     for (int i = 0; i < recipients.list.count; ++i) {
-        const Vanetza_Security_RecipientInfo_t* recipient = recipients.list.array[i];
-        if (recipient && recipient->present == Vanetza_Security_RecipientInfo_PR_pskRecipInfo) {
+        const Vanetza_Security2_RecipientInfo_t* recipient = recipients.list.array[i];
+        if (recipient && recipient->present == Vanetza_Security2_RecipientInfo_PR_pskRecipInfo) {
             return &recipient->choice.pskRecipInfo;
         }
     }
@@ -126,7 +126,7 @@ ByteBuffer EncryptedData::decrypt(CryptoProvider& crypto, const security::Aes128
         throw DecodingFailure("missing AES CCM ciphertext");
     }
     // A PKI response reuses the request's symmetric key, referenced via pskRecipInfo.
-    const Vanetza_Security_HashedId8_t* psk_recipient = find_psk_recipient();
+    const Vanetza_Security2_HashedId8_t* psk_recipient = find_psk_recipient();
     if (!psk_recipient) {
         throw DecodingFailure("encrypted PKI response lacks expected pskRecipInfo recipient");
     }

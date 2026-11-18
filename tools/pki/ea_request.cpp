@@ -7,7 +7,7 @@
 #include "security_module.hpp"
 #include "signed_builder.hpp"
 #include "signed_data.hpp"
-#include <vanetza/asn1/security/InnerEcRequest.h>
+#include <vanetza/asn1/security/r2/InnerEcRequest.h>
 #include <vanetza/common/its_aid.hpp>
 #include <stdexcept>
 
@@ -19,14 +19,14 @@ namespace pki
 namespace
 {
 
-class InnerEcRequest : public asn1::asn1c_oer_wrapper<Vanetza_Security_InnerEcRequest_t>
+class InnerEcRequest : public asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t>
 {
 public:
-    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security_InnerEcRequest_t>;
+    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t>;
 
-    InnerEcRequest() : wrapper(asn_DEF_Vanetza_Security_InnerEcRequest)
+    InnerEcRequest() : wrapper(asn_DEF_Vanetza_Security2_InnerEcRequest)
     {
-        m_struct->certificateFormat = Vanetza_Security_CertificateFormat_ts103097v131;
+        m_struct->certificateFormat = Vanetza_Security2_CertificateFormat_ts103097v131;
     }
 
     void set_its_id(const std::string& id)
@@ -45,14 +45,14 @@ public:
     {
         if (m_struct->requestedSubjectAttributes.appPermissions == nullptr) {
             m_struct->requestedSubjectAttributes.appPermissions =
-                asn1::allocate<Vanetza_Security_SequenceOfPsidSsp_t>();
+                asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
         }
 
-        auto psid_ssp = asn1::allocate<Vanetza_Security_PsidSsp_t>();
+        auto psid_ssp = asn1::allocate<Vanetza_Security2_PsidSsp_t>();
         psid_ssp->psid = perm.psid;
         if (!perm.ssp.empty()) {
-            psid_ssp->ssp = asn1::allocate<Vanetza_Security_ServiceSpecificPermissions_t>();
-            psid_ssp->ssp->present = Vanetza_Security_ServiceSpecificPermissions_PR_bitmapSsp;
+            psid_ssp->ssp = asn1::allocate<Vanetza_Security2_ServiceSpecificPermissions_t>();
+            psid_ssp->ssp->present = Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp;
             copy(perm.ssp, psid_ssp->ssp->choice.bitmapSsp);
         }
 
@@ -83,8 +83,8 @@ ByteBuffer build_signed_enrolment_request(
 
     // 2. InnerEcRequestSignedForPop wrapped in EtsiTs102941Data
     MgmtData pop_data;
-    pop_data->version = Vanetza_Security_Version_v1;
-    pop_data->content.present = Vanetza_Security_EtsiTs102941DataContent_PR_enrolmentRequest;
+    pop_data->version = Vanetza_Security2_Version_v1;
+    pop_data->content.present = Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_enrolmentRequest;
     // Inner PoP is always signer = self (TS 102 941 §6.2.3.2.1)
     create_signed(inner.encode(), security, crypto, params.pop_signer_key, params.hash_algo, nullptr)
         .move_into(pop_data->content.choice.enrolmentRequest);

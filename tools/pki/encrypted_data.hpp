@@ -2,7 +2,7 @@
 
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/EtsiTs103097Data-Encrypted.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Data-Encrypted.h>
 
 namespace vanetza
 {
@@ -12,10 +12,10 @@ namespace pki
 // forward declarations
 struct HashedId8;
 
-class EncryptedData : public asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs103097Data_Encrypted_85P0_t>
+class EncryptedData : public asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t>
 {
 public:
-    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs103097Data_Encrypted_85P0_t>;
+    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t>;
 
     EncryptedData();
     void generate_ciphertext(CryptoProvider&, const security::Aes128Key&, const ByteBuffer& payload);
@@ -40,7 +40,7 @@ public:
     static void append_recipient_info(asn1c_type& dest, const EncryptedSymmetricKey&, const HashedId8& recipient);
 
 private:
-    const Vanetza_Security_HashedId8_t* find_psk_recipient() const;
+    const Vanetza_Security2_HashedId8_t* find_psk_recipient() const;
 };
 
 /**

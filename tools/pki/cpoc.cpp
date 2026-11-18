@@ -200,7 +200,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
         {
         }
 
-        void add_root_ca(const Vanetza_Security_RootCaEntry_t& rca) override
+        void add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca) override
         {
             Certificate root_ca { rca.selfsignedRootCa };
             certificates->store(root_ca);
@@ -221,14 +221,14 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
     CertificateTrustList tlm_message;
     if (!tlm_message.decode(response.body())) {
         throw DecodingFailure("decoding received TLM certificate list message failed");
-    } else if (const Vanetza_Security_SignedData_t* sdata = get_signed_data(tlm_message.raw())) {
-        const Vanetza_Security_EtsiTs103097Certificate_t* ectl_certificate = nullptr;
-        if (sdata->signer.present == Vanetza_Security_SignerIdentifier_PR_digest) {
+    } else if (const Vanetza_Security2_SignedData_t* sdata = get_signed_data(tlm_message.raw())) {
+        const Vanetza_Security2_EtsiTs103097Certificate_t* ectl_certificate = nullptr;
+        if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_digest) {
             if (!equals(sdata->signer.choice.digest, tlm_hid8)) {
                 throw VerificationFailure("expected a different HashedId8 digest in response message");
             }
-        } else if (sdata->signer.present == Vanetza_Security_SignerIdentifier_PR_certificate) {
-            const Vanetza_Security_SequenceOfCertificate& certlist = sdata->signer.choice.certificate;
+        } else if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_certificate) {
+            const Vanetza_Security2_SequenceOfCertificate& certlist = sdata->signer.choice.certificate;
             if (certlist.list.count >= 1) {
                 ectl_certificate = certlist.list.array[0];
                 HashedId8 cert_hid8 = calculate_hashed_id8(*context.cfg.crypto, *ectl_certificate);

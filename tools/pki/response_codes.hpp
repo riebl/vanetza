@@ -2,8 +2,8 @@
 
 #include "asn1.hpp"
 #include "certificate.hpp"
-#include <vanetza/asn1/security/AuthorizationResponseCode.h>
-#include <vanetza/asn1/security/EnrolmentResponseCode.h>
+#include <vanetza/asn1/security/r2/AuthorizationResponseCode.h>
+#include <vanetza/asn1/security/r2/EnrolmentResponseCode.h>
 #include <vanetza/common/clock.hpp>
 #include <boost/optional/optional.hpp>
 #include <string>
@@ -13,8 +13,8 @@ namespace vanetza
 namespace pki
 {
 
-using EnrolmentResponseCode = asn1c_enum<enum Vanetza_Security_EnrolmentResponseCode>;
-using AuthorizationResponseCode = asn1c_enum<enum Vanetza_Security_AuthorizationResponseCode>;
+using EnrolmentResponseCode = asn1c_enum<enum Vanetza_Security2_EnrolmentResponseCode>;
+using AuthorizationResponseCode = asn1c_enum<enum Vanetza_Security2_AuthorizationResponseCode>;
 
 std::string to_string(EnrolmentResponseCode);
 std::string to_string(AuthorizationResponseCode);

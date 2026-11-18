@@ -11,9 +11,9 @@
 #include <string>
 
 // forward declarations
-struct Vanetza_Security_Signature;
-struct Vanetza_Security_PublicVerificationKey;
-struct Vanetza_Security_PublicEncryptionKey;
+struct Vanetza_Security2_Signature;
+struct Vanetza_Security2_PublicVerificationKey;
+struct Vanetza_Security2_PublicEncryptionKey;
 
 namespace vanetza
 {
@@ -28,7 +28,7 @@ using security::PrivateKey;
 using security::PublicKey;
 using security::Signature;
 
-Signature make_signature(const struct Vanetza_Security_Signature&);
+Signature make_signature(const struct Vanetza_Security2_Signature&);
 
 
 /// Supported key types by their names, e.g. for command line options
@@ -42,7 +42,7 @@ std::string key_type_name(KeyType);
  *
  * \throws std::invalid_argument on unsupported key types
  */
-void set_verification_key(struct Vanetza_Security_PublicVerificationKey&, const PublicKey&);
+void set_verification_key(struct Vanetza_Security2_PublicVerificationKey&, const PublicKey&);
 
 /**
  * Populate an ASN.1 PublicEncryptionKey from a PublicKey.
@@ -50,7 +50,7 @@ void set_verification_key(struct Vanetza_Security_PublicVerificationKey&, const 
  *
  * \throws std::invalid_argument on unsupported key types
  */
-void set_encryption_key(struct Vanetza_Security_PublicEncryptionKey&, const PublicKey&);
+void set_encryption_key(struct Vanetza_Security2_PublicEncryptionKey&, const PublicKey&);
 
 } // namespace pki
 } // namespace vanetza

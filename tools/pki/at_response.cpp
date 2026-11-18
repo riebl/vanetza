@@ -5,8 +5,8 @@
 #include "security_module.hpp"
 #include "signed_data.hpp"
 #include "validation.hpp"
-#include <vanetza/asn1/security/EtsiTs102941Data.h>
-#include <vanetza/asn1/security/InnerAtResponse.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
+#include <vanetza/asn1/security/r2/InnerAtResponse.h>
 #include <vanetza/common/its_aid.hpp>
 
 namespace vanetza
@@ -21,14 +21,14 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
     if (!outer.decode(decrypted)) {
         throw DecodingFailure("decoding signed authorization response failed");
     }
-    if (outer->content->present != Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (outer->content->present != Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         throw DecodingFailure("authorization response content is not signedData");
     }
-    const Vanetza_Security_SignedData_t& sd = *outer->content->choice.signedData;
+    const Vanetza_Security2_SignedData_t& sd = *outer->content->choice.signedData;
 
     // Per TS 102 941 §6.2.3.3.2 the AA signs with signer = digest(AA cert).
     const HashedId8 aa_hid8 = aa_certificate.calculate_hashed_id8(crypto);
-    if (sd.signer.present != Vanetza_Security_SignerIdentifier_PR_digest) {
+    if (sd.signer.present != Vanetza_Security2_SignerIdentifier_PR_digest) {
         throw DecodingFailure("authorization response must have signer = digest");
     }
     if (sd.signer.choice.digest != aa_hid8.octets) {
@@ -43,17 +43,17 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
         throw VerificationFailure("authorization response signature does not verify against AA certificate");
     }
 
-    const Vanetza_Security_Opaque_t* inner_opaque = get_signed_payload(outer->content);
+    const Vanetza_Security2_Opaque_t* inner_opaque = get_signed_payload(outer->content);
     if (!inner_opaque) {
         throw DecodingFailure("authorization response carries no unsecured signed payload");
     }
 
     AuthorizationResponseData inner = AuthorizationResponseData::from_opaque(*inner_opaque);
-    if (inner->version != Vanetza_Security_Version_v1) {
+    if (inner->version != Vanetza_Security2_Version_v1) {
         throw DecodingFailure("inner EtsiTs102941Data version is not v1");
     }
 
-    const Vanetza_Security_InnerAtResponse_t& at_resp = inner->content.choice.authorizationResponse;
+    const Vanetza_Security2_InnerAtResponse_t& at_resp = inner->content.choice.authorizationResponse;
 
     AuthorizationResponse result;
     result.code = AuthorizationResponseCode { at_resp.responseCode };
@@ -63,7 +63,7 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
         result.certificate = Certificate(*at_resp.certificate);
     }
 
-    if (at_resp.responseCode == Vanetza_Security_AuthorizationResponseCode_ok && !result.certificate) {
+    if (at_resp.responseCode == Vanetza_Security2_AuthorizationResponseCode_ok && !result.certificate) {
         throw DecodingFailure("authorization response code is ok but no certificate is included");
     }
 

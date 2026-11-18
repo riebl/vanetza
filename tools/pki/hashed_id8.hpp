@@ -8,7 +8,7 @@
 
 // forward declarations
 typedef struct OCTET_STRING OCTET_STRING_t;
-typedef OCTET_STRING_t Vanetza_Security_HashedId8_t;
+typedef OCTET_STRING_t Vanetza_Security2_HashedId8_t;
 
 namespace vanetza
 {
@@ -35,7 +35,7 @@ bool valid_hashed_id8(const std::string& hex);
 
 bool lexical_cast(const std::string&, HashedId8&);
 
-bool equals(const Vanetza_Security_HashedId8_t&, const HashedId8&);
+bool equals(const Vanetza_Security2_HashedId8_t&, const HashedId8&);
 
 } // namespace pki
 } // namespace vanetza

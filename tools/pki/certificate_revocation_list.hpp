@@ -3,7 +3,7 @@
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/CertificateRevocationListMessage.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_CertificateRevocationListMessage.h>
 #include <boost/optional/optional.hpp>
 #include <filesystem>
 #include <string>
@@ -38,13 +38,13 @@ public:
      */
     boost::optional<std::vector<HashedId8>> revoked_entries() const;
 
-    const Vanetza_Security_EtsiTs103097Data_t& raw() const
+    const Vanetza_Security2_EtsiTs103097Data_t& raw() const
     {
         return *m_asn1;
     }
 
 private:
-    asn1::asn1c_oer_wrapper<Vanetza_Security_CertificateRevocationListMessage_t> m_asn1;
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_CertificateRevocationListMessage_t> m_asn1;
 };
 
 } // namespace pki

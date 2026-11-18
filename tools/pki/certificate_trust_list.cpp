@@ -16,7 +16,7 @@ namespace vanetza
 namespace pki
 {
 
-CertificateTrustList::CertificateTrustList() : m_asn1(asn_DEF_Vanetza_Security_TlmCertificateTrustListMessage)
+CertificateTrustList::CertificateTrustList() : m_asn1(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_TlmCertificateTrustListMessage)
 {
 }
 
@@ -52,7 +52,7 @@ CertificateTrustList CertificateTrustList::from_file(const std::filesystem::path
 namespace
 {
 
-const OCTET_STRING_t& require_signed_payload(const Vanetza_Security_EtsiTs103097Data_t& msg)
+const OCTET_STRING_t& require_signed_payload(const Vanetza_Security2_EtsiTs103097Data_t& msg)
 {
     const OCTET_STRING_t* opaque = get_signed_payload(msg.content);
     if (!opaque) {
@@ -64,37 +64,37 @@ const OCTET_STRING_t& require_signed_payload(const Vanetza_Security_EtsiTs103097
 template<class Commands> void dispatch_ctl_commands(const Commands& commands, CtlVisitor& visitor)
 {
     for (int i = 0; i < commands.list.count; ++i) {
-        const Vanetza_Security_CtlCommand_t* cmd = commands.list.array[i];
+        const Vanetza_Security2_CtlCommand_t* cmd = commands.list.array[i];
         if (!cmd) {
             continue;
-        } else if (cmd->present == Vanetza_Security_CtlCommand_PR_add) {
-            const Vanetza_Security_CtlEntry_t& entry = cmd->choice.add;
+        } else if (cmd->present == Vanetza_Security2_CtlCommand_PR_add) {
+            const Vanetza_Security2_CtlEntry_t& entry = cmd->choice.add;
             switch (entry.present) {
-                case Vanetza_Security_CtlEntry_PR_rca:
+                case Vanetza_Security2_CtlEntry_PR_rca:
                     visitor.add_root_ca(entry.choice.rca);
                     break;
-                case Vanetza_Security_CtlEntry_PR_tlm:
+                case Vanetza_Security2_CtlEntry_PR_tlm:
                     visitor.add_trust_list_manager(entry.choice.tlm);
                     break;
-                case Vanetza_Security_CtlEntry_PR_dc:
+                case Vanetza_Security2_CtlEntry_PR_dc:
                     visitor.add_distribution_centre(entry.choice.dc);
                     break;
-                case Vanetza_Security_CtlEntry_PR_aa:
+                case Vanetza_Security2_CtlEntry_PR_aa:
                     visitor.add_authorization_authority(entry.choice.aa);
                     break;
-                case Vanetza_Security_CtlEntry_PR_ea:
+                case Vanetza_Security2_CtlEntry_PR_ea:
                     visitor.add_enrolment_authority(entry.choice.ea);
                     break;
                 default:
                     break;
             }
-        } else if (cmd->present == Vanetza_Security_CtlCommand_PR_delete) {
-            const Vanetza_Security_CtlDelete_t& del = cmd->choice.Delete;
+        } else if (cmd->present == Vanetza_Security2_CtlCommand_PR_delete) {
+            const Vanetza_Security2_CtlDelete_t& del = cmd->choice.Delete;
             switch (del.present) {
-                case Vanetza_Security_CtlDelete_PR_cert:
+                case Vanetza_Security2_CtlDelete_PR_cert:
                     visitor.remove_certificate(del.choice.cert);
                     break;
-                case Vanetza_Security_CtlDelete_PR_dc:
+                case Vanetza_Security2_CtlDelete_PR_dc:
                     visitor.remove_distribution_centre(del.choice.dc);
                     break;
                 default:
@@ -104,12 +104,12 @@ template<class Commands> void dispatch_ctl_commands(const Commands& commands, Ct
     }
 }
 
-const Vanetza_Security_CtlFormat_t* find_ctl_format(const Vanetza_Security_EtsiTs102941Data_t& mgmt)
+const Vanetza_Security2_CtlFormat_t* find_ctl_format(const Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t& mgmt)
 {
     switch (mgmt.content.present) {
-        case Vanetza_Security_EtsiTs102941DataContent_PR_certificateTrustListRca:
+        case Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListRca:
             return &mgmt.content.choice.certificateTrustListRca;
-        case Vanetza_Security_EtsiTs102941DataContent_PR_certificateTrustListTlm:
+        case Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListTlm:
             return &mgmt.content.choice.certificateTrustListTlm;
         default:
             return nullptr;
@@ -140,7 +140,7 @@ boost::optional<bool> CertificateTrustList::is_full_ctl() const
     if (!mgmt.decode(*opaque)) {
         return boost::none;
     }
-    const Vanetza_Security_CtlFormat_t* format = find_ctl_format(*mgmt);
+    const Vanetza_Security2_CtlFormat_t* format = find_ctl_format(*mgmt);
     if (!format) {
         return boost::none;
     }
@@ -157,7 +157,7 @@ boost::optional<std::uint8_t> CertificateTrustList::ctl_sequence() const
     if (!mgmt.decode(*opaque)) {
         return boost::none;
     }
-    const Vanetza_Security_CtlFormat_t* format = find_ctl_format(*mgmt);
+    const Vanetza_Security2_CtlFormat_t* format = find_ctl_format(*mgmt);
     if (!format) {
         return boost::none;
     }
@@ -166,18 +166,18 @@ boost::optional<std::uint8_t> CertificateTrustList::ctl_sequence() const
 
 void CertificateTrustList::print() const
 {
-    xer_fprint(stdout, &asn_DEF_Vanetza_Security_TlmCertificateTrustListMessage, &*m_asn1);
+    xer_fprint(stdout, &asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_TlmCertificateTrustListMessage, &*m_asn1);
 }
 
 boost::optional<HashedId8> CertificateTrustList::get_hashed_id8(CryptoProvider& crypto) const
 {
-    const Vanetza_Security_SignedData_t* signed_data = get_signed_data(raw());
+    const Vanetza_Security2_SignedData_t* signed_data = get_signed_data(raw());
     if (signed_data) {
         switch (signed_data->signer.present) {
-            case Vanetza_Security_SignerIdentifier_PR_digest:
+            case Vanetza_Security2_SignerIdentifier_PR_digest:
                 return HashedId8::from_buffer(signed_data->signer.choice.digest);
-            case Vanetza_Security_SignerIdentifier_PR_certificate: {
-                const Vanetza_Security_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
+            case Vanetza_Security2_SignerIdentifier_PR_certificate: {
+                const Vanetza_Security2_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
                 if (certs.list.count == 1 && certs.list.array[0]) {
                     return calculate_hashed_id8(crypto, *certs.list.array[0]);
                 }
@@ -197,7 +197,7 @@ CertificateTrustListProcessor::CertificateTrustListProcessor(std::shared_ptr<Cry
 
 void CertificateTrustListProcessor::process(const CertificateTrustList& ctl)
 {
-    const Vanetza_Security_Opaque_t* payload = get_signed_payload(ctl.raw().content);
+    const Vanetza_Security2_Opaque_t* payload = get_signed_payload(ctl.raw().content);
     boost::optional<HashedId8> ctl_signer = ctl.get_hashed_id8(*m_crypto);
     if (!payload || !ctl_signer) {
         return;
@@ -208,7 +208,7 @@ void CertificateTrustListProcessor::process(const CertificateTrustList& ctl)
         return;
     }
 
-    const Vanetza_Security_CtlFormat_t* format = find_ctl_format(*mgmt);
+    const Vanetza_Security2_CtlFormat_t* format = find_ctl_format(*mgmt);
     if (!format) {
         return;
     }
@@ -229,13 +229,13 @@ void CertificateTrustListProcessor::process(const CertificateTrustList& ctl)
     }
 }
 
-void CertificateTrustListProcessor::process(const Vanetza_Security_CtlCommand_t& cmd, const HashedId8& ctl_signer)
+void CertificateTrustListProcessor::process(const Vanetza_Security2_CtlCommand_t& cmd, const HashedId8& ctl_signer)
 {
     switch (cmd.present) {
-        case Vanetza_Security_CtlCommand_PR_add:
+        case Vanetza_Security2_CtlCommand_PR_add:
             add(cmd.choice.add, ctl_signer);
             break;
-        case Vanetza_Security_CtlCommand_PR_delete:
+        case Vanetza_Security2_CtlCommand_PR_delete:
             remove(cmd.choice.Delete);
             break;
         default:
@@ -244,22 +244,22 @@ void CertificateTrustListProcessor::process(const Vanetza_Security_CtlCommand_t&
     }
 }
 
-void CertificateTrustListProcessor::add(const Vanetza_Security_CtlEntry_t& entry, const HashedId8& ctl_signer)
+void CertificateTrustListProcessor::add(const Vanetza_Security2_CtlEntry_t& entry, const HashedId8& ctl_signer)
 {
     switch (entry.present) {
-        case Vanetza_Security_CtlEntry_PR_aa:
+        case Vanetza_Security2_CtlEntry_PR_aa:
             add_authorization_authority(entry.choice.aa, ctl_signer);
             break;
-        case Vanetza_Security_CtlEntry_PR_ea:
+        case Vanetza_Security2_CtlEntry_PR_ea:
             add_enrolment_authority(entry.choice.ea, ctl_signer);
             break;
-        case Vanetza_Security_CtlEntry_PR_dc:
+        case Vanetza_Security2_CtlEntry_PR_dc:
             add_distribution_centre(entry.choice.dc);
             break;
-        case Vanetza_Security_CtlEntry_PR_rca:
+        case Vanetza_Security2_CtlEntry_PR_rca:
             add_root_ca(entry.choice.rca);
             break;
-        case Vanetza_Security_CtlEntry_PR_tlm:
+        case Vanetza_Security2_CtlEntry_PR_tlm:
             add_trust_list_manager(entry.choice.tlm);
             break;
         default:
@@ -268,13 +268,13 @@ void CertificateTrustListProcessor::add(const Vanetza_Security_CtlEntry_t& entry
     }
 }
 
-void CertificateTrustListProcessor::remove(const Vanetza_Security_CtlDelete_t& removal)
+void CertificateTrustListProcessor::remove(const Vanetza_Security2_CtlDelete_t& removal)
 {
     switch (removal.present) {
-        case Vanetza_Security_CtlDelete_PR_cert:
+        case Vanetza_Security2_CtlDelete_PR_cert:
             remove_certificate(removal.choice.cert);
             break;
-        case Vanetza_Security_CtlDelete_PR_dc:
+        case Vanetza_Security2_CtlDelete_PR_dc:
             remove_dc(removal.choice.dc);
             break;
         default:
@@ -283,7 +283,7 @@ void CertificateTrustListProcessor::remove(const Vanetza_Security_CtlDelete_t& r
     }
 }
 
-void CertificateTrustListProcessor::add_root_ca(const Vanetza_Security_RootCaEntry_t& rca)
+void CertificateTrustListProcessor::add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca)
 {
     // The RCA's self-signed certificate is the trust anchor; key by its own HashedId8.
     // The optional successorTo backlink (TS 102 941 v1.4.1 §6.3.4) is informational and
@@ -293,7 +293,7 @@ void CertificateTrustListProcessor::add_root_ca(const Vanetza_Security_RootCaEnt
     m_root_cas.insert_or_assign(hid, std::move(cert));
 }
 
-void CertificateTrustListProcessor::add_authorization_authority(const Vanetza_Security_AaEntry_t& entry,
+void CertificateTrustListProcessor::add_authorization_authority(const Vanetza_Security2_AaEntry_t& entry,
     const HashedId8& ctl_signer)
 {
     AuthorizationAuthority aa;
@@ -302,7 +302,7 @@ void CertificateTrustListProcessor::add_authorization_authority(const Vanetza_Se
     m_authorization_authorities.insert_or_assign(ctl_signer, std::move(aa));
 }
 
-void CertificateTrustListProcessor::add_enrolment_authority(const Vanetza_Security_EaEntry_t& entry,
+void CertificateTrustListProcessor::add_enrolment_authority(const Vanetza_Security2_EaEntry_t& entry,
     const HashedId8& ctl_signer)
 {
     EnrolmentAuthority ea;
@@ -315,11 +315,11 @@ void CertificateTrustListProcessor::add_enrolment_authority(const Vanetza_Securi
     m_enrolment_authorities.insert_or_assign(ctl_signer, std::move(ea));
 }
 
-void CertificateTrustListProcessor::add_distribution_centre(const Vanetza_Security_DcEntry_t& dc)
+void CertificateTrustListProcessor::add_distribution_centre(const Vanetza_Security2_DcEntry_t& dc)
 {
     std::string url(reinterpret_cast<const char*>(dc.url.buf), dc.url.size);
     for (int i = 0; i < dc.cert.list.count; ++i) {
-        const Vanetza_Security_HashedId8_t* cert = dc.cert.list.array[i];
+        const Vanetza_Security2_HashedId8_t* cert = dc.cert.list.array[i];
         if (!cert) {
             continue;
         }
@@ -329,7 +329,7 @@ void CertificateTrustListProcessor::add_distribution_centre(const Vanetza_Securi
     }
 }
 
-void CertificateTrustListProcessor::add_trust_list_manager(const Vanetza_Security_TlmEntry_t& tlm)
+void CertificateTrustListProcessor::add_trust_list_manager(const Vanetza_Security2_TlmEntry_t& tlm)
 {
     // CPOC access point (tlm.accessPoint) not tracked here; add a parallel map if callers need it.
     Certificate cert(tlm.selfSignedTLMCertificate);
@@ -337,7 +337,7 @@ void CertificateTrustListProcessor::add_trust_list_manager(const Vanetza_Securit
     m_trust_list_managers.insert_or_assign(hid, std::move(cert));
 }
 
-void CertificateTrustListProcessor::remove_certificate(const Vanetza_Security_HashedId8_t& id)
+void CertificateTrustListProcessor::remove_certificate(const Vanetza_Security2_HashedId8_t& id)
 {
     HashedId8 hid;
     hid.octets = security::v3::convert(id);
@@ -348,7 +348,7 @@ void CertificateTrustListProcessor::remove_certificate(const Vanetza_Security_Ha
     m_trust_list_managers.erase(hid);
 }
 
-void CertificateTrustListProcessor::remove_dc(const Vanetza_Security_Url_t& url)
+void CertificateTrustListProcessor::remove_dc(const Vanetza_Security2_Url_t& url)
 {
     std::string target(reinterpret_cast<const char*>(url.buf), url.size);
     for (auto it = m_distribution_centres.begin(); it != m_distribution_centres.end();) {
@@ -412,7 +412,7 @@ boost::optional<std::string> CertificateTrustListProcessor::get_distribution_cen
 namespace
 {
 
-std::string build_ctl_name(CryptoProvider& crypto, const Vanetza_Security_EtsiTs103097Certificate_t& cert)
+std::string build_ctl_name(CryptoProvider& crypto, const Vanetza_Security2_EtsiTs103097Certificate_t& cert)
 {
     auto name = get_name(cert);
     auto hid8 = hexstring(calculate_hashed_id8(crypto, cert));
@@ -425,7 +425,7 @@ std::string build_ctl_name(CryptoProvider& crypto, const Vanetza_Security_EtsiTs
 
 } // namespace
 
-void CtlListingVisitor::add_root_ca(const Vanetza_Security_RootCaEntry_t& rca)
+void CtlListingVisitor::add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca)
 {
     std::cout << "- Root CA: " << build_ctl_name(m_crypto, rca.selfsignedRootCa) << "\n";
     Certificate root_ca_cert { rca.selfsignedRootCa };
@@ -433,13 +433,13 @@ void CtlListingVisitor::add_root_ca(const Vanetza_Security_RootCaEntry_t& rca)
               << Clock::at(root_ca_cert.valid_until()) << "\n";
 }
 
-void CtlListingVisitor::add_trust_list_manager(const Vanetza_Security_TlmEntry_t& tlm)
+void CtlListingVisitor::add_trust_list_manager(const Vanetza_Security2_TlmEntry_t& tlm)
 {
     std::cout << "- TLM: " << build_ctl_name(m_crypto, tlm.selfSignedTLMCertificate) << "\n";
     std::cout << "|-> access point: " << to_string(tlm.accessPoint) << "\n";
 }
 
-void CtlListingVisitor::add_distribution_centre(const Vanetza_Security_DcEntry_t& dc)
+void CtlListingVisitor::add_distribution_centre(const Vanetza_Security2_DcEntry_t& dc)
 {
     std::cout << "- DC: " << to_string(dc.url) << "\n";
     for (int i = 0; i < dc.cert.list.count; ++i) {
@@ -448,12 +448,12 @@ void CtlListingVisitor::add_distribution_centre(const Vanetza_Security_DcEntry_t
     }
 }
 
-void CtlListingVisitor::add_authorization_authority(const Vanetza_Security_AaEntry_t& aa)
+void CtlListingVisitor::add_authorization_authority(const Vanetza_Security2_AaEntry_t& aa)
 {
     std::cout << "- AA: " << to_string(aa.accessPoint) << "\n";
 }
 
-void CtlListingVisitor::add_enrolment_authority(const Vanetza_Security_EaEntry_t& ea)
+void CtlListingVisitor::add_enrolment_authority(const Vanetza_Security2_EaEntry_t& ea)
 {
     std::cout << "- EA: " << to_string(ea.aaAccessPoint) << " [AA]\n";
     if (ea.itsAccessPoint) {
@@ -467,7 +467,7 @@ CertificateExportVisitor::CertificateExportVisitor(
 {
 }
 
-void CertificateExportVisitor::add_authorization_authority(const Vanetza_Security_AaEntry_t& entry)
+void CertificateExportVisitor::add_authorization_authority(const Vanetza_Security2_AaEntry_t& entry)
 {
     if (m_aa) {
         m_aa->store(Certificate(entry.aaCertificate));
@@ -475,7 +475,7 @@ void CertificateExportVisitor::add_authorization_authority(const Vanetza_Securit
     }
 }
 
-void CertificateExportVisitor::add_enrolment_authority(const Vanetza_Security_EaEntry_t& entry)
+void CertificateExportVisitor::add_enrolment_authority(const Vanetza_Security2_EaEntry_t& entry)
 {
     if (m_ea) {
         m_ea->store(Certificate(entry.eaCertificate));

@@ -11,57 +11,57 @@ namespace pki
 namespace
 {
 
-bool is_compressed(const Vanetza_Security_EccP256CurvePoint& point)
+bool is_compressed(const Vanetza_Security2_EccP256CurvePoint& point)
 {
     switch (point.present) {
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0:
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1:
             return true;
         default:
             return false;
     }
 }
 
-bool is_compressed(const Vanetza_Security_EccP384CurvePoint& point)
+bool is_compressed(const Vanetza_Security2_EccP384CurvePoint& point)
 {
     switch (point.present) {
-        case Vanetza_Security_EccP384CurvePoint_PR_compressed_y_0:
-        case Vanetza_Security_EccP384CurvePoint_PR_compressed_y_1:
+        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0:
+        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1:
             return true;
         default:
             return false;
     }
 }
 
-bool is_signature_x_only(const Vanetza_Security_Signature_t& sig)
+bool is_signature_x_only(const Vanetza_Security2_Signature_t& sig)
 {
     switch (sig.present) {
-        case Vanetza_Security_Signature_PR_ecdsaNistP256Signature:
-            return sig.choice.ecdsaNistP256Signature.rSig.present == Vanetza_Security_EccP256CurvePoint_PR_x_only;
-        case Vanetza_Security_Signature_PR_ecdsaBrainpoolP256r1Signature:
+        case Vanetza_Security2_Signature_PR_ecdsaNistP256Signature:
+            return sig.choice.ecdsaNistP256Signature.rSig.present == Vanetza_Security2_EccP256CurvePoint_PR_x_only;
+        case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature:
             return sig.choice.ecdsaBrainpoolP256r1Signature.rSig.present ==
-                   Vanetza_Security_EccP256CurvePoint_PR_x_only;
-        case Vanetza_Security_Signature_PR_ecdsaBrainpoolP384r1Signature:
+                   Vanetza_Security2_EccP256CurvePoint_PR_x_only;
+        case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature:
             return sig.choice.ecdsaBrainpoolP384r1Signature.rSig.present ==
-                   Vanetza_Security_EccP384CurvePoint_PR_x_only;
+                   Vanetza_Security2_EccP384CurvePoint_PR_x_only;
         default:
             return true; // not an ECDSA signature at all
     }
 }
 
-void copy_coordinates(const Vanetza_Security_EccP256CurvePoint_t& point, PublicKey& key)
+void copy_coordinates(const Vanetza_Security2_EccP256CurvePoint_t& point, PublicKey& key)
 {
     switch (point.present) {
-        case Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256:
+        case Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256:
             key.compression = KeyCompression::NoCompression;
             pki::copy(point.choice.uncompressedP256.x, key.x);
             pki::copy(point.choice.uncompressedP256.y, key.y);
             break;
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0:
             key.compression = KeyCompression::Y0;
             pki::copy(point.choice.compressed_y_0, key.x);
             break;
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1:
             key.compression = KeyCompression::Y1;
             pki::copy(point.choice.compressed_y_1, key.x);
             break;
@@ -71,9 +71,9 @@ void copy_coordinates(const Vanetza_Security_EccP256CurvePoint_t& point, PublicK
     }
 }
 
-template<KeyType> PublicKey make_public_key(const Vanetza_Security_EccP256CurvePoint_t& point);
+template<KeyType> PublicKey make_public_key(const Vanetza_Security2_EccP256CurvePoint_t& point);
 
-template<> PublicKey make_public_key<KeyType::NistP256>(const Vanetza_Security_EccP256CurvePoint_t& point)
+template<> PublicKey make_public_key<KeyType::NistP256>(const Vanetza_Security2_EccP256CurvePoint_t& point)
 {
     PublicKey pub;
     pub.type = KeyType::NistP256;
@@ -81,7 +81,7 @@ template<> PublicKey make_public_key<KeyType::NistP256>(const Vanetza_Security_E
     return pub;
 }
 
-template<> PublicKey make_public_key<KeyType::BrainpoolP256r1>(const Vanetza_Security_EccP256CurvePoint_t& point)
+template<> PublicKey make_public_key<KeyType::BrainpoolP256r1>(const Vanetza_Security2_EccP256CurvePoint_t& point)
 {
     PublicKey pub;
     pub.type = KeyType::BrainpoolP256r1;
@@ -91,12 +91,12 @@ template<> PublicKey make_public_key<KeyType::BrainpoolP256r1>(const Vanetza_Sec
 
 } // namespace
 
-Certificate::Certificate() : m_asn1(asn_DEF_Vanetza_Security_EtsiTs103097Certificate)
+Certificate::Certificate() : m_asn1(asn_DEF_Vanetza_Security2_EtsiTs103097Certificate)
 {
 }
 
-Certificate::Certificate(const Vanetza_Security_EtsiTs103097Certificate_t& src) :
-    m_asn1(asn_DEF_Vanetza_Security_EtsiTs103097Certificate, &src)
+Certificate::Certificate(const Vanetza_Security2_EtsiTs103097Certificate_t& src) :
+    m_asn1(asn_DEF_Vanetza_Security2_EtsiTs103097Certificate, &src)
 {
 }
 
@@ -113,12 +113,12 @@ PublicKey Certificate::get_public_key() const
 boost::optional<PublicKey> Certificate::get_encryption_key() const
 {
     if (m_asn1->toBeSigned.encryptionKey) {
-        const Vanetza_Security_PublicEncryptionKey_t& enckey = *m_asn1->toBeSigned.encryptionKey;
+        const Vanetza_Security2_PublicEncryptionKey_t& enckey = *m_asn1->toBeSigned.encryptionKey;
         switch (enckey.publicKey.present) {
-            case Vanetza_Security_BasePublicEncryptionKey_PR_eciesNistP256:
+            case Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256:
                 return make_public_key<KeyType::NistP256>(enckey.publicKey.choice.eciesNistP256);
                 break;
-            case Vanetza_Security_BasePublicEncryptionKey_PR_eciesBrainpoolP256r1:
+            case Vanetza_Security2_BasePublicEncryptionKey_PR_eciesBrainpoolP256r1:
                 return make_public_key<KeyType::BrainpoolP256r1>(enckey.publicKey.choice.eciesBrainpoolP256r1);
                 break;
             default:
@@ -138,28 +138,28 @@ Clock::time_point Certificate::valid_since() const
 Clock::time_point Certificate::valid_until() const
 {
     Clock::duration d;
-    const Vanetza_Security_Duration& asn1_d = m_asn1->toBeSigned.validityPeriod.duration;
+    const Vanetza_Security2_Duration& asn1_d = m_asn1->toBeSigned.validityPeriod.duration;
     switch (asn1_d.present) {
-        case Vanetza_Security_Duration_PR_years:
+        case Vanetza_Security2_Duration_PR_years:
             // IEEE 1609.2: "A year is considered to be 31556952 seconds"
             d = asn1_d.choice.years * std::chrono::seconds(31556952);
             break;
-        case Vanetza_Security_Duration_PR_sixtyHours:
+        case Vanetza_Security2_Duration_PR_sixtyHours:
             d = std::chrono::hours(60 * asn1_d.choice.sixtyHours);
             break;
-        case Vanetza_Security_Duration_PR_hours:
+        case Vanetza_Security2_Duration_PR_hours:
             d = std::chrono::hours(asn1_d.choice.hours);
             break;
-        case Vanetza_Security_Duration_PR_minutes:
+        case Vanetza_Security2_Duration_PR_minutes:
             d = std::chrono::minutes(asn1_d.choice.minutes);
             break;
-        case Vanetza_Security_Duration_PR_seconds:
+        case Vanetza_Security2_Duration_PR_seconds:
             d = std::chrono::seconds(asn1_d.choice.seconds);
             break;
-        case Vanetza_Security_Duration_PR_milliseconds:
+        case Vanetza_Security2_Duration_PR_milliseconds:
             d = std::chrono::milliseconds(asn1_d.choice.milliseconds);
             break;
-        case Vanetza_Security_Duration_PR_microseconds:
+        case Vanetza_Security2_Duration_PR_microseconds:
             d = std::chrono::microseconds(asn1_d.choice.microseconds);
             break;
         default:
@@ -192,7 +192,7 @@ ByteBuffer Certificate::encode() const
 
 void Certificate::print() const
 {
-    xer_fprint(stdout, &asn_DEF_Vanetza_Security_EtsiTs103097Certificate, &*m_asn1);
+    xer_fprint(stdout, &asn_DEF_Vanetza_Security2_EtsiTs103097Certificate, &*m_asn1);
 }
 
 bool Certificate::is_canonical() const
@@ -225,7 +225,7 @@ bool is_currently_valid(const Certificate& cert, Clock::time_point t)
 bool is_root_ca(const Certificate& cert)
 {
     const auto& issuer = cert.raw().issuer;
-    const bool self_issued = (issuer.present == Vanetza_Security_IssuerIdentifier_PR_self);
+    const bool self_issued = (issuer.present == Vanetza_Security2_IssuerIdentifier_PR_self);
     if (!self_issued) {
         return false;
     }
@@ -241,7 +241,7 @@ bool is_root_ca(const Certificate& cert)
         bool sign_ctl = false;
 
         for (int i = 0; i < tbs.appPermissions->list.count; ++i) {
-            const Vanetza_Security_PsidSsp_t* permission = tbs.appPermissions->list.array[i];
+            const Vanetza_Security2_PsidSsp_t* permission = tbs.appPermissions->list.array[i];
             if (!permission) {
                 continue;
             }
@@ -285,10 +285,10 @@ bool issuing_scope_contains(const Certificate& cert, ItsAid target)
             continue;
         }
         const auto& sp = group->subjectPermissions;
-        if (sp.present == Vanetza_Security_SubjectPermissions_PR_all) {
+        if (sp.present == Vanetza_Security2_SubjectPermissions_PR_all) {
             return true;
         }
-        if (sp.present == Vanetza_Security_SubjectPermissions_PR_explicit) {
+        if (sp.present == Vanetza_Security2_SubjectPermissions_PR_explicit) {
             const auto& ranges = sp.choice.Explicit.list;
             for (int j = 0; j < ranges.count; ++j) {
                 if (ranges.array[j] && ranges.array[j]->psid == static_cast<long>(target)) {
@@ -323,7 +323,7 @@ CertificateRole certificate_role(const Certificate& cert)
     }
 
     const auto& tbs = cert.raw().toBeSigned;
-    const bool self_issued = (cert.raw().issuer.present == Vanetza_Security_IssuerIdentifier_PR_self);
+    const bool self_issued = (cert.raw().issuer.present == Vanetza_Security2_IssuerIdentifier_PR_self);
     const bool has_cert_issue = tbs.certIssuePermissions && tbs.certIssuePermissions->list.count > 0;
 
     if (self_issued) {
@@ -343,35 +343,35 @@ CertificateRole certificate_role(const Certificate& cert)
 
     // End entity: §7.2.2 EC uses CertificateId name, §7.2.1 AT uses CertificateId none.
     switch (tbs.id.present) {
-        case Vanetza_Security_CertificateId_PR_name:
+        case Vanetza_Security2_CertificateId_PR_name:
             return CertificateRole::EnrolmentCredential;
-        case Vanetza_Security_CertificateId_PR_none:
+        case Vanetza_Security2_CertificateId_PR_none:
             return CertificateRole::AuthorizationTicket;
         default:
             return CertificateRole::Unknown;
     }
 }
 
-bool is_canonical(const Vanetza_Security_EtsiTs103097Certificate_t& cert)
+bool is_canonical(const Vanetza_Security2_EtsiTs103097Certificate_t& cert)
 {
     bool compressed_point = true;
-    const Vanetza_Security_VerificationKeyIndicator& indicator = cert.toBeSigned.verifyKeyIndicator;
-    if (indicator.present == Vanetza_Security_VerificationKeyIndicator_PR_verificationKey) {
-        const Vanetza_Security_PublicVerificationKey& pubkey = indicator.choice.verificationKey;
+    const Vanetza_Security2_VerificationKeyIndicator& indicator = cert.toBeSigned.verifyKeyIndicator;
+    if (indicator.present == Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey) {
+        const Vanetza_Security2_PublicVerificationKey& pubkey = indicator.choice.verificationKey;
         switch (pubkey.present) {
-            case Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256:
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256:
                 compressed_point = is_compressed(pubkey.choice.ecdsaNistP256);
                 break;
-            case Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
                 compressed_point = is_compressed(pubkey.choice.ecdsaBrainpoolP256r1);
                 break;
-            case Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
                 compressed_point = is_compressed(pubkey.choice.ecdsaBrainpoolP384r1);
                 break;
             default:
                 break;
         }
-    } else if (indicator.present == Vanetza_Security_VerificationKeyIndicator_PR_reconstructionValue) {
+    } else if (indicator.present == Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue) {
         compressed_point = is_compressed(indicator.choice.reconstructionValue);
     }
 
@@ -384,32 +384,32 @@ bool is_canonical(const Vanetza_Security_EtsiTs103097Certificate_t& cert)
     }
 }
 
-Sha256Hash calculate_sha256_hash(CryptoProvider& crypto, const Vanetza_Security_Certificate_t& cert)
+Sha256Hash calculate_sha256_hash(CryptoProvider& crypto, const Vanetza_Security2_Certificate_t& cert)
 {
-    ByteBuffer buffer = asn1::encode_oer(asn_DEF_Vanetza_Security_Certificate, &cert);
+    ByteBuffer buffer = asn1::encode_oer(asn_DEF_Vanetza_Security2_Certificate, &cert);
     return crypto.calculate_sha256_hash(buffer.data(), buffer.size());
 }
 
-Sha384Hash calculate_sha384_hash(CryptoProvider& sec, const Vanetza_Security_Certificate_t& cert)
+Sha384Hash calculate_sha384_hash(CryptoProvider& sec, const Vanetza_Security2_Certificate_t& cert)
 {
-    ByteBuffer buffer = asn1::encode_oer(asn_DEF_Vanetza_Security_Certificate, &cert);
+    ByteBuffer buffer = asn1::encode_oer(asn_DEF_Vanetza_Security2_Certificate, &cert);
     return sec.calculate_sha384_hash(buffer.data(), buffer.size());
 }
 
-HashedId8 calculate_hashed_id8(CryptoProvider& sec, const Vanetza_Security_Certificate_t& cert)
+HashedId8 calculate_hashed_id8(CryptoProvider& sec, const Vanetza_Security2_Certificate_t& cert)
 {
     if (!is_canonical(cert)) {
         throw std::runtime_error("HashedId8 can only be calculated for canonical certificates");
     }
 
     // all explicit certificates possess an verification key
-    const Vanetza_Security_VerificationKeyIndicator& indicator = cert.toBeSigned.verifyKeyIndicator;
-    if (indicator.present == Vanetza_Security_VerificationKeyIndicator_PR_verificationKey) {
+    const Vanetza_Security2_VerificationKeyIndicator& indicator = cert.toBeSigned.verifyKeyIndicator;
+    if (indicator.present == Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey) {
         switch (indicator.choice.verificationKey.present) {
-            case Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256:
-            case Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256:
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
                 return HashedId8 { calculate_sha256_hash(sec, cert) };
-            case Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
                 return HashedId8 { calculate_sha384_hash(sec, cert) };
             default:
                 throw std::runtime_error("do not know how to hash the certificate");
@@ -421,20 +421,20 @@ HashedId8 calculate_hashed_id8(CryptoProvider& sec, const Vanetza_Security_Certi
     }
 }
 
-PublicKey make_public_key(KeyType t, const Vanetza_Security_EccP256CurvePoint_t& point)
+PublicKey make_public_key(KeyType t, const Vanetza_Security2_EccP256CurvePoint_t& point)
 {
     PublicKey pub;
     pub.type = t;
     switch (point.present) {
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0:
             pub.compression = KeyCompression::Y0;
             pub.x = copy(point.choice.compressed_y_0);
             break;
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1:
             pub.compression = KeyCompression::Y1;
             pub.x = copy(point.choice.compressed_y_1);
             break;
-        case Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256:
+        case Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256:
             pub.compression = KeyCompression::NoCompression;
             pub.x = copy(point.choice.uncompressedP256.x);
             pub.y = copy(point.choice.uncompressedP256.y);
@@ -446,20 +446,20 @@ PublicKey make_public_key(KeyType t, const Vanetza_Security_EccP256CurvePoint_t&
     return pub;
 }
 
-PublicKey make_public_key(KeyType t, const Vanetza_Security_EccP384CurvePoint_t& point)
+PublicKey make_public_key(KeyType t, const Vanetza_Security2_EccP384CurvePoint_t& point)
 {
     PublicKey pub;
     pub.type = t;
     switch (point.present) {
-        case Vanetza_Security_EccP384CurvePoint_PR_compressed_y_0:
+        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0:
             pub.compression = KeyCompression::Y0;
             pub.x = copy(point.choice.compressed_y_0);
             break;
-        case Vanetza_Security_EccP384CurvePoint_PR_compressed_y_1:
+        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1:
             pub.compression = KeyCompression::Y1;
             pub.x = copy(point.choice.compressed_y_1);
             break;
-        case Vanetza_Security_EccP384CurvePoint_PR_uncompressedP384:
+        case Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384:
             pub.compression = KeyCompression::NoCompression;
             pub.x = copy(point.choice.uncompressedP384.x);
             pub.y = copy(point.choice.uncompressedP384.y);
@@ -471,16 +471,16 @@ PublicKey make_public_key(KeyType t, const Vanetza_Security_EccP384CurvePoint_t&
     return pub;
 }
 
-PublicKey get_public_key(const Vanetza_Security_PublicVerificationKey_t& input)
+PublicKey get_public_key(const Vanetza_Security2_PublicVerificationKey_t& input)
 {
     switch (input.present) {
-        case Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256:
+        case Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256:
             return make_public_key(KeyType::NistP256, input.choice.ecdsaNistP256);
             break;
-        case Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
+        case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
             return make_public_key(KeyType::BrainpoolP256r1, input.choice.ecdsaBrainpoolP256r1);
             break;
-        case Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
+        case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
             return make_public_key(KeyType::BrainpoolP384r1, input.choice.ecdsaBrainpoolP384r1);
             break;
         default:
@@ -489,10 +489,10 @@ PublicKey get_public_key(const Vanetza_Security_PublicVerificationKey_t& input)
     }
 }
 
-PublicKey get_public_key(const Vanetza_Security_Certificate_t& cert)
+PublicKey get_public_key(const Vanetza_Security2_Certificate_t& cert)
 {
     switch (cert.toBeSigned.verifyKeyIndicator.present) {
-        case Vanetza_Security_VerificationKeyIndicator_PR_verificationKey:
+        case Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey:
             return get_public_key(cert.toBeSigned.verifyKeyIndicator.choice.verificationKey);
             break;
         default:
@@ -500,10 +500,10 @@ PublicKey get_public_key(const Vanetza_Security_Certificate_t& cert)
     }
 }
 
-std::string get_name(const Vanetza_Security_Certificate_t& cert)
+std::string get_name(const Vanetza_Security2_Certificate_t& cert)
 {
     std::string name;
-    if (cert.toBeSigned.id.present == Vanetza_Security_CertificateId_PR_name) {
+    if (cert.toBeSigned.id.present == Vanetza_Security2_CertificateId_PR_name) {
         const UTF8String_t& hostname = cert.toBeSigned.id.choice.name;
         name = std::string { hostname.buf, hostname.buf + hostname.size };
     }

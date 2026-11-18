@@ -5,7 +5,7 @@
 #include "test_security.hpp"
 #include "stub_certificate.hpp"
 #include "validation.hpp"
-#include <vanetza/asn1/security/SignedData.h>
+#include <vanetza/asn1/security/r2/SignedData.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <gtest/gtest.h>
 #include <cstring>
@@ -37,8 +37,8 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
 
     SignedData envelope =
         create_external_signed(payload, *m_security, *m_crypto, ec_key, HashAlgorithm::SHA256, &ec_cert);
-    ASSERT_EQ(Vanetza_Security_Ieee1609Dot2Content_PR_signedData, envelope->content->present);
-    Vanetza_Security_SignedData_t* sd = envelope->content->choice.signedData;
+    ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, envelope->content->present);
+    Vanetza_Security2_SignedData_t* sd = envelope->content->choice.signedData;
     ASSERT_NE(nullptr, sd);
 
     // payload.extDataHash present, payload.data absent
@@ -46,7 +46,7 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
     ASSERT_NE(nullptr, sd->tbsData->payload);
     ASSERT_NE(nullptr, sd->tbsData->payload->extDataHash);
     EXPECT_EQ(nullptr, sd->tbsData->payload->data);
-    ASSERT_EQ(Vanetza_Security_HashedData_PR_sha256HashedData, sd->tbsData->payload->extDataHash->present);
+    ASSERT_EQ(Vanetza_Security2_HashedData_PR_sha256HashedData, sd->tbsData->payload->extDataHash->present);
 
     // hash equals SHA-256(payload)
     Sha256Hash expected = m_crypto->calculate_sha256_hash(payload.data(), payload.size());
@@ -55,7 +55,7 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
     EXPECT_EQ(0, std::memcmp(hash_oct.buf, expected.octets.data(), 32));
 
     // signer = digest, matches HashedId8(ec_cert)
-    ASSERT_EQ(Vanetza_Security_SignerIdentifier_PR_digest, sd->signer.present);
+    ASSERT_EQ(Vanetza_Security2_SignerIdentifier_PR_digest, sd->signer.present);
     HashedId8 ec_hid8 = ec_cert.calculate_hashed_id8(*m_crypto);
     EXPECT_TRUE(sd->signer.choice.digest == ec_hid8.octets);
 
@@ -77,7 +77,7 @@ TEST_F(SignedBuilderTest, signed_data_is_invalid_for_certificate_with_unusable_k
     KeyReference ec_key = m_security->create_signing_key(KeyType::NistP256).value();
     SignedData envelope =
         create_external_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, ec_key, HashAlgorithm::SHA256, &cert);
-    ASSERT_EQ(Vanetza_Security_Ieee1609Dot2Content_PR_signedData, envelope->content->present);
+    ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, envelope->content->present);
     EXPECT_FALSE(validate(*m_crypto, *envelope->content->choice.signedData, cert.raw()));
 }
 

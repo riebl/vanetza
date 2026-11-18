@@ -2,14 +2,13 @@
 #include "certificate.hpp"
 #include "keys.hpp"
 #include "test_keys.hpp"
-#include <vanetza/asn1/security/EtsiTs103097Certificate.h>
-#include <vanetza/asn1/security/PsidGroupPermissions.h>
-#include <vanetza/asn1/security/PsidSsp.h>
-#include <vanetza/asn1/security/SequenceOfPsidGroupPermissions.h>
-#include <vanetza/asn1/security/SequenceOfPsidSsp.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Certificate.h>
+#include <vanetza/asn1/security/r2/PsidGroupPermissions.h>
+#include <vanetza/asn1/security/r2/PsidSsp.h>
+#include <vanetza/asn1/security/r2/SequenceOfPsidGroupPermissions.h>
+#include <vanetza/asn1/security/r2/SequenceOfPsidSsp.h>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/public_key.hpp>
-#include <vanetza/security/v3/certificate.hpp>
 #include <gtest/gtest.h>
 #include <array>
 #include <cstdlib>
@@ -39,56 +38,58 @@ enum class CertId
     None
 };
 
-void set_issuer(Vanetza_Security_EtsiTs103097Certificate_t& cert, Issuer issuer)
+void set_issuer(Vanetza_Security2_EtsiTs103097Certificate_t& cert, Issuer issuer)
 {
     if (issuer == Issuer::Self) {
-        cert.issuer.present = Vanetza_Security_IssuerIdentifier_PR_self;
-        cert.issuer.choice.self = Vanetza_Security_HashAlgorithm_sha256;
+        cert.issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
+        cert.issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
     } else {
         static const std::array<char, 8> digest { 1, 2, 3, 4, 5, 6, 7, 8 };
-        cert.issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+        cert.issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
         OCTET_STRING_fromBuf(&cert.issuer.choice.sha256AndDigest, digest.data(), digest.size());
     }
 }
 
-void set_cert_id(Vanetza_Security_ToBeSignedCertificate_t& tbs, CertId id)
+void set_cert_id(Vanetza_Security2_ToBeSignedCertificate_t& tbs, CertId id)
 {
     if (id == CertId::Name) {
-        tbs.id.present = Vanetza_Security_CertificateId_PR_name;
+        tbs.id.present = Vanetza_Security2_CertificateId_PR_name;
         OCTET_STRING_fromBuf(&tbs.id.choice.name, "test-cert", 9);
     } else {
-        tbs.id.present = Vanetza_Security_CertificateId_PR_none;
+        tbs.id.present = Vanetza_Security2_CertificateId_PR_none;
     }
 }
 
-void add_app_perm(Vanetza_Security_ToBeSignedCertificate_t& tbs, ItsAid psid)
+void add_app_perm(Vanetza_Security2_ToBeSignedCertificate_t& tbs, ItsAid psid)
 {
     if (!tbs.appPermissions) {
-        tbs.appPermissions = asn1::allocate<Vanetza_Security_SequenceOfPsidSsp_t>();
+        tbs.appPermissions = asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
     }
-    auto* ps = asn1::allocate<Vanetza_Security_PsidSsp_t>();
+    auto* ps = asn1::allocate<Vanetza_Security2_PsidSsp_t>();
     ps->psid = static_cast<long>(psid);
     ASN_SEQUENCE_ADD(&tbs.appPermissions->list, ps);
 }
 
-void add_cert_issue_perm(Vanetza_Security_ToBeSignedCertificate_t& tbs, ItsAid psid)
+void add_cert_issue_perm(Vanetza_Security2_ToBeSignedCertificate_t& tbs, ItsAid psid)
 {
     if (!tbs.certIssuePermissions) {
-        tbs.certIssuePermissions = asn1::allocate<Vanetza_Security_SequenceOfPsidGroupPermissions_t>();
+        tbs.certIssuePermissions = asn1::allocate<Vanetza_Security2_SequenceOfPsidGroupPermissions_t>();
     }
-    auto* group = asn1::allocate<Vanetza_Security_PsidGroupPermissions_t>();
-    group->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_explicit;
-    vanetza::security::v3::add_psid_group_permission(group, psid, { 0x01 }, { 0xff });
+    auto* group = asn1::allocate<Vanetza_Security2_PsidGroupPermissions_t>();
+    group->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
+    auto* range = asn1::allocate<Vanetza_Security2_PsidSspRange_t>();
+    range->psid = static_cast<long>(psid);
+    ASN_SEQUENCE_ADD(&group->subjectPermissions.choice.Explicit, range);
     ASN_SEQUENCE_ADD(&tbs.certIssuePermissions->list, group);
 }
 
 Certificate build(Issuer issuer, CertId id, const std::vector<ItsAid>& app_perms,
     const std::vector<ItsAid>& cert_issue_perms)
 {
-    asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs103097Certificate_t>
-        cert(asn_DEF_Vanetza_Security_EtsiTs103097Certificate);
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Certificate_t>
+        cert(asn_DEF_Vanetza_Security2_EtsiTs103097Certificate);
     cert->version = 3;
-    cert->type = Vanetza_Security_CertificateType_explicit;
+    cert->type = Vanetza_Security2_CertificateType_explicit;
     set_issuer(*cert, issuer);
 
     auto& tbs = cert->toBeSigned;
@@ -97,9 +98,9 @@ Certificate build(Issuer issuer, CertId id, const std::vector<ItsAid>& app_perms
     tbs.cracaId.size = 3;
     tbs.crlSeries = 0;
     tbs.validityPeriod.start = 0;
-    tbs.validityPeriod.duration.present = Vanetza_Security_Duration_PR_hours;
+    tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
     tbs.validityPeriod.duration.choice.hours = 24;
-    tbs.verifyKeyIndicator.present = Vanetza_Security_VerificationKeyIndicator_PR_verificationKey;
+    tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
     set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, make_key());
 
     for (ItsAid p : app_perms) {

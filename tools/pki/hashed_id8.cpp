@@ -1,6 +1,6 @@
 #include "hashed_id8.hpp"
 #include "hexstring.hpp"
-#include <vanetza/asn1/security/HashedId8.h>
+#include <vanetza/asn1/security/r2/HashedId8.h>
 #include <boost/algorithm/hex.hpp>
 #include <algorithm>
 #include <cctype>
@@ -84,7 +84,7 @@ bool lexical_cast(const std::string& input, HashedId8& hid8)
     return staging.has_value();
 }
 
-bool equals(const Vanetza_Security_HashedId8_t& asn, const HashedId8& own)
+bool equals(const Vanetza_Security2_HashedId8_t& asn, const HashedId8& own)
 {
     return asn.size == own.octets.size() && std::memcmp(asn.buf, own.octets.data(), own.octets.size()) == 0;
 }

@@ -9,10 +9,10 @@
 #include "sha.hpp"
 #include "signed_builder.hpp"
 #include <vanetza/asn1/byte_view.hpp>
-#include <vanetza/asn1/security/EtsiTs102941Data.h>
-#include <vanetza/asn1/security/InnerAtRequest.h>
-#include <vanetza/asn1/security/SharedAtRequest.h>
-#include <vanetza/asn1/security/ValidityPeriod.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
+#include <vanetza/asn1/security/r2/InnerAtRequest.h>
+#include <vanetza/asn1/security/r2/SharedAtRequest.h>
+#include <vanetza/asn1/security/r2/ValidityPeriod.h>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
@@ -27,15 +27,15 @@ namespace pki
 namespace
 {
 
-void add_app_permissions(Vanetza_Security_CertificateSubjectAttributes_t& csa, const std::list<PsidSsp>& permissions)
+void add_app_permissions(Vanetza_Security2_CertificateSubjectAttributes_t& csa, const std::list<PsidSsp>& permissions)
 {
-    csa.appPermissions = asn1::allocate<Vanetza_Security_SequenceOfPsidSsp_t>();
+    csa.appPermissions = asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
     for (const auto& perm : permissions) {
-        auto* psid_ssp = asn1::allocate<Vanetza_Security_PsidSsp_t>();
+        auto* psid_ssp = asn1::allocate<Vanetza_Security2_PsidSsp_t>();
         psid_ssp->psid = perm.psid;
         if (!perm.ssp.empty()) {
-            psid_ssp->ssp = asn1::allocate<Vanetza_Security_ServiceSpecificPermissions_t>();
-            psid_ssp->ssp->present = Vanetza_Security_ServiceSpecificPermissions_PR_bitmapSsp;
+            psid_ssp->ssp = asn1::allocate<Vanetza_Security2_ServiceSpecificPermissions_t>();
+            psid_ssp->ssp->present = Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp;
             copy(perm.ssp, psid_ssp->ssp->choice.bitmapSsp);
         }
         if (asn_sequence_add(csa.appPermissions, psid_ssp) != 0) {
@@ -47,7 +47,7 @@ void add_app_permissions(Vanetza_Security_CertificateSubjectAttributes_t& csa, c
 // Encrypt `plaintext` to `recipient_certificate` using a fresh AES key
 // and populate `dest` (an EtsiTs103097Data-Encrypted value member of a parent
 // struct) in place. Precondition: `dest` is zero-initialised.
-void encrypt_into(Vanetza_Security_EtsiTs103097Data_Encrypted_85P0_t& dest, SecurityModule& security,
+void encrypt_into(Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t& dest, SecurityModule& security,
     CryptoProvider& crypto, const ByteBuffer& plaintext, const Certificate& recipient_certificate)
 {
     boost::optional<PublicKey> enc_key = recipient_certificate.get_encryption_key();
@@ -97,17 +97,17 @@ ByteBuffer build_signed_authorization_request(
 
     // Outer EtsiTs102941Data{authorizationRequest = InnerAtRequest}.
     // We populate the InnerAtRequest fields in place inside the wrapper.
-    asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security_EtsiTs102941Data);
-    mgmt->version = Vanetza_Security_Version_v1;
-    mgmt->content.present = Vanetza_Security_EtsiTs102941DataContent_PR_authorizationRequest;
-    Vanetza_Security_InnerAtRequest_t& iar = mgmt->content.choice.authorizationRequest;
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    mgmt->version = Vanetza_Security2_Version_v1;
+    mgmt->content.present = Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_authorizationRequest;
+    Vanetza_Security2_InnerAtRequest_t& iar = mgmt->content.choice.authorizationRequest;
 
     // 1. Public keys carried in the request
     // verificationKey is required and will be the new AT's verification key
     set_verification_key(iar.publicKeys.verificationKey, params.verification_key);
     // encryptionKey is optional for future encrypted communication
     if (params.at_encryption_key) {
-        iar.publicKeys.encryptionKey = asn1::allocate<Vanetza_Security_PublicEncryptionKey_t>();
+        iar.publicKeys.encryptionKey = asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
         set_encryption_key(*iar.publicKeys.encryptionKey, *params.at_encryption_key);
     }
 
@@ -120,25 +120,25 @@ ByteBuffer build_signed_authorization_request(
     asn1::assign(iar.hmacKey, hmac_key_view);
 
     // 3. SharedAtRequest
-    Vanetza_Security_SharedAtRequest_t& sar = iar.sharedAtRequest;
+    Vanetza_Security2_SharedAtRequest_t& sar = iar.sharedAtRequest;
     HashedId8 ea_hid8 = params.ea_certificate->calculate_hashed_id8(crypto);
     OCTET_STRING_fromBuf(&sar.eaId, reinterpret_cast<const char*>(ea_hid8.octets.data()), ea_hid8.octets.size());
-    sar.certificateFormat = Vanetza_Security_CertificateFormat_ts103097v131;
+    sar.certificateFormat = Vanetza_Security2_CertificateFormat_ts103097v131;
     add_app_permissions(sar.requestedSubjectAttributes, params.permissions);
     if (params.validity_period) {
-        sar.requestedSubjectAttributes.validityPeriod = asn1::allocate<Vanetza_Security_ValidityPeriod_t>();
+        sar.requestedSubjectAttributes.validityPeriod = asn1::allocate<Vanetza_Security2_ValidityPeriod_t>();
         auto* vp = sar.requestedSubjectAttributes.validityPeriod;
         vp->start = security::v3::convert_time32(params.validity_period->start);
-        vp->duration.present = Vanetza_Security_Duration_PR_hours;
+        vp->duration.present = Vanetza_Security2_Duration_PR_hours;
         vp->duration.choice.hours = params.validity_period->duration.count();
     }
 
     // 4. keyTag = first 16 bytes of HMAC-SHA256(hmacKey, verifyKey [|| encKey])
     ByteBuffer hmac_input =
-        asn1::encode_oer(asn_DEF_Vanetza_Security_PublicVerificationKey, &iar.publicKeys.verificationKey);
+        asn1::encode_oer(asn_DEF_Vanetza_Security2_PublicVerificationKey, &iar.publicKeys.verificationKey);
     if (iar.publicKeys.encryptionKey) {
         ByteBuffer enc_oer =
-            asn1::encode_oer(asn_DEF_Vanetza_Security_PublicEncryptionKey, iar.publicKeys.encryptionKey);
+            asn1::encode_oer(asn_DEF_Vanetza_Security2_PublicEncryptionKey, iar.publicKeys.encryptionKey);
         hmac_input.insert(hmac_input.end(), enc_oer.begin(), enc_oer.end());
     }
     expected<security::Sha256Hmac> hmac = crypto.calculate_hmac_sha256(hmac_key_view, create_byte_view(hmac_input));
@@ -149,13 +149,13 @@ ByteBuffer build_signed_authorization_request(
     asn1::assign(sar.keyTag, create_byte_view(key_tag.octets));
 
     // 5. EC proof: external-payload signed data over SharedAtRequest, signed by EC.
-    ByteBuffer sar_encoded = asn1::encode_oer(asn_DEF_Vanetza_Security_SharedAtRequest, &sar);
+    ByteBuffer sar_encoded = asn1::encode_oer(asn_DEF_Vanetza_Security2_SharedAtRequest, &sar);
     SignedData ec_signed =
         create_external_signed(sar_encoded, security, crypto, params.ec_key, params.hash_algo, params.ec);
     ByteBuffer ec_signed_encoded = ec_signed.encode();
 
     // 6. Encrypt the EC proof to the EA → encryptedEcSignature
-    iar.ecSignature.present = Vanetza_Security_EcSignature_PR_encryptedEcSignature;
+    iar.ecSignature.present = Vanetza_Security2_EcSignature_PR_encryptedEcSignature;
     encrypt_into(
         iar.ecSignature.choice.encryptedEcSignature, security, crypto, ec_signed_encoded, *params.ea_certificate);
 

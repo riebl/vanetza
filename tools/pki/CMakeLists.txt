@@ -52,7 +52,7 @@ add_library(pki_library STATIC
 target_link_libraries(pki_library PUBLIC
     Boost::headers
     CLI11::CLI11
-    asn1 common security)
+    asn1 asn1_security_r2 common security)
 if(TARGET OpenSSL::SSL)
     target_link_libraries(pki_library PRIVATE OpenSSL::SSL)
     target_compile_definitions(pki_library PRIVATE VANETZA_PKI_WITH_TLS=1)

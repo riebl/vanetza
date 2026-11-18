@@ -4,7 +4,7 @@
 #include "exception.hpp"
 #include "filesystem.hpp"
 #include "validation.hpp"
-#include <vanetza/asn1/security/ToBeSignedCrl.h>
+#include <vanetza/asn1/security/r2/ToBeSignedCrl.h>
 
 namespace vanetza
 {
@@ -12,7 +12,7 @@ namespace pki
 {
 
 CertificateRevocationList::CertificateRevocationList() :
-    m_asn1(asn_DEF_Vanetza_Security_CertificateRevocationListMessage)
+    m_asn1(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_CertificateRevocationListMessage)
 {
 }
 
@@ -47,13 +47,13 @@ CertificateRevocationList CertificateRevocationList::from_file(const std::filesy
 
 boost::optional<HashedId8> CertificateRevocationList::get_hashed_id8(CryptoProvider& crypto) const
 {
-    const Vanetza_Security_SignedData_t* signed_data = get_signed_data(raw());
+    const Vanetza_Security2_SignedData_t* signed_data = get_signed_data(raw());
     if (signed_data) {
         switch (signed_data->signer.present) {
-            case Vanetza_Security_SignerIdentifier_PR_digest:
+            case Vanetza_Security2_SignerIdentifier_PR_digest:
                 return HashedId8::from_buffer(signed_data->signer.choice.digest);
-            case Vanetza_Security_SignerIdentifier_PR_certificate: {
-                const Vanetza_Security_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
+            case Vanetza_Security2_SignerIdentifier_PR_certificate: {
+                const Vanetza_Security2_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
                 if (certs.list.count == 1 && certs.list.array[0]) {
                     return calculate_hashed_id8(crypto, *certs.list.array[0]);
                 }
@@ -78,16 +78,16 @@ boost::optional<std::vector<HashedId8>> CertificateRevocationList::revoked_entri
     if (!mgmt.decode(*opaque)) {
         return boost::none;
     }
-    if (mgmt->content.present != Vanetza_Security_EtsiTs102941DataContent_PR_certificateRevocationList) {
+    if (mgmt->content.present != Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateRevocationList) {
         return boost::none;
     }
-    const Vanetza_Security_ToBeSignedCrl_t& tbs = mgmt->content.choice.certificateRevocationList;
+    const Vanetza_Security2_ToBeSignedCrl_t& tbs = mgmt->content.choice.certificateRevocationList;
 
     const auto& list = tbs.entries.list;
     std::vector<HashedId8> result;
     result.reserve(list.count);
     for (int i = 0; i < list.count; ++i) {
-        const Vanetza_Security_CrlEntry_t* entry = list.array[i];
+        const Vanetza_Security2_CrlEntry_t* entry = list.array[i];
         if (!entry) {
             continue;
         }

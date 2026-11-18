@@ -9,8 +9,8 @@
 #include "test_keys.hpp"
 #include "test_security.hpp"
 #include "validation.hpp"
-#include <vanetza/asn1/security/EtsiTs102941Data.h>
-#include <vanetza/asn1/security/InnerEcRequest.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
+#include <vanetza/asn1/security/r2/InnerEcRequest.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <gtest/gtest.h>
@@ -43,7 +43,7 @@ protected:
     }
 
     // Decode the unsecuredData payload of a signed Ieee1609Dot2Data into the given wrapper type.
-    template<class Wrapper> static Wrapper decode_unsecured(const Vanetza_Security_SignedData_t& signed_data)
+    template<class Wrapper> static Wrapper decode_unsecured(const Vanetza_Security2_SignedData_t& signed_data)
     {
         const auto& payload = signed_data.tbsData->payload->data->content->choice.unsecuredData;
         Wrapper w;
@@ -74,16 +74,16 @@ TEST_F(EnrolmentRequestTest, outer_structure_matches_TS102941)
     SignedData outer;
     ASSERT_TRUE(outer.decode(encoded));
     EXPECT_EQ(3u, outer->protocolVersion);
-    ASSERT_EQ(Vanetza_Security_Ieee1609Dot2Content_PR_signedData, outer->content->present);
+    ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, outer->content->present);
     const auto* sd = outer->content->choice.signedData;
     ASSERT_NE(nullptr, sd);
-    EXPECT_EQ(Vanetza_Security_HashAlgorithm_sha256, sd->hashId);
-    EXPECT_EQ(Vanetza_Security_SignerIdentifier_PR_self, sd->signer.present);
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha256, sd->hashId);
+    EXPECT_EQ(Vanetza_Security2_SignerIdentifier_PR_self, sd->signer.present);
     ASSERT_NE(nullptr, sd->tbsData);
     EXPECT_EQ(aid::SCR, sd->tbsData->headerInfo.psid);
     ASSERT_NE(nullptr, sd->tbsData->payload);
     ASSERT_NE(nullptr, sd->tbsData->payload->data);
-    ASSERT_EQ(Vanetza_Security_Ieee1609Dot2Content_PR_unsecuredData, sd->tbsData->payload->data->content->present);
+    ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData, sd->tbsData->payload->data->content->present);
 }
 
 // The outer signature must verify against the canonical (bootstrap) key, as
@@ -113,13 +113,13 @@ TEST_F(EnrolmentRequestTest, pop_signature_verifies_with_verification_key)
     SignedData outer;
     ASSERT_TRUE(outer.decode(encoded));
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
-    ASSERT_EQ(Vanetza_Security_EtsiTs102941DataContent_PR_enrolmentRequest, mgmt->content.present);
+    ASSERT_EQ(Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_enrolmentRequest, mgmt->content.present);
 
     const auto& pop = mgmt->content.choice.enrolmentRequest;
     EXPECT_EQ(3u, pop.protocolVersion);
-    ASSERT_EQ(Vanetza_Security_Ieee1609Dot2Content_PR_signedData, pop.content->present);
+    ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, pop.content->present);
     const auto& pop_sd = *pop.content->choice.signedData;
-    EXPECT_EQ(Vanetza_Security_SignerIdentifier_PR_self, pop_sd.signer.present);
+    EXPECT_EQ(Vanetza_Security2_SignerIdentifier_PR_self, pop_sd.signer.present);
 
     Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *pop_sd.tbsData, nullptr);
     Signature signature = make_signature(pop_sd.signature);
@@ -139,13 +139,13 @@ TEST_F(EnrolmentRequestTest, inner_ec_request_carries_inputs)
 
     // Extract inner request from the POP's unsecured payload
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-    asn1::asn1c_oer_wrapper<Vanetza_Security_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security_InnerEcRequest);
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
     const auto& pop_payload = pop_sd.tbsData->payload->data->content->choice.unsecuredData;
     ASSERT_TRUE(inner.decode(pop_payload.buf, pop_payload.size));
 
     EXPECT_EQ(params.its_id.size(), static_cast<size_t>(inner->itsId.size));
     EXPECT_EQ(0, std::memcmp(inner->itsId.buf, params.its_id.data(), inner->itsId.size));
-    EXPECT_EQ(Vanetza_Security_CertificateFormat_ts103097v131, inner->certificateFormat);
+    EXPECT_EQ(Vanetza_Security2_CertificateFormat_ts103097v131, inner->certificateFormat);
 
     ASSERT_NE(nullptr, inner->requestedSubjectAttributes.appPermissions);
     ASSERT_EQ(1, inner->requestedSubjectAttributes.appPermissions->list.count);
@@ -166,20 +166,20 @@ TEST_F(EnrolmentRequestTest, inner_verification_key_matches_curve)
         ASSERT_TRUE(outer.decode(encoded));
         MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
         const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-        asn1::asn1c_oer_wrapper<Vanetza_Security_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security_InnerEcRequest);
+        asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
         const auto& pop_payload = pop_sd.tbsData->payload->data->content->choice.unsecuredData;
         ASSERT_TRUE(inner.decode(pop_payload.buf, pop_payload.size));
 
         const auto& vkey = inner->publicKeys.verificationKey;
         switch (key_type) {
             case KeyType::NistP256:
-                EXPECT_EQ(Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256, vkey.present);
+                EXPECT_EQ(Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256, vkey.present);
                 break;
             case KeyType::BrainpoolP256r1:
-                EXPECT_EQ(Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP256r1, vkey.present);
+                EXPECT_EQ(Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1, vkey.present);
                 break;
             case KeyType::BrainpoolP384r1:
-                EXPECT_EQ(Vanetza_Security_PublicVerificationKey_PR_ecdsaBrainpoolP384r1, vkey.present);
+                EXPECT_EQ(Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1, vkey.present);
                 break;
             default:
                 FAIL() << "unexpected key type";
@@ -211,7 +211,7 @@ TEST_F(EnrolmentRequestTest, conformant_EC_permission_is_SCR_only_TS103097_7_2_2
     ASSERT_TRUE(outer.decode(encoded));
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-    asn1::asn1c_oer_wrapper<Vanetza_Security_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security_InnerEcRequest);
+    asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
     const auto& pop_payload = pop_sd.tbsData->payload->data->content->choice.unsecuredData;
     ASSERT_TRUE(inner.decode(pop_payload.buf, pop_payload.size));
 
@@ -220,7 +220,7 @@ TEST_F(EnrolmentRequestTest, conformant_EC_permission_is_SCR_only_TS103097_7_2_2
     ASSERT_EQ(1, perms->list.count);
     EXPECT_EQ(static_cast<long>(aid::SCR), perms->list.array[0]->psid);
     ASSERT_NE(nullptr, perms->list.array[0]->ssp);
-    EXPECT_EQ(Vanetza_Security_ServiceSpecificPermissions_PR_bitmapSsp, perms->list.array[0]->ssp->present);
+    EXPECT_EQ(Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp, perms->list.array[0]->ssp->present);
 }
 
 // Mixed-curve stress: use Brainpool for the bootstrap key and NIST for the
@@ -271,7 +271,7 @@ TEST_F(EnrolmentRequestTest, outer_digest_signed_when_certificate_provided)
     const auto& sd = *outer->content->choice.signedData;
 
     // signer.present == digest, and digest matches HashedId8(ec_cert)
-    ASSERT_EQ(Vanetza_Security_SignerIdentifier_PR_digest, sd.signer.present);
+    ASSERT_EQ(Vanetza_Security2_SignerIdentifier_PR_digest, sd.signer.present);
     HashedId8 expected_hid8 = ec_cert.calculate_hashed_id8(*m_crypto);
     EXPECT_TRUE(sd.signer.choice.digest == expected_hid8.octets);
 
@@ -282,7 +282,7 @@ TEST_F(EnrolmentRequestTest, outer_digest_signed_when_certificate_provided)
     // PoP (inner) remains signer = self regardless of outer signer choice.
     MgmtData mgmt = decode_unsecured<MgmtData>(sd);
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-    EXPECT_EQ(Vanetza_Security_SignerIdentifier_PR_self, pop_sd.signer.present);
+    EXPECT_EQ(Vanetza_Security2_SignerIdentifier_PR_self, pop_sd.signer.present);
 }
 
 #if defined VANETZA_WITH_OPENSSL

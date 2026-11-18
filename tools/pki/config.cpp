@@ -18,7 +18,7 @@ boost::optional<std::string> lookup_dc_url(const std::filesystem::path& ectl_fil
         {
         }
 
-        void add_distribution_centre(const Vanetza_Security_DcEntry_t& dc) override
+        void add_distribution_centre(const Vanetza_Security2_DcEntry_t& dc) override
         {
             if (url) {
                 return;

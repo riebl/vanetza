@@ -9,13 +9,13 @@
 #include "time.hpp"
 #include "validation.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/AuthorizationResponseCode.h>
-#include <vanetza/asn1/security/EtsiTs102941Data.h>
-#include <vanetza/asn1/security/EtsiTs103097Certificate.h>
-#include <vanetza/asn1/security/Ieee1609Dot2Data.h>
-#include <vanetza/asn1/security/InnerAtResponse.h>
-#include <vanetza/asn1/security/SignedData.h>
-#include <vanetza/asn1/security/Time64.h>
+#include <vanetza/asn1/security/r2/AuthorizationResponseCode.h>
+#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Certificate.h>
+#include <vanetza/asn1/security/r2/Ieee1609Dot2Data.h>
+#include <vanetza/asn1/security/r2/InnerAtResponse.h>
+#include <vanetza/asn1/security/r2/SignedData.h>
+#include <vanetza/asn1/security/r2/Time64.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
@@ -41,7 +41,7 @@ struct AtResponseBuilder
     const Certificate* aa_cert;
     const KeyReference* aa_signing_key;
 
-    Vanetza_Security_AuthorizationResponseCode_t code = Vanetza_Security_AuthorizationResponseCode_ok;
+    Vanetza_Security2_AuthorizationResponseCode_t code = Vanetza_Security2_AuthorizationResponseCode_ok;
     bool include_certificate = true;
     boost::optional<long> psid_override;
     boost::optional<HashedId8> signer_digest_override;
@@ -50,8 +50,8 @@ struct AtResponseBuilder
     {
         // Inner: EtsiTs102941Data { authorizationResponse { InnerAtResponse } }
         MgmtData inner;
-        inner->version = Vanetza_Security_Version_v1;
-        inner->content.present = Vanetza_Security_EtsiTs102941DataContent_PR_authorizationResponse;
+        inner->version = Vanetza_Security2_Version_v1;
+        inner->content.present = Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_authorizationResponse;
         auto& at_resp = inner->content.choice.authorizationResponse;
 
         uint8_t req_hash[16];
@@ -63,44 +63,44 @@ struct AtResponseBuilder
             Certificate dummy_at = build_stub_certificate(dummy_key);
             ByteBuffer encoded_at = dummy_at.encode();
             void* decoded = nullptr;
-            EXPECT_TRUE(asn1::decode_oer(asn_DEF_Vanetza_Security_EtsiTs103097Certificate, &decoded, encoded_at));
-            at_resp.certificate = static_cast<Vanetza_Security_EtsiTs103097Certificate*>(decoded);
+            EXPECT_TRUE(asn1::decode_oer(asn_DEF_Vanetza_Security2_EtsiTs103097Certificate, &decoded, encoded_at));
+            at_resp.certificate = static_cast<Vanetza_Security2_EtsiTs103097Certificate*>(decoded);
         }
         EXPECT_TRUE(inner.validate());
         ByteBuffer inner_encoded = inner.encode();
 
         // Outer: EtsiTs103097Data { signedData (signer=digest(AA)) }
-        asn1::asn1c_oer_wrapper<Vanetza_Security_Ieee1609Dot2Data_t> outer(asn_DEF_Vanetza_Security_Ieee1609Dot2Data);
+        asn1::asn1c_oer_wrapper<Vanetza_Security2_Ieee1609Dot2Data_t> outer(asn_DEF_Vanetza_Security2_Ieee1609Dot2Data);
         outer->protocolVersion = protocol_version;
-        outer->content = asn1::allocate<Vanetza_Security_Ieee1609Dot2Content_t>();
-        outer->content->present = Vanetza_Security_Ieee1609Dot2Content_PR_signedData;
-        outer->content->choice.signedData = asn1::allocate<Vanetza_Security_SignedData_t>();
+        outer->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+        outer->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_signedData;
+        outer->content->choice.signedData = asn1::allocate<Vanetza_Security2_SignedData_t>();
         auto& sd = *outer->content->choice.signedData;
-        sd.hashId = Vanetza_Security_HashAlgorithm_sha256;
+        sd.hashId = Vanetza_Security2_HashAlgorithm_sha256;
 
-        sd.signer.present = Vanetza_Security_SignerIdentifier_PR_digest;
+        sd.signer.present = Vanetza_Security2_SignerIdentifier_PR_digest;
         HashedId8 aa_hid8 = signer_digest_override.value_or(aa_cert->calculate_hashed_id8(*crypto));
         OCTET_STRING_fromBuf(&sd.signer.choice.digest, reinterpret_cast<const char*>(aa_hid8.octets.data()), 8);
 
-        sd.tbsData = asn1::allocate<Vanetza_Security_ToBeSignedData_t>();
+        sd.tbsData = asn1::allocate<Vanetza_Security2_ToBeSignedData_t>();
         sd.tbsData->headerInfo.psid = psid_override.value_or(aid::SCR);
-        sd.tbsData->headerInfo.generationTime = asn1::allocate<Vanetza_Security_Time64_t>();
+        sd.tbsData->headerInfo.generationTime = asn1::allocate<Vanetza_Security2_Time64_t>();
         asn_uint642INTEGER(sd.tbsData->headerInfo.generationTime, security::v3::convert_time64(current_time()));
 
-        sd.tbsData->payload = asn1::allocate<Vanetza_Security_SignedDataPayload_t>();
+        sd.tbsData->payload = asn1::allocate<Vanetza_Security2_SignedDataPayload_t>();
         auto* sdp = sd.tbsData->payload;
-        sdp->data = asn1::allocate<Vanetza_Security_EtsiTs103097Data_t>();
+        sdp->data = asn1::allocate<Vanetza_Security2_EtsiTs103097Data_t>();
         sdp->data->protocolVersion = protocol_version;
-        sdp->data->content = asn1::allocate<Vanetza_Security_Ieee1609Dot2Content_t>();
-        sdp->data->content->present = Vanetza_Security_Ieee1609Dot2Content_PR_unsecuredData;
+        sdp->data->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+        sdp->data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
         copy(inner_encoded, sdp->data->content->choice.unsecuredData);
 
         Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, &aa_cert->raw());
         auto signature = security->sign(ByteBuffer { digest.octets.begin(), digest.octets.end() }, *aa_signing_key);
         EXPECT_TRUE(static_cast<bool>(signature));
 
-        sd.signature.present = Vanetza_Security_Signature_PR_ecdsaNistP256Signature;
-        sd.signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+        sd.signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
+        sd.signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
         copy_left_padded(signature->r, sd.signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, 32);
         copy_left_padded(signature->s, sd.signature.choice.ecdsaNistP256Signature.sSig, 32);
 
@@ -134,7 +134,7 @@ TEST_F(AuthorizationResponseTest, happy_path_returns_code_ok_and_certificate)
 {
     ByteBuffer payload = builder().build();
     AuthorizationResponse resp = parse_authorization_response(*m_crypto, payload, m_aa_certificate);
-    EXPECT_EQ(Vanetza_Security_AuthorizationResponseCode_ok, resp.code);
+    EXPECT_EQ(Vanetza_Security2_AuthorizationResponseCode_ok, resp.code);
     ASSERT_TRUE(resp.certificate.has_value());
     EXPECT_EQ(16u, resp.request_hash.size());
 }
@@ -160,18 +160,18 @@ TEST_F(AuthorizationResponseTest, rejects_wrong_psid)
 TEST_F(AuthorizationResponseTest, non_ok_code_returns_without_throwing)
 {
     AtResponseBuilder b = builder();
-    b.code = Vanetza_Security_AuthorizationResponseCode_deniedpermissions;
+    b.code = Vanetza_Security2_AuthorizationResponseCode_deniedpermissions;
     b.include_certificate = false;
     ByteBuffer payload = b.build();
     AuthorizationResponse resp = parse_authorization_response(*m_crypto, payload, m_aa_certificate);
-    EXPECT_EQ(Vanetza_Security_AuthorizationResponseCode_deniedpermissions, resp.code);
+    EXPECT_EQ(Vanetza_Security2_AuthorizationResponseCode_deniedpermissions, resp.code);
     EXPECT_FALSE(resp.certificate.has_value());
 }
 
 TEST_F(AuthorizationResponseTest, rejects_ok_without_certificate)
 {
     AtResponseBuilder b = builder();
-    b.code = Vanetza_Security_AuthorizationResponseCode_ok;
+    b.code = Vanetza_Security2_AuthorizationResponseCode_ok;
     b.include_certificate = false;
     ByteBuffer payload = b.build();
     EXPECT_THROW(parse_authorization_response(*m_crypto, payload, m_aa_certificate), DecodingFailure);

@@ -295,7 +295,7 @@ void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, c
         throw VerificationFailure("mismatch between request and response hash");
     }
 
-    if (ec_resp.code != Vanetza_Security_EnrolmentResponseCode_ok) {
+    if (ec_resp.code != Vanetza_Security2_EnrolmentResponseCode_ok) {
         if (params.outer_signer_certificate) {
             if (auto note = expired_ec_note(*params.outer_signer_certificate, current_time())) {
                 std::cerr << *note << "\n";

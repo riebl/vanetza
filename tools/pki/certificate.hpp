@@ -4,16 +4,16 @@
 #include "keys.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/Certificate.h>
-#include <vanetza/asn1/security/EtsiTs103097Certificate.h>
+#include <vanetza/asn1/security/r2/Certificate.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Certificate.h>
 #include <vanetza/common/clock.hpp>
 
 // asn1c quirk: complete the struct tags it forward-declares but never defines.
-struct Vanetza_Security_Certificate : Vanetza_Security_CertificateBase
+struct Vanetza_Security2_Certificate : Vanetza_Security2_CertificateBase
 {
 };
 
-struct Vanetza_Security_EtsiTs103097Certificate : Vanetza_Security_ExplicitCertificate_t
+struct Vanetza_Security2_EtsiTs103097Certificate : Vanetza_Security2_EtsiTs103097Certificate_t
 {
 };
 
@@ -26,7 +26,7 @@ class Certificate
 {
 public:
     Certificate();
-    explicit Certificate(const Vanetza_Security_EtsiTs103097Certificate_t&);
+    explicit Certificate(const Vanetza_Security2_EtsiTs103097Certificate_t&);
 
     HashedId8 calculate_hashed_id8(CryptoProvider&) const;
     bool is_canonical() const;
@@ -41,7 +41,7 @@ public:
     bool decode(const ByteBuffer&);
     ByteBuffer encode() const;
 
-    const Vanetza_Security_EtsiTs103097Certificate_t& raw() const
+    const Vanetza_Security2_EtsiTs103097Certificate_t& raw() const
     {
         return *m_asn1;
     }
@@ -49,7 +49,7 @@ public:
     void print() const;
 
 private:
-    vanetza::asn1::asn1c_oer_wrapper<Vanetza_Security_EtsiTs103097Certificate_t> m_asn1;
+    vanetza::asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Certificate_t> m_asn1;
 };
 
 bool is_currently_valid(const Certificate&, Clock::time_point);
@@ -80,12 +80,12 @@ CertificateRole certificate_role(const Certificate&);
 
 Sha256Hash calculate_sha256_hash(CryptoProvider&, const Certificate&);
 Sha384Hash calculate_sha384_hash(CryptoProvider&, const Certificate&);
-Sha256Hash calculate_sha256_hash(CryptoProvider&, const Vanetza_Security_Certificate_t&);
-Sha384Hash calculate_sha384_hash(CryptoProvider&, const Vanetza_Security_Certificate_t&);
-HashedId8 calculate_hashed_id8(CryptoProvider&, const Vanetza_Security_Certificate_t&);
-PublicKey get_public_key(const Vanetza_Security_Certificate_t&);
-std::string get_name(const Vanetza_Security_Certificate_t&);
-bool is_canonical(const Vanetza_Security_Certificate_t&);
+Sha256Hash calculate_sha256_hash(CryptoProvider&, const Vanetza_Security2_Certificate_t&);
+Sha384Hash calculate_sha384_hash(CryptoProvider&, const Vanetza_Security2_Certificate_t&);
+HashedId8 calculate_hashed_id8(CryptoProvider&, const Vanetza_Security2_Certificate_t&);
+PublicKey get_public_key(const Vanetza_Security2_Certificate_t&);
+std::string get_name(const Vanetza_Security2_Certificate_t&);
+bool is_canonical(const Vanetza_Security2_Certificate_t&);
 
 } // namespace pki
 } // namespace vanetza
