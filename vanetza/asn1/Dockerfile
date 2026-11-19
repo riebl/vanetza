@@ -1,4 +1,4 @@
-FROM ubuntu:latest AS base
+FROM ubuntu:24.04 AS base
 
 FROM base AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
