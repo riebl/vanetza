@@ -18,7 +18,7 @@ namespace
 {
 
 const Vanetza_Security2_One28BitCcmCiphertext_t*
-get_aes_ccm_ciphertext(const Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t& dest)
+get_aes_ccm_ciphertext(const DataEncrypted_t& dest)
 {
     if (dest.content && dest.content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData) {
         const auto& enc = dest.content->choice.encryptedData;
@@ -79,7 +79,7 @@ void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymme
     }
 }
 
-EncryptedData::EncryptedData() : wrapper(asn_DEF_Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0)
+EncryptedData::EncryptedData() : wrapper(asn_DEF_DataEncrypted)
 {
     init(*m_struct);
 }

@@ -4,6 +4,8 @@
 #include "sha.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Data-Encrypted.h>
+#include <vanetza/asn1/security/r2/EtsiTs103097Data-Signed.h>
 #include <vanetza/common/byte_buffer.hpp>
 #include <array>
 #include <cstdint>
@@ -16,6 +18,14 @@ namespace vanetza
 {
 namespace pki
 {
+
+// EtsiTs103097Data-Signed {EtsiTs102941Data}
+using DataSigned_t = Vanetza_Security2_EtsiTs103097Data_Signed_121P0_t;
+inline asn_TYPE_descriptor_t& asn_DEF_DataSigned = asn_DEF_Vanetza_Security2_EtsiTs103097Data_Signed_121P0;
+
+// EtsiTs103097Data-Encrypted {EtsiTs103097Data-SignedExternalPayload}
+using DataEncrypted_t = Vanetza_Security2_EtsiTs103097Data_Encrypted_151P0_t;
+inline asn_TYPE_descriptor_t& asn_DEF_DataEncrypted = asn_DEF_Vanetza_Security2_EtsiTs103097Data_Encrypted_151P0;
 
 ByteBuffer copy(const OCTET_STRING_t&);
 const OCTET_STRING_t* get_signed_payload(const Vanetza_Security2_Ieee1609Dot2Content_t*);

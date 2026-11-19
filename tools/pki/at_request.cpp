@@ -47,7 +47,7 @@ void add_app_permissions(Vanetza_Security2_CertificateSubjectAttributes_t& csa, 
 // Encrypt `plaintext` to `recipient_certificate` using a fresh AES key
 // and populate `dest` (an EtsiTs103097Data-Encrypted value member of a parent
 // struct) in place. Precondition: `dest` is zero-initialised.
-void encrypt_into(Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t& dest, SecurityModule& security,
+void encrypt_into(DataEncrypted_t& dest, SecurityModule& security,
     CryptoProvider& crypto, const ByteBuffer& plaintext, const Certificate& recipient_certificate)
 {
     boost::optional<PublicKey> enc_key = recipient_certificate.get_encryption_key();

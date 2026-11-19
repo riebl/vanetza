@@ -8,7 +8,6 @@
 #include "certificate.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
-#include <vanetza/asn1/security/r2/EtsiTs103097Data-Encrypted.h>
 #include <vanetza/security/ecies.hpp>
 #include <algorithm>
 #include <stdexcept>
@@ -30,7 +29,7 @@ namespace pki
  * \throws std::runtime_error unless the AES key is encrypted for the recipient and decrypts the data's ciphertext
  */
 inline security::Aes128Key recover_key(CryptoProvider& crypto,
-    const Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t& data, const PrivateKey& recipient_key,
+    const DataEncrypted_t& data, const PrivateKey& recipient_key,
     const Certificate& recipient_certificate)
 {
     if (!data.content || data.content->present != Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData) {

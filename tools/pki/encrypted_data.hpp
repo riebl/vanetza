@@ -1,8 +1,8 @@
 #pragma once
 
+#include "asn1.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/r2/EtsiTs103097Data-Encrypted.h>
 
 namespace vanetza
 {
@@ -12,10 +12,10 @@ namespace pki
 // forward declarations
 struct HashedId8;
 
-class EncryptedData : public asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t>
+class EncryptedData : public asn1::asn1c_oer_wrapper<DataEncrypted_t>
 {
 public:
-    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t>;
+    using wrapper = asn1::asn1c_oer_wrapper<DataEncrypted_t>;
 
     EncryptedData();
     void generate_ciphertext(CryptoProvider&, const security::Aes128Key&, const ByteBuffer& payload);
