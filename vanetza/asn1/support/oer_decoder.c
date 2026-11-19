@@ -45,8 +45,15 @@ oer_decode(const asn_codec_ctx_t *opt_codec_ctx,
  */
 ssize_t
 oer_open_type_skip(const void *bufptr, size_t size) {
-    size_t len = 0;
-    return oer_fetch_length(bufptr, size, &len);
+    size_t content_size = 0;
+    ssize_t length_size = oer_fetch_length(bufptr, size, &content_size);
+    if(length_size <= 0) {
+        return length_size; /* Error or more data expected */
+    }
+    if(size - length_size < content_size) {
+        return 0; /* More data expected */
+    }
+    return length_size + content_size;
 }
 
 /*
