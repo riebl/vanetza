@@ -65,6 +65,39 @@ TEST(CertificateV3, implicit_certificate_digest)
     EXPECT_EQ(expected, *digest);
 }
 
+TEST(CertificateV3, uncompressed_encryption_key_is_canonicalized)
+{
+    std::unique_ptr<CryptoProvider> crypto = create_crypto_provider();
+    if (!crypto) {
+        GTEST_SKIP() << "no crypto provider built in";
+    }
+    v3::Certificate cert = fake_implicit_certificate();
+    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<Vanetza_Security_PublicEncryptionKey_t>();
+    cert->toBeSigned.encryptionKey->supportedSymmAlg = Vanetza_Security_SymmAlgorithm_aes128Ccm;
+    auto& key = cert->toBeSigned.encryptionKey->publicKey;
+    key.present = Vanetza_Security_BasePublicEncryptionKey_PR_eciesNistP256;
+    key.choice.eciesNistP256.present = Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256;
+    std::array<char, 32> x {};
+    std::array<char, 32> y {};
+    y.back() = 1;
+    OCTET_STRING_fromBuf(&key.choice.eciesNistP256.choice.uncompressedP256.x, x.data(), x.size());
+    OCTET_STRING_fromBuf(&key.choice.eciesNistP256.choice.uncompressedP256.y, y.data(), y.size());
+
+    // IEEE 1609.2 clause 6.4.8: encryption key is compressed in canonical form
+    EXPECT_FALSE(v3::is_canonical(*cert));
+    const boost::optional<v3::Certificate> canonical = cert.canonicalize();
+    ASSERT_TRUE(canonical);
+    EXPECT_TRUE(v3::is_canonical(*canonical->content()));
+    EXPECT_EQ(Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1,
+        (*canonical)->toBeSigned.encryptionKey->publicKey.choice.eciesNistP256.present);
+
+    const ByteBuffer encoded = canonical->encode();
+    const HashedId8 expected = create_hashed_id8(crypto->calculate_sha256_hash(encoded.data(), encoded.size()));
+    auto digest = cert.calculate_digest(*crypto);
+    ASSERT_TRUE(digest);
+    EXPECT_EQ(expected, *digest);
+}
+
 // build a certificate whose validity period starts at `start` and lasts for the given duration
 inline v3::Certificate make_validity_duration(v3::Time32 start, Vanetza_Security_Duration_PR unit, long value)
 {

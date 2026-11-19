@@ -335,6 +335,20 @@ bool is_canonical(const asn1::EtsiTs103097Certificate& cert)
         compressed_point = is_compressed(indicator.choice.reconstructionValue);
     }
 
+    if (compressed_point && cert.toBeSigned.encryptionKey) {
+        const Vanetza_Security_BasePublicEncryptionKey& pubkey = cert.toBeSigned.encryptionKey->publicKey;
+        switch (pubkey.present) {
+            case Vanetza_Security_BasePublicEncryptionKey_PR_eciesNistP256:
+                compressed_point = is_compressed(pubkey.choice.eciesNistP256);
+                break;
+            case Vanetza_Security_BasePublicEncryptionKey_PR_eciesBrainpoolP256r1:
+                compressed_point = is_compressed(pubkey.choice.eciesBrainpoolP256r1);
+                break;
+            default:
+                break;
+        }
+    }
+
     if (!compressed_point) {
         return false;
     } else if (cert.signature && !is_signature_x_only(*cert.signature)) {
