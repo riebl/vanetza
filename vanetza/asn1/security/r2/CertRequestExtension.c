@@ -9,7 +9,7 @@
 
 static const long asn_VAL_2_Vanetza_Security2_certExtId_OperatingOrganization = 1;
 static const asn_ioc_cell_t asn_IOS_Vanetza_Security2_SetCertExtensions_1_rows[] = {
-	{ "&id", aioc__value, &asn_DEF_Vanetza_Security2_Ieee1609Dot2BaseTypes_ExtId, &asn_VAL_2_Vanetza_Security2_certExtId_OperatingOrganization },
+	{ "&id", aioc__value, &asn_DEF_Vanetza_Security2_ExtId, &asn_VAL_2_Vanetza_Security2_certExtId_OperatingOrganization },
 	{ "&App", aioc__type, &asn_DEF_Vanetza_Security2_OperatingOrganizationId },
 	{ "&Issue", aioc__type, &asn_DEF_NULL },
 	{ "&Req", aioc__type, &asn_DEF_NULL }
@@ -183,7 +183,7 @@ asn_TYPE_member_t asn_MBR_Vanetza_Security2_CertRequestExtension_1[] = {
 	{ ATF_NOFLAGS, 0, offsetof(struct Vanetza_Security2_CertRequestExtension, id),
 		(ASN_TAG_CLASS_CONTEXT | (0 << 2)),
 		-1,	/* IMPLICIT tag at current level */
-		&asn_DEF_Vanetza_Security2_Ieee1609Dot2BaseTypes_ExtId,
+		&asn_DEF_Vanetza_Security2_ExtId,
 		0,
 		{
 #if !defined(ASN_DISABLE_OER_SUPPORT)

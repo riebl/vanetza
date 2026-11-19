@@ -36,8 +36,8 @@ asn_TYPE_descriptor_t asn_DEF_Vanetza_Security2_Ieee1609ContributedHeaderInfoExt
 #endif  /* !defined(ASN_DISABLE_JER_SUPPORT) */
 		SEQUENCE_constraint
 	},
-	asn_MBR_Vanetza_Security2_Ieee1609HeaderInfoExtensions_1,
+	asn_MBR_Vanetza_Security2_Ieee1609HeaderInfoExtensions_4,
 	2,	/* Elements count */
-	&asn_SPC_Vanetza_Security2_Ieee1609HeaderInfoExtensions_specs_1	/* Additional specs */
+	&asn_SPC_Vanetza_Security2_Ieee1609HeaderInfoExtensions_specs_4	/* Additional specs */
 };
 

@@ -19,7 +19,7 @@ extern "C" {
 #endif
 
 /* Vanetza_Security2_RcaSingleSignedLinkCertificateMessage */
-typedef Vanetza_Security2_EtsiTs103097Data_Signed_63P0_t	 Vanetza_Security2_RcaSingleSignedLinkCertificateMessage_t;
+typedef Vanetza_Security2_EtsiTs103097Data_Signed_121P0_t	 Vanetza_Security2_RcaSingleSignedLinkCertificateMessage_t;
 
 /* Implementation */
 extern asn_oer_constraints_t asn_OER_type_Vanetza_Security2_RcaSingleSignedLinkCertificateMessage_constr_1;

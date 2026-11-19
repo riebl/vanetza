@@ -33,7 +33,7 @@ Vanetza_Security2_Ieee1609HeaderInfoExtensionId_constraint(const asn_TYPE_descri
 }
 
 /*
- * This type is implemented using Vanetza_Security2_Ieee1609Dot2BaseTypes_ExtId,
+ * This type is implemented using Vanetza_Security2_ExtId,
  * so here we adjust the DEF accordingly.
  */
 #if !defined(ASN_DISABLE_OER_SUPPORT)

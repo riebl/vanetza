@@ -12,14 +12,14 @@
 #include "asn_application.h"
 
 /* Including external dependencies */
-#include "Ieee1609Dot2BaseTypes_ExtId.h"
+#include "ExtId.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* Vanetza_Security2_Ieee1609HeaderInfoExtensionId */
-typedef Vanetza_Security2_Ieee1609Dot2BaseTypes_ExtId_t	 Vanetza_Security2_Ieee1609HeaderInfoExtensionId_t;
+typedef Vanetza_Security2_ExtId_t	 Vanetza_Security2_Ieee1609HeaderInfoExtensionId_t;
 
 /* Implementation */
 extern asn_oer_constraints_t asn_OER_type_Vanetza_Security2_Ieee1609HeaderInfoExtensionId_constr_1;

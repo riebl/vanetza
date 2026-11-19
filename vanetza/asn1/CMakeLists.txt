@@ -144,8 +144,8 @@ if(VANETZA_ASN1_WITH_ASN1C)
     endif()
 
     set(_sec_r2_asn1_files
-        ${PROJECT_SOURCE_DIR}/asn1/release2/TS103097v211.asn
-        ${PROJECT_SOURCE_DIR}/asn1/release2/TS103097v211-Extension.asn
+        ${PROJECT_SOURCE_DIR}/asn1/release2/TS103097v221.asn
+        ${PROJECT_SOURCE_DIR}/asn1/release2/TS103097v221-Extension.asn
     )
 
     # map host user to container for file permission consistency

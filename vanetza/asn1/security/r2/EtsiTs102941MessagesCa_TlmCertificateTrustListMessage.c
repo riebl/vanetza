@@ -32,7 +32,7 @@ Vanetza_Security2_EtsiTs102941MessagesCa_TlmCertificateTrustListMessage_constrai
 }
 
 /*
- * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Signed_63P0,
+ * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Signed_121P0,
  * so here we adjust the DEF accordingly.
  */
 #if !defined(ASN_DISABLE_OER_SUPPORT)

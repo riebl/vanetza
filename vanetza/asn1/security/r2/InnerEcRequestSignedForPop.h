@@ -19,7 +19,7 @@ extern "C" {
 #endif
 
 /* Vanetza_Security2_InnerEcRequestSignedForPop */
-typedef Vanetza_Security2_EtsiTs103097Data_Signed_63P2_t	 Vanetza_Security2_InnerEcRequestSignedForPop_t;
+typedef Vanetza_Security2_EtsiTs103097Data_Signed_121P2_t	 Vanetza_Security2_InnerEcRequestSignedForPop_t;
 
 /* Implementation */
 extern asn_oer_constraints_t asn_OER_type_Vanetza_Security2_InnerEcRequestSignedForPop_constr_1;

@@ -126,6 +126,7 @@ security/r2/EtsiTs102941ButterflyAuthorizationRequest-X509Signed.c
 security/r2/EtsiTs102941CrlRequest.c
 security/r2/EtsiTs102941CtlRequest.c
 security/r2/EtsiTs102941DeltaCtlRequest.c
+security/r2/EtsiTs102941FullCtlRequest.c
 security/r2/EtsiTs102941MessagesCa_AuthorizationRequestMessage.c
 security/r2/EtsiTs102941MessagesCa_AuthorizationRequestMessageWithPop.c
 security/r2/EtsiTs102941MessagesCa_AuthorizationResponseMessage.c
@@ -180,10 +181,10 @@ security/r2/EtsiTs103097Data-SignedAndEncrypted.c
 security/r2/EtsiTs103097Data-SignedExternalPayload.c
 security/r2/EtsiTs103097Data-Unsecured.c
 security/r2/EtsiTs103097Data.c
-security/r2/EtsiTs103097ExtensionModule_ExtId.c
 security/r2/EtsiTs103097HeaderInfoExtensionId.c
 security/r2/ExpansionAlgorithmIdentifier.c
 security/r2/ExplicitCertificate.c
+security/r2/ExtId.c
 security/r2/Extension.c
 security/r2/ExtensionModuleVersion.c
 security/r2/FullCtl.c
@@ -204,11 +205,11 @@ security/r2/HeaderInfo.c
 security/r2/HeaderInfoContributorId.c
 security/r2/Hostname.c
 security/r2/IMaxGroup.c
+security/r2/IPeriodInfo.c
 security/r2/IValue.c
 security/r2/IcaSsp.c
 security/r2/IdentifiedRegion.c
 security/r2/Ieee1609ContributedHeaderInfoExtension.c
-security/r2/Ieee1609Dot2BaseTypes_ExtId.c
 security/r2/Ieee1609Dot2Content.c
 security/r2/Ieee1609Dot2Data-Encrypted.c
 security/r2/Ieee1609Dot2Data-EncryptedSigned.c
@@ -222,7 +223,6 @@ security/r2/Ieee1609Dot2Data-Unsecured.c
 security/r2/Ieee1609Dot2Data.c
 security/r2/Ieee1609HeaderInfoExtensionId.c
 security/r2/Ieee1609dot2dot1MsctlType.c
-security/r2/IeeeExtension.c
 security/r2/ImplicitCertificate.c
 security/r2/IndividualAprv.c
 security/r2/IndividualRevocation.c
@@ -312,6 +312,7 @@ security/r2/SequenceOfGroupSingleSeedCrlEntry.c
 security/r2/SequenceOfHashBasedRevocationInfo.c
 security/r2/SequenceOfHashedId3.c
 security/r2/SequenceOfIMaxGroup.c
+security/r2/SequenceOfIPeriodInfo.c
 security/r2/SequenceOfIdentifiedRegion.c
 security/r2/SequenceOfIndividualRevocation.c
 security/r2/SequenceOfJMaxGroup.c

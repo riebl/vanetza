@@ -19,7 +19,7 @@ extern "C" {
 #endif
 
 /* Vanetza_Security2_CaCertificateRekeyingMessage */
-typedef Vanetza_Security2_EtsiTs103097Data_Signed_63P1_t	 Vanetza_Security2_CaCertificateRekeyingMessage_t;
+typedef Vanetza_Security2_EtsiTs103097Data_Signed_121P1_t	 Vanetza_Security2_CaCertificateRekeyingMessage_t;
 
 /* Implementation */
 extern asn_TYPE_descriptor_t asn_DEF_Vanetza_Security2_CaCertificateRekeyingMessage;

@@ -12,7 +12,7 @@
 #include "asn_application.h"
 
 /* Including external dependencies */
-#include "IeeeExtension.h"
+#include "Extension.h"
 
 #ifdef __cplusplus
 extern "C" {

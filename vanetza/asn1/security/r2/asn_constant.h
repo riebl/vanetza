@@ -9,8 +9,6 @@
 extern "C" {
 #endif
 
-#define min_val_Vanetza_Security2_EtsiTs103097ExtensionModule_ExtId (0)
-#define max_val_Vanetza_Security2_EtsiTs103097ExtensionModule_ExtId (255)
 #define min_val_Vanetza_Security2_CertificateFormat (1)
 #define max_val_Vanetza_Security2_CertificateFormat (255)
 #define min_val_Vanetza_Security2_PduFunctionalType (0)
@@ -33,8 +31,8 @@ extern "C" {
 #define max_val_Vanetza_Security2_OneEightyDegreeInt (1800000001)
 #define min_val_Vanetza_Security2_Psid (0)
 #define max_val_Vanetza_Security2_Psid (321)
-#define min_val_Vanetza_Security2_Ieee1609Dot2BaseTypes_ExtId (0)
-#define max_val_Vanetza_Security2_Ieee1609Dot2BaseTypes_ExtId (255)
+#define min_val_Vanetza_Security2_ExtId (0)
+#define max_val_Vanetza_Security2_ExtId (255)
 #define min_val_Vanetza_Security2_Ieee1609dot2dot1MsctlType (0)
 #define max_val_Vanetza_Security2_Ieee1609dot2dot1MsctlType (255)
 #define min_val_Vanetza_Security2_CtlSequenceNumber (0)

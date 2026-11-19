@@ -31,7 +31,7 @@ typedef enum Vanetza_Security2_EcSignature_PR {
 typedef struct Vanetza_Security2_EcSignature {
 	Vanetza_Security2_EcSignature_PR present;
 	union Vanetza_Security2_EcSignature_u {
-		Vanetza_Security2_EtsiTs103097Data_Encrypted_93P0_t	 encryptedEcSignature;
+		Vanetza_Security2_EtsiTs103097Data_Encrypted_151P0_t	 encryptedEcSignature;
 		Vanetza_Security2_EtsiTs103097Data_SignedExternalPayload_t	 ecSignature;
 	} choice;
 	

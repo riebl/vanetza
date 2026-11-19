@@ -12,7 +12,7 @@
 #include "asn_application.h"
 
 /* Including external dependencies */
-#include "Ieee1609Dot2BaseTypes_ExtId.h"
+#include "ExtId.h"
 #include "asn_ioc.h"
 #include "OperatingOrganizationId.h"
 #include "NULL.h"
@@ -33,7 +33,7 @@ typedef enum Vanetza_Security2_CertIssueExtension__permissions_PR {
 
 /* Vanetza_Security2_CertIssueExtension */
 typedef struct Vanetza_Security2_CertIssueExtension {
-	Vanetza_Security2_Ieee1609Dot2BaseTypes_ExtId_t	 id;
+	Vanetza_Security2_ExtId_t	 id;
 	struct Vanetza_Security2_CertIssueExtension__permissions {
 		Vanetza_Security2_CertIssueExtension__permissions_PR present;
 		union Vanetza_Security2_CertIssueExtension__Vanetza_Security2_permissions_u {

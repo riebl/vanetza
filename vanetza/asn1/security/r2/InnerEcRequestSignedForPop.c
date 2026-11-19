@@ -32,7 +32,7 @@ Vanetza_Security2_InnerEcRequestSignedForPop_constraint(const asn_TYPE_descripto
 }
 
 /*
- * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Signed_63P2,
+ * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Signed_121P2,
  * so here we adjust the DEF accordingly.
  */
 #if !defined(ASN_DISABLE_OER_SUPPORT)

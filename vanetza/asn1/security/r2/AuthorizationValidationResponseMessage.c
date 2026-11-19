@@ -32,7 +32,7 @@ Vanetza_Security2_AuthorizationValidationResponseMessage_constraint(const asn_TY
 }
 
 /*
- * This type is implemented using Vanetza_Security2_EtsiTs103097Data_SignedAndEncrypted_Unicast_115P0,
+ * This type is implemented using Vanetza_Security2_EtsiTs103097Data_SignedAndEncrypted_Unicast_173P0,
  * so here we adjust the DEF accordingly.
  */
 #if !defined(ASN_DISABLE_OER_SUPPORT)

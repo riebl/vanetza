@@ -19,7 +19,7 @@ extern "C" {
 #endif
 
 /* Vanetza_Security2_EtsiTs102941MessagesItss_EnrolmentRequestMessage */
-typedef Vanetza_Security2_EtsiTs103097Data_SignedAndEncrypted_Unicast_115P0_t	 Vanetza_Security2_EtsiTs102941MessagesItss_EnrolmentRequestMessage_t;
+typedef Vanetza_Security2_EtsiTs103097Data_SignedAndEncrypted_Unicast_173P0_t	 Vanetza_Security2_EtsiTs102941MessagesItss_EnrolmentRequestMessage_t;
 
 /* Implementation */
 extern asn_TYPE_descriptor_t asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EnrolmentRequestMessage;

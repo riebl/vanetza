@@ -18,7 +18,7 @@ endmacro()
 
 macro(download_ieee1609dot2 ASN1_FILE)
     download(
-        "https://forge.etsi.org/rep/ITS/asn1/ieee1609.2/-/raw/2022-published/${ASN1_FILE}"
+        "https://forge.etsi.org/rep/ITS/asn1/ieee1609.2/-/raw/v2025/${ASN1_FILE}"
         "${OUTPUT_DIRECTORY}/${ASN1_FILE}")
 endmacro()
 
@@ -46,14 +46,6 @@ download_ieee1609dot2dot1("Ieee1609Dot2Dot1LaMaInterface.asn")
 download_ieee1609dot2dot1("Ieee1609Dot2Dot1LaRaInterface.asn")
 download_ieee1609dot2dot1("Ieee1609Dot2Dot1MaRaInterface.asn")
 download_ieee1609dot2dot1("Ieee1609Dot2Dot1Protocol.asn")
-
-file(READ "${OUTPUT_DIRECTORY}/Ieee1609Dot2.asn" _content)
-string(REGEX REPLACE " Extension" " IeeeExtension" _content "${_content}")
-file(WRITE "${OUTPUT_DIRECTORY}/Ieee1609Dot2.asn" "${_content}")
-
-file(READ "${OUTPUT_DIRECTORY}/Ieee1609Dot2BaseTypes.asn" _content)
-string(REGEX REPLACE "([\r\n])Extension" "\\1IeeeExtension" _content "${_content}")
-file(WRITE "${OUTPUT_DIRECTORY}/Ieee1609Dot2BaseTypes.asn" "${_content}")
 
 execute_process(COMMAND patch -p1 -i "${PATCH_DIRECTORY}/scoped-certificate-request.patch"
     WORKING_DIRECTORY "${OUTPUT_DIRECTORY}"

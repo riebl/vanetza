@@ -32,7 +32,7 @@ Vanetza_Security2_EtsiTs102941MessagesItss_X509SignedButterflyAuthorizationReque
 }
 
 /*
- * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Encrypted_Unicast_107P0,
+ * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Encrypted_Unicast_165P0,
  * so here we adjust the DEF accordingly.
  */
 #if !defined(ASN_DISABLE_OER_SUPPORT)

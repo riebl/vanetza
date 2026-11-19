@@ -32,7 +32,7 @@ Vanetza_Security2_CaCertificateRekeyingMessage_constraint(const asn_TYPE_descrip
 }
 
 /*
- * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Signed_63P1,
+ * This type is implemented using Vanetza_Security2_EtsiTs103097Data_Signed_121P1,
  * so here we adjust the DEF accordingly.
  */
 #if !defined(ASN_DISABLE_OER_SUPPORT)
