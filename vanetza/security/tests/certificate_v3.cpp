@@ -98,6 +98,88 @@ TEST(CertificateV3, uncompressed_encryption_key_is_canonicalized)
     EXPECT_EQ(expected, *digest);
 }
 
+// explicit certificate with an uncompressed NIST P-384 verification key
+inline v3::Certificate fake_nist_p384_certificate()
+{
+    v3::Certificate cert = fake_implicit_certificate();
+    cert->type = Vanetza_Security2_CertificateType_explicit;
+    auto& indicator = cert->toBeSigned.verifyKeyIndicator;
+    ASN_STRUCT_RESET(asn_DEF_Vanetza_Security2_VerificationKeyIndicator, &indicator);
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
+    indicator.choice.verificationKey.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP384;
+    auto& point = indicator.choice.verificationKey.choice.ecdsaNistP384;
+    point.present = Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384;
+    std::array<char, 48> x {};
+    std::array<char, 48> y {};
+    y.back() = 1;
+    OCTET_STRING_fromBuf(&point.choice.uncompressedP384.x, x.data(), x.size());
+    OCTET_STRING_fromBuf(&point.choice.uncompressedP384.y, y.data(), y.size());
+    return cert;
+}
+
+TEST(CertificateV3, uncompressed_nist_p384_key_is_canonicalized)
+{
+    std::unique_ptr<CryptoProvider> crypto = create_crypto_provider();
+    if (!crypto) {
+        GTEST_SKIP() << "no crypto provider built in";
+    }
+    v3::Certificate cert = fake_nist_p384_certificate();
+
+    // IEEE 1609.2 clause 6.4.8: verification key is compressed in canonical form
+    EXPECT_FALSE(v3::is_canonical(*cert));
+    const boost::optional<v3::Certificate> canonical = cert.canonicalize();
+    ASSERT_TRUE(canonical);
+    EXPECT_TRUE(v3::is_canonical(*canonical->content()));
+    EXPECT_EQ(Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1,
+        (*canonical)->toBeSigned.verifyKeyIndicator.choice.verificationKey.choice.ecdsaNistP384.present);
+
+    // IEEE 1609.2 clause 6.4.3: SHA-384 for P-384 verification keys
+    const ByteBuffer encoded = canonical->encode();
+    const HashedId8 expected = create_hashed_id8(crypto->calculate_sha384_hash(encoded.data(), encoded.size()));
+    auto digest = cert.calculate_digest(*crypto);
+    ASSERT_TRUE(digest);
+    EXPECT_EQ(expected, *digest);
+}
+
+TEST(CertificateV3, nist_p384_signature_is_canonicalized)
+{
+    v3::Certificate cert = fake_implicit_certificate();
+    cert->signature = vanetza::asn1::allocate<Vanetza_Security2_Signature_t>();
+    cert->signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP384Signature;
+    auto& sig = cert->signature->choice.ecdsaNistP384Signature;
+    sig.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384;
+    std::array<char, 48> octets {};
+    OCTET_STRING_fromBuf(&sig.rSig.choice.uncompressedP384.x, octets.data(), octets.size());
+    OCTET_STRING_fromBuf(&sig.rSig.choice.uncompressedP384.y, octets.data(), octets.size());
+    OCTET_STRING_fromBuf(&sig.sSig, octets.data(), octets.size());
+
+    // IEEE 1609.2 clause 6.4.8: rSig is x-only in canonical form
+    EXPECT_FALSE(v3::is_canonical(*cert));
+    const boost::optional<v3::Certificate> canonical = cert.canonicalize();
+    ASSERT_TRUE(canonical);
+    EXPECT_TRUE(v3::is_canonical(*canonical->content()));
+    EXPECT_EQ(Vanetza_Security2_EccP384CurvePoint_PR_x_only,
+        (*canonical)->signature->choice.ecdsaNistP384Signature.rSig.present);
+}
+
+TEST(CertificateV3, sm2_key_is_not_canonical)
+{
+    v3::Certificate cert = fake_implicit_certificate();
+    auto& indicator = cert->toBeSigned.verifyKeyIndicator;
+    ASN_STRUCT_RESET(asn_DEF_Vanetza_Security2_VerificationKeyIndicator, &indicator);
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
+    indicator.choice.verificationKey.present = Vanetza_Security2_PublicVerificationKey_PR_ecsigSm2;
+    auto& point = indicator.choice.verificationKey.choice.ecsigSm2;
+    point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
+    std::array<char, 32> x {};
+    OCTET_STRING_fromBuf(&point.choice.compressed_y_0, x.data(), x.size());
+
+    // TS 103 097 does not permit SM2, thus no canonical form and no digest
+    EXPECT_FALSE(v3::is_canonical(*cert));
+    EXPECT_FALSE(cert.canonicalize());
+    EXPECT_FALSE(cert.calculate_digest());
+}
+
 // build a certificate whose validity period starts at `start` and lasts for the given duration
 inline v3::Certificate make_validity_duration(v3::Time32 start, Vanetza_Security2_Duration_PR unit, long value)
 {

@@ -328,7 +328,12 @@ bool is_canonical(const asn1::EtsiTs103097Certificate& cert)
             case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
                 compressed_point = is_compressed(pubkey.choice.ecdsaBrainpoolP384r1);
                 break;
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP384:
+                compressed_point = is_compressed(pubkey.choice.ecdsaNistP384);
+                break;
             default:
+                // not permitted by TS 103 097, e.g. ecsigSm2
+                compressed_point = false;
                 break;
         }
     } else if (indicator.present == Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue) {
@@ -345,6 +350,8 @@ bool is_canonical(const asn1::EtsiTs103097Certificate& cert)
                 compressed_point = is_compressed(pubkey.choice.eciesBrainpoolP256r1);
                 break;
             default:
+                // not permitted by TS 103 097, e.g. ecencSm2
+                compressed_point = false;
                 break;
         }
     }
@@ -400,7 +407,11 @@ static boost::optional<Certificate> canonicalize(Certificate&& canonical)
             case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
                 success &= compress(pubkey.choice.ecdsaBrainpoolP384r1);
                 break;
+            case Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP384:
+                success &= compress(pubkey.choice.ecdsaNistP384);
+                break;
             default:
+                success = false;
                 break;
         }
     } else if (canonical->toBeSigned.verifyKeyIndicator.present == Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue) {
@@ -417,6 +428,7 @@ static boost::optional<Certificate> canonicalize(Certificate&& canonical)
                 success &= compress(pubkey.choice.eciesBrainpoolP256r1);
                 break;
             default:
+                success = false;
                 break;
         }
     }
@@ -929,6 +941,7 @@ HashAlgorithm digest_hash_algorithm(const asn1::EtsiTs103097Certificate& cert)
                 case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
                     return HashAlgorithm::SHA256;
                 case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
+                case Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP384:
                     return HashAlgorithm::SHA384;
                 default:
                     return HashAlgorithm::Unspecified;
@@ -1010,8 +1023,11 @@ bool is_signature_x_only(const Vanetza_Security2_Signature_t& sig)
             return sig.choice.ecdsaBrainpoolP256r1Signature.rSig.present == Vanetza_Security2_EccP256CurvePoint_PR_x_only;
         case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature:
             return sig.choice.ecdsaBrainpoolP384r1Signature.rSig.present == Vanetza_Security2_EccP384CurvePoint_PR_x_only;
+        case Vanetza_Security2_Signature_PR_ecdsaNistP384Signature:
+            return sig.choice.ecdsaNistP384Signature.rSig.present == Vanetza_Security2_EccP384CurvePoint_PR_x_only;
         default:
-            return true; // not an ECDSA signature at all
+            // not permitted by TS 103 097, e.g. sm2Signature
+            return false;
     }
 }
 
@@ -1106,6 +1122,9 @@ bool make_signature_x_only(Vanetza_Security2_Signature& sig)
             break;
         case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature:
             return make_x_only(sig.choice.ecdsaBrainpoolP384r1Signature.rSig);
+            break;
+        case Vanetza_Security2_Signature_PR_ecdsaNistP384Signature:
+            return make_x_only(sig.choice.ecdsaNistP384Signature.rSig);
             break;
         default:
             return false;
