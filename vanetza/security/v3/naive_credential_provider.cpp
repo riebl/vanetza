@@ -26,38 +26,38 @@ constexpr KeyType key_type = KeyType::NistP256;
 constexpr HashAlgorithm hash_algorithm = HashAlgorithm::SHA256;
 
 // explicit certificate of a public key with a validity period, yet without issuer and signature
-Certificate make_certificate(const PublicKey& key, Clock::time_point start, Vanetza_Security_Duration_PR unit,
+Certificate make_certificate(const PublicKey& key, Clock::time_point start, Vanetza_Security2_Duration_PR unit,
     std::uint16_t duration)
 {
     Certificate certificate;
     certificate->version = 3;
-    certificate->type = Vanetza_Security_CertificateType_explicit;
+    certificate->type = Vanetza_Security2_CertificateType_explicit;
     const std::array<std::uint8_t, 3> craca_id = { 0, 0, 0 };
     vanetza::asn1::assign(certificate->toBeSigned.cracaId, craca_id);
     certificate->toBeSigned.crlSeries = 0;
     certificate->toBeSigned.validityPeriod.start = convert_time32(start);
     certificate->toBeSigned.validityPeriod.duration.present = unit;
-    if (unit == Vanetza_Security_Duration_PR_years) {
+    if (unit == Vanetza_Security2_Duration_PR_years) {
         certificate->toBeSigned.validityPeriod.duration.choice.years = duration;
     } else {
         certificate->toBeSigned.validityPeriod.duration.choice.hours = duration;
     }
 
     auto& indicator = certificate->toBeSigned.verifyKeyIndicator;
-    indicator.present = Vanetza_Security_VerificationKeyIndicator_PR_verificationKey;
-    indicator.choice.verificationKey.present = Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256;
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
+    indicator.choice.verificationKey.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
     auto& point = indicator.choice.verificationKey.choice.ecdsaNistP256;
     switch (key.compression) {
         case KeyCompression::Y0:
-            point.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0;
+            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
             vanetza::asn1::assign(point.choice.compressed_y_0, key.x);
             break;
         case KeyCompression::Y1:
-            point.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1;
+            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
             vanetza::asn1::assign(point.choice.compressed_y_1, key.x);
             break;
         default:
-            point.present = Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256;
+            point.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
             vanetza::asn1::assign(point.choice.uncompressedP256.x, key.x);
             vanetza::asn1::assign(point.choice.uncompressedP256.y, key.y);
             break;
@@ -67,7 +67,7 @@ Certificate make_certificate(const PublicKey& key, Clock::time_point start, Vane
 
 void set_name(Certificate& certificate, const std::string& name)
 {
-    certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_name;
+    certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_name;
     OCTET_STRING_fromBuf(&certificate->toBeSigned.id.choice.name, name.data(), name.size());
 }
 
@@ -79,7 +79,7 @@ std::error_code set_issuer(Certificate& certificate, const Certificate& issuer, 
         // issuer certificate failing its canonical encoding
         return std::make_error_code(std::errc::invalid_argument);
     }
-    certificate->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     vanetza::asn1::assign(certificate->issuer.choice.sha256AndDigest, *digest);
     return {};
 }
@@ -88,7 +88,7 @@ std::error_code set_issuer(Certificate& certificate, const Certificate& issuer, 
 void add_message_issue_permissions(Certificate& certificate)
 {
     asn1::PsidGroupPermissions* permissions = vanetza::asn1::allocate<asn1::PsidGroupPermissions>();
-    permissions->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_explicit;
+    permissions->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
     add_psid_group_permission(permissions, aid::CA, { 0x01, 0xff, 0xfc }, { 0xff, 0x00, 0x03 });
     add_psid_group_permission(permissions, aid::DEN, { 0x01, 0xff, 0xff, 0xff }, { 0xff, 0x00, 0x00, 0x00 });
     add_psid_group_permission(permissions, aid::TLM, { 0x01, 0xe0 }, { 0xff, 0x1f });
@@ -109,7 +109,7 @@ ByteBuffer calculate_self_signed_hash(CryptoProvider& crypto, const Certificate&
     }
     vanetza::asn1::asn1c_error error;
     const ByteBuffer tbs = vanetza::asn1::encode_oer(
-        asn_DEF_Vanetza_Security_ToBeSignedCertificate, &canonical->content()->toBeSigned, error);
+        asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned, error);
     if (error) {
         return ByteBuffer {};
     }
@@ -192,13 +192,13 @@ std::error_code NaiveCredentialProvider::create_chain(Clock::time_point now)
     if (!root_key) {
         return root_key.error();
     }
-    m_root_certificate = make_certificate(*root_key, start, Vanetza_Security_Duration_PR_years, 4);
-    m_root_certificate->issuer.present = Vanetza_Security_IssuerIdentifier_PR_self;
+    m_root_certificate = make_certificate(*root_key, start, Vanetza_Security2_Duration_PR_years, 4);
+    m_root_certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
     set_name(m_root_certificate, "Naive Root CA");
     m_root_certificate.add_app_permission(aid::CRL, ByteBuffer({ 0x01 }));
     m_root_certificate.add_app_permission(aid::CTL, ByteBuffer({ 0x18 }));
     asn1::PsidGroupPermissions* scr_permission = vanetza::asn1::allocate<asn1::PsidGroupPermissions>();
-    scr_permission->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_explicit;
+    scr_permission->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
     add_psid_group_permission(scr_permission, aid::SCR, { 0x01, 0x3e }, { 0xff, 0xc1 });
     m_root_certificate.add_cert_issue_permission(scr_permission);
     add_message_issue_permissions(m_root_certificate);
@@ -211,7 +211,7 @@ std::error_code NaiveCredentialProvider::create_chain(Clock::time_point now)
     if (!aa_key) {
         return aa_key.error();
     }
-    m_aa_certificate = make_certificate(*aa_key, start, Vanetza_Security_Duration_PR_years, 4);
+    m_aa_certificate = make_certificate(*aa_key, start, Vanetza_Security2_Duration_PR_years, 4);
     set_name(m_aa_certificate, "Naive Authorization CA");
     add_message_issue_permissions(m_aa_certificate);
     error = set_issuer(m_aa_certificate, m_root_certificate, m_crypto);
@@ -237,8 +237,8 @@ std::error_code NaiveCredentialProvider::issue_ticket(Clock::time_point now)
         return key.error();
     }
 
-    Certificate ticket = make_certificate(*key, now - std::chrono::hours(1), Vanetza_Security_Duration_PR_hours, 23);
-    ticket->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_none;
+    Certificate ticket = make_certificate(*key, now - std::chrono::hours(1), Vanetza_Security2_Duration_PR_hours, 23);
+    ticket->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
     ticket.add_app_permission(aid::CA, ByteBuffer({ 1, 0, 0 }));
     ticket.add_app_permission(aid::DEN, ByteBuffer({ 1, 0xff, 0xff, 0xff }));
     ticket.add_app_permission(aid::GN_MGMT, ByteBuffer({})); // required for beacons

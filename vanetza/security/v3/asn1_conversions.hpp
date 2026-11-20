@@ -12,13 +12,13 @@ namespace vanetza
 namespace security
 {
 
-HashedId8 create_hashed_id8(const Vanetza_Security_HashedId8_t&);
-HashedId3 create_hashed_id3(const Vanetza_Security_HashedId3_t&);
+HashedId8 create_hashed_id8(const Vanetza_Security2_HashedId8_t&);
+HashedId3 create_hashed_id3(const Vanetza_Security2_HashedId3_t&);
 
 namespace v3
 {
 
-HashedId8 convert(const Vanetza_Security_HashedId8_t&);
+HashedId8 convert(const Vanetza_Security2_HashedId8_t&);
 
 /**
  * Assign ByteBuffer content to an ASN.1 OCTET_STRING

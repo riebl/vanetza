@@ -2,9 +2,10 @@
 #include "certificate.hpp"
 #include "exception.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
-#include <vanetza/asn1/security/r2/EtsiTs103097Certificate.h>
-#include <vanetza/asn1/security/r2/EtsiTs103097Data.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Certificate.h)
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <boost/optional/optional.hpp>
 #include <fstream>

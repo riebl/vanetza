@@ -47,9 +47,9 @@ void assign_octets(OCTET_STRING_t& destination, const void* source, std::size_t 
 void set_verification_key(v3::Certificate& certificate, const ::vanetza::security::PublicKey& public_key)
 {
     auto& indicator = certificate->toBeSigned.verifyKeyIndicator;
-    indicator.present = Vanetza_Security_VerificationKeyIndicator_PR_verificationKey;
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
     auto& verification_key = indicator.choice.verificationKey;
-    verification_key.present = Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256;
+    verification_key.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
     verification_key.choice.ecdsaNistP256 =
         v3::to_asn1(compress_public_key(public_key));
 }
@@ -59,7 +59,7 @@ void set_encryption_key(v3::Certificate& certificate, const ::vanetza::security:
     certificate->toBeSigned.encryptionKey =
         vanetza::asn1::allocate<v3::asn1::PublicEncryptionKey>();
     auto& encryption_key = certificate->toBeSigned.encryptionKey->publicKey;
-    encryption_key.present = Vanetza_Security_BasePublicEncryptionKey_PR_eciesNistP256;
+    encryption_key.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256;
     encryption_key.choice.eciesNistP256 =
         v3::to_asn1(compress_public_key(public_key));
 }
@@ -67,8 +67,8 @@ void set_encryption_key(v3::Certificate& certificate, const ::vanetza::security:
 void set_issuer(CryptoProvider& crypto, v3::Certificate& certificate, const v3::Certificate* issuer)
 {
     if (!issuer) {
-        certificate->issuer.present = Vanetza_Security_IssuerIdentifier_PR_self;
-        certificate->issuer.choice.self = Vanetza_Security_HashAlgorithm_sha256;
+        certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
+        certificate->issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
         return;
     }
 
@@ -76,7 +76,7 @@ void set_issuer(CryptoProvider& crypto, v3::Certificate& certificate, const v3::
     if (!digest) {
         throw std::invalid_argument("issuer certificate has no canonical digest");
     }
-    certificate->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     assign_octets(
         certificate->issuer.choice.sha256AndDigest,
         digest->data(), digest->size());
@@ -87,7 +87,7 @@ void set_subject_name(v3::Certificate& certificate, const std::string& name)
     if (name.empty()) {
         throw std::invalid_argument("CA subject name must not be empty");
     }
-    certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_name;
+    certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_name;
     assign_octets(certificate->toBeSigned.id.choice.name, name.data(), name.size());
 }
 
@@ -102,7 +102,7 @@ void set_validity(
     certificate->toBeSigned.validityPeriod.start =
         v2::convert_time32(now - std::chrono::hours(1));
     certificate->toBeSigned.validityPeriod.duration.present =
-        Vanetza_Security_Duration_PR_hours;
+        Vanetza_Security2_Duration_PR_hours;
     certificate->toBeSigned.validityPeriod.duration.choice.hours = validity_days * 24;
 }
 
@@ -111,7 +111,7 @@ void initialize_certificate(
     const v3::Certificate* issuer, int validity_days, Clock::time_point now)
 {
     certificate->version = 3;
-    certificate->type = Vanetza_Security_CertificateType_explicit;
+    certificate->type = Vanetza_Security2_CertificateType_explicit;
     set_issuer(crypto, certificate, issuer);
 
     static const std::array<char, 3> craca_id {{ 0, 0, 0 }};
@@ -178,7 +178,7 @@ void add_issue_permission_for_aid(
 void add_issue_permissions(v3::Certificate& certificate, const std::vector<ItsAid>& aids)
 {
     auto* group = vanetza::asn1::allocate<v3::asn1::PsidGroupPermissions>();
-    group->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_explicit;
+    group->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
     for (ItsAid application_id : effective_issue_aids(aids)) {
         add_issue_permission_for_aid(group, application_id);
     }
@@ -294,7 +294,7 @@ v3::Certificate build_ecc_authorization_ticket(
     v3::Certificate certificate;
     initialize_certificate(
         crypto, certificate, subject_key, &issuer_certificate, parameters.validity_days, now);
-    certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_none;
+    certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
     add_application_permissions(certificate, parameters.application_ids);
 
     sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key);
@@ -311,7 +311,7 @@ v3::Certificate build_hybrid_authorization_ticket(
     v3::Certificate certificate;
     initialize_certificate(
         crypto, certificate, subject_key, &issuer_certificate, parameters.validity_days, now);
-    certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_none;
+    certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
     add_application_permissions(certificate, parameters.application_ids);
 
     sign_alternative_certificate(certificate, &issuer_certificate, crypto, pqc_backend, issuer_pqc_key);

@@ -2,8 +2,9 @@
 
 #include "asn1.hpp"
 #include "certificate.hpp"
-#include <vanetza/asn1/security/r2/AuthorizationResponseCode.h>
-#include <vanetza/asn1/security/r2/EnrolmentResponseCode.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(AuthorizationResponseCode.h)
+#include VANETZA_ASN1_SECURITY_HEADER(EnrolmentResponseCode.h)
 #include <vanetza/common/clock.hpp>
 #include <boost/optional/optional.hpp>
 #include <string>

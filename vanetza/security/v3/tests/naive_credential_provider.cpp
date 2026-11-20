@@ -62,7 +62,7 @@ protected:
             return false;
         }
         const ByteBuffer tbs = vanetza::asn1::encode_oer(
-            asn_DEF_Vanetza_Security_ToBeSignedCertificate, &canonical->content()->toBeSigned);
+            asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned);
         ByteBuffer concatenated = calculate_hash(*crypto, HashAlgorithm::SHA256, tbs);
         const ByteBuffer signer = calculate_hash(*crypto, HashAlgorithm::SHA256, ByteBuffer {});
         concatenated.insert(concatenated.end(), signer.begin(), signer.end());

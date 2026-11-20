@@ -56,17 +56,17 @@ TEST(Distance, distance)
 
 TEST(Distance, convert_latitude)
 {
-    EXPECT_ANGLE_EQ(convert_latitude(Vanetza_Security_NinetyDegreeInt_min), -90.0 * units::degree);
-    EXPECT_ANGLE_EQ(convert_latitude(Vanetza_Security_NinetyDegreeInt_max), 90 * units::degree);
+    EXPECT_ANGLE_EQ(convert_latitude(Vanetza_Security2_NinetyDegreeInt_min), -90.0 * units::degree);
+    EXPECT_ANGLE_EQ(convert_latitude(Vanetza_Security2_NinetyDegreeInt_max), 90 * units::degree);
     EXPECT_ANGLE_EQ(convert_latitude(0), 0 * units::degree);
-    EXPECT_FALSE(boost::units::isfinite(convert_latitude(Vanetza_Security_NinetyDegreeInt_unknown)));
+    EXPECT_FALSE(boost::units::isfinite(convert_latitude(Vanetza_Security2_NinetyDegreeInt_unknown)));
 }
 
 TEST(Distance, convert_longitude)
 {
-    EXPECT_ANGLE_EQ(convert_longitude(Vanetza_Security_OneEightyDegreeInt_min), -179.999999 * units::degree);
-    EXPECT_ANGLE_EQ(convert_longitude(Vanetza_Security_OneEightyDegreeInt_max), 180 * units::degree);
+    EXPECT_ANGLE_EQ(convert_longitude(Vanetza_Security2_OneEightyDegreeInt_min), -179.999999 * units::degree);
+    EXPECT_ANGLE_EQ(convert_longitude(Vanetza_Security2_OneEightyDegreeInt_max), 180 * units::degree);
     EXPECT_ANGLE_EQ(convert_longitude(0), 0 * units::degree);
-    EXPECT_FALSE(boost::units::isfinite(convert_longitude(Vanetza_Security_OneEightyDegreeInt_unknown)));
+    EXPECT_FALSE(boost::units::isfinite(convert_longitude(Vanetza_Security2_OneEightyDegreeInt_unknown)));
 }
 

@@ -17,21 +17,21 @@ namespace v3
 asn1::ThreeDLocation build_location(const PositionFix& fix)
 {
     asn1::ThreeDLocation location;
-    static constexpr long latitude_scale = Vanetza_Security_NinetyDegreeInt_max;
-    static constexpr long longitude_scale = Vanetza_Security_OneEightyDegreeInt_max;
+    static constexpr long latitude_scale = Vanetza_Security2_NinetyDegreeInt_max;
+    static constexpr long longitude_scale = Vanetza_Security2_OneEightyDegreeInt_max;
 
     long lat = std::round((fix.latitude / units::degree / 90.0) * latitude_scale);
-    if (lat >= Vanetza_Security_NinetyDegreeInt_min && lat <= Vanetza_Security_NinetyDegreeInt_max) {
+    if (lat >= Vanetza_Security2_NinetyDegreeInt_min && lat <= Vanetza_Security2_NinetyDegreeInt_max) {
         location.latitude = lat;
     } else {
-        location.latitude = Vanetza_Security_NinetyDegreeInt_unknown;
+        location.latitude = Vanetza_Security2_NinetyDegreeInt_unknown;
     }
 
     long lon = std::round((fix.longitude / units::degree / 180.0) * longitude_scale);
-    if (lon >= Vanetza_Security_OneEightyDegreeInt_min && lon <= Vanetza_Security_OneEightyDegreeInt_max) {
+    if (lon >= Vanetza_Security2_OneEightyDegreeInt_min && lon <= Vanetza_Security2_OneEightyDegreeInt_max) {
         location.longitude = lon;
     } else {
-        location.longitude = Vanetza_Security_OneEightyDegreeInt_unknown;
+        location.longitude = Vanetza_Security2_OneEightyDegreeInt_unknown;
     }
 
     location.elevation = 4096; // no "not available" value specified, set 0m as fallback

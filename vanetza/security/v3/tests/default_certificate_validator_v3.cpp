@@ -99,7 +99,7 @@ TEST_F(DefaultCertificateValidatorTest, region_validator)
         region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
         cert->toBeSigned.region = region;
     }
-    region->present = Vanetza_Security_GeographicRegion_PR_circularRegion;
+    region->present = Vanetza_Security2_GeographicRegion_PR_circularRegion;
     region->choice.circularRegion.center.latitude = 12564.0;
     region->choice.circularRegion.center.longitude = 654321.0;
     region->choice.circularRegion.radius = 1337.0;
@@ -131,15 +131,15 @@ TEST_F(DefaultCertificateValidatorTest, region_validator)
     EXPECT_EQ(CertificateValidator::Verdict::Valid, validity);
 
     // Invalid rectangular area
-    struct Vanetza_Security_RectangularRegion* rectReg = vanetza::asn1::allocate<Vanetza_Security_RectangularRegion_t>();
+    struct Vanetza_Security2_RectangularRegion* rectReg = vanetza::asn1::allocate<Vanetza_Security2_RectangularRegion_t>();
     rectReg->northWest.longitude = 84044170;
     rectReg->northWest.latitude = 490144200;
     rectReg->southEast.longitude = 84044170;
     rectReg->southEast.latitude = 490144200;
     // Re-allocate the structure
-    vanetza::asn1::free(asn_DEF_Vanetza_Security_GeographicRegion, cert->toBeSigned.region);
+    vanetza::asn1::free(asn_DEF_Vanetza_Security2_GeographicRegion, cert->toBeSigned.region);
     region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-    region->present = Vanetza_Security_GeographicRegion_PR_rectangularRegion;
+    region->present = Vanetza_Security2_GeographicRegion_PR_rectangularRegion;
     cert->toBeSigned.region = region;
     asn_sequence_add(&region->choice.rectangularRegion, rectReg);
     validity = cert_validator.valid_for_signing(cert, vanetza::aid::CA);
@@ -160,9 +160,9 @@ TEST_F(DefaultCertificateValidatorTest, region_validator)
         DefaultLocationChecker strictChecker;
         // permissive_identified_region_ defaults to false
         cert_validator.use_location_checker(&strictChecker);
-        vanetza::asn1::free(asn_DEF_Vanetza_Security_GeographicRegion, cert->toBeSigned.region);
+        vanetza::asn1::free(asn_DEF_Vanetza_Security2_GeographicRegion, cert->toBeSigned.region);
         region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-        region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
+        region->present = Vanetza_Security2_GeographicRegion_PR_identifiedRegion;
         cert->toBeSigned.region = region;
         validity = cert_validator.valid_for_signing(cert, vanetza::aid::CA);
         EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion, validity);
@@ -173,9 +173,9 @@ TEST_F(DefaultCertificateValidatorTest, region_validator)
         DefaultLocationChecker permissiveChecker;
         permissiveChecker.set_permissive_identified_region(true);
         cert_validator.use_location_checker(&permissiveChecker);
-        vanetza::asn1::free(asn_DEF_Vanetza_Security_GeographicRegion, cert->toBeSigned.region);
+        vanetza::asn1::free(asn_DEF_Vanetza_Security2_GeographicRegion, cert->toBeSigned.region);
         region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-        region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
+        region->present = Vanetza_Security2_GeographicRegion_PR_identifiedRegion;
         cert->toBeSigned.region = region;
         validity = cert_validator.valid_for_signing(cert, vanetza::aid::CA);
         EXPECT_EQ(CertificateValidator::Verdict::Valid, validity);
@@ -237,7 +237,7 @@ std::vector<uint8_t> make_germany_data()
 
 void set_issuer_digest(Certificate& cert, const HashedId8& digest)
 {
-    cert->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    cert->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     OCTET_STRING_fromBuf(
         &cert->issuer.choice.sha256AndDigest,
         reinterpret_cast<const char*>(digest.data()),
@@ -255,11 +255,11 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_only_with_data
 
     Certificate cert = authorization_ticket();
     auto* region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-    region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
+    region->present = Vanetza_Security2_GeographicRegion_PR_identifiedRegion;
     cert->toBeSigned.region = region;
 
-    auto* id_region = vanetza::asn1::allocate<Vanetza_Security_IdentifiedRegion_t>();
-    id_region->present = Vanetza_Security_IdentifiedRegion_PR_countryOnly;
+    auto* id_region = vanetza::asn1::allocate<Vanetza_Security2_IdentifiedRegion_t>();
+    id_region->present = Vanetza_Security2_IdentifiedRegion_PR_countryOnly;
     id_region->choice.countryOnly = 276;
     asn_sequence_add(&region->choice.identifiedRegion, id_region);
 
@@ -285,11 +285,11 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_without_database_permi
 {
     Certificate cert = authorization_ticket();
     auto* region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-    region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
+    region->present = Vanetza_Security2_GeographicRegion_PR_identifiedRegion;
     cert->toBeSigned.region = region;
 
-    auto* id_region = vanetza::asn1::allocate<Vanetza_Security_IdentifiedRegion_t>();
-    id_region->present = Vanetza_Security_IdentifiedRegion_PR_countryOnly;
+    auto* id_region = vanetza::asn1::allocate<Vanetza_Security2_IdentifiedRegion_t>();
+    id_region->present = Vanetza_Security2_IdentifiedRegion_PR_countryOnly;
     id_region->choice.countryOnly = 276;
     asn_sequence_add(&region->choice.identifiedRegion, id_region);
 
@@ -403,11 +403,11 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_and_regions_fa
 {
     Certificate cert = authorization_ticket();
     auto* region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-    region->present = Vanetza_Security_GeographicRegion_PR_identifiedRegion;
+    region->present = Vanetza_Security2_GeographicRegion_PR_identifiedRegion;
     cert->toBeSigned.region = region;
 
-    auto* id_region = vanetza::asn1::allocate<Vanetza_Security_IdentifiedRegion_t>();
-    id_region->present = Vanetza_Security_IdentifiedRegion_PR_countryAndRegions;
+    auto* id_region = vanetza::asn1::allocate<Vanetza_Security2_IdentifiedRegion_t>();
+    id_region->present = Vanetza_Security2_IdentifiedRegion_PR_countryAndRegions;
     id_region->choice.countryAndRegions.countryOnly = 276;
     asn_sequence_add(&region->choice.identifiedRegion, id_region);
 
@@ -514,8 +514,8 @@ TEST_F(DefaultCertificateValidatorTest, consistency_accepts_permission_issued_by
     ASSERT_TRUE(aa->toBeSigned.certIssuePermissions->list.array[0]);
 
     auto& subject_permissions = aa->toBeSigned.certIssuePermissions->list.array[0]->subjectPermissions;
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security_SubjectPermissions, &subject_permissions);
-    subject_permissions.present = Vanetza_Security_SubjectPermissions_PR_all;
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_SubjectPermissions, &subject_permissions);
+    subject_permissions.present = Vanetza_Security2_SubjectPermissions_PR_all;
     subject_permissions.choice.all = 0;
 
     auto aa_digest = aa.calculate_digest(*crypto);
@@ -536,7 +536,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_accepts_permission_issued_by
 TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_assurance_without_issuer_assurance)
 {
     Certificate cert = authorization_ticket();
-    cert->toBeSigned.assuranceLevel = vanetza::asn1::allocate<Vanetza_Security_SubjectAssurance_t>();
+    cert->toBeSigned.assuranceLevel = vanetza::asn1::allocate<Vanetza_Security2_SubjectAssurance_t>();
     const char assurance = 0x20;
     OCTET_STRING_fromBuf(cert->toBeSigned.assuranceLevel, &assurance, sizeof(assurance));
     cert_validator.disable_location_checks(true);
@@ -548,7 +548,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_assurance_wi
 TEST_F(DefaultCertificateValidatorTest, consistency_can_be_disabled)
 {
     Certificate cert = authorization_ticket();
-    cert->toBeSigned.assuranceLevel = vanetza::asn1::allocate<Vanetza_Security_SubjectAssurance_t>();
+    cert->toBeSigned.assuranceLevel = vanetza::asn1::allocate<Vanetza_Security2_SubjectAssurance_t>();
     const char assurance = 0x20;
     OCTET_STRING_fromBuf(cert->toBeSigned.assuranceLevel, &assurance, sizeof(assurance));
     cert_validator.disable_location_checks(true);
@@ -565,7 +565,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_region_outsi
 {
     Certificate aa = aa_certificate();
     aa->toBeSigned.region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-    aa->toBeSigned.region->present = Vanetza_Security_GeographicRegion_PR_circularRegion;
+    aa->toBeSigned.region->present = Vanetza_Security2_GeographicRegion_PR_circularRegion;
     aa->toBeSigned.region->choice.circularRegion.center.latitude = 490144200;
     aa->toBeSigned.region->choice.circularRegion.center.longitude = 84044170;
     aa->toBeSigned.region->choice.circularRegion.radius = 500;
@@ -581,7 +581,7 @@ TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_region_outsi
     Certificate cert = authorization_ticket();
     set_issuer_digest(cert, *aa_digest);
     cert->toBeSigned.region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
-    cert->toBeSigned.region->present = Vanetza_Security_GeographicRegion_PR_circularRegion;
+    cert->toBeSigned.region->present = Vanetza_Security2_GeographicRegion_PR_circularRegion;
     cert->toBeSigned.region->choice.circularRegion.center.latitude = 490144200;
     cert->toBeSigned.region->choice.circularRegion.center.longitude = 84044170;
     cert->toBeSigned.region->choice.circularRegion.radius = 1000;

@@ -86,12 +86,6 @@ if(BUILD_FUZZ)
 endif()
 
 option(BUILD_PKI "Build PKI tools" OFF)
-if(BUILD_PKI AND VANETZA_WITH_PQC)
-  message(FATAL_ERROR
-    "BUILD_PKI cannot be combined with VANETZA_WITH_PQC: the unchanged PKI "
-    "client uses Vanetza's standard Security ASN.1 profile. Build the PKI "
-    "client separately with VANETZA_WITH_PQC=OFF.")
-endif()
 if(BUILD_PKI AND NOT VANETZA_HAS_SECURITY_MODULE)
   message(FATAL_ERROR "BUILD_PKI requires at least one security module")
 endif()

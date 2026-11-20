@@ -102,7 +102,7 @@ SignConfirm DummySignService::sign(SignRequest&& request)
     secured_message.set_dummy_signature();
     secured_message.set_its_aid(request.its_aid);
     secured_message.set_generation_time(vanetza::security::v2::convert_time64(m_runtime.now()));
-    secured_message->content->choice.signedData->signer.present = Vanetza_Security_SignerIdentifier_PR_self;
+    secured_message->content->choice.signedData->signer.present = Vanetza_Security2_SignerIdentifier_PR_self;
 
     return SignConfirm::success(std::move(secured_message));
 }

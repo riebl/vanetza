@@ -15,7 +15,7 @@
 #include <boost/variant/static_visitor.hpp>
 
 // asn1c quirk
-struct Vanetza_Security_Certificate : public Vanetza_Security_CertificateBase {};
+struct Vanetza_Security2_Certificate : public Vanetza_Security2_CertificateBase {};
 
 namespace vanetza
 {
@@ -30,19 +30,19 @@ namespace
 // COER encoding of a pre-shared AES-128 key as SymmetricEncryptionKey (IEEE 1609.2 PreSharedKeyRecipientInfo)
 ByteBuffer encode_symmetric_key(const std::uint8_t* key, std::size_t length)
 {
-    asn1::asn1c_oer_wrapper<asn1::SymmetricEncryptionKey> psk_key(asn_DEF_Vanetza_Security_SymmetricEncryptionKey);
+    asn1::asn1c_oer_wrapper<asn1::SymmetricEncryptionKey> psk_key(asn_DEF_Vanetza_Security2_SymmetricEncryptionKey);
     asn1::SymmetricEncryptionKey* psk_key_ptr = &(*psk_key);
     CHOICE_variant_set_presence(
-        &asn_DEF_Vanetza_Security_SymmetricEncryptionKey,
+        &asn_DEF_Vanetza_Security2_SymmetricEncryptionKey,
         psk_key_ptr,
-        Vanetza_Security_SymmetricEncryptionKey_PR_aes128Ccm);
+        Vanetza_Security2_SymmetricEncryptionKey_PR_aes128Ccm);
     OCTET_STRING_fromBuf(&psk_key_ptr->choice.aes128Ccm, reinterpret_cast<const char*>(key), length);
     return psk_key.encode();
 }
 
 const asn1::SignedData* get_signed_data(const asn1::EtsiTs103097Data* data)
 {
-    if (data && data->content && data->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (data && data->content && data->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         return data->content->choice.signedData;
     } else {
         return nullptr;
@@ -76,16 +76,16 @@ ByteBuffer copy_octets(const OCTET_STRING_t& octets)
 ByteBuffer get_x_coordinate(const asn1::EccP256CurvePoint& point)
 {
     switch (point.present) {
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0:
             return copy_octets(point.choice.compressed_y_0);
             break;
-        case Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1:
+        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1:
             return copy_octets(point.choice.compressed_y_1);
             break;
-        case Vanetza_Security_EccP256CurvePoint_PR_x_only:
+        case Vanetza_Security2_EccP256CurvePoint_PR_x_only:
             return copy_octets(point.choice.x_only);
             break;
-        case Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256:
+        case Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256:
             return copy_octets(point.choice.uncompressedP256.x);
             break;
         default:
@@ -97,16 +97,16 @@ ByteBuffer get_x_coordinate(const asn1::EccP256CurvePoint& point)
 ByteBuffer get_x_coordinate(const asn1::EccP384CurvePoint& point)
 {
     switch (point.present) {
-        case Vanetza_Security_EccP384CurvePoint_PR_compressed_y_0:
+        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0:
             return copy_octets(point.choice.compressed_y_0);
             break;
-        case Vanetza_Security_EccP384CurvePoint_PR_compressed_y_1:
+        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1:
             return copy_octets(point.choice.compressed_y_1);
             break;
-        case Vanetza_Security_EccP384CurvePoint_PR_x_only:
+        case Vanetza_Security2_EccP384CurvePoint_PR_x_only:
             return copy_octets(point.choice.x_only);
             break;
-        case Vanetza_Security_EccP384CurvePoint_PR_uncompressedP384:
+        case Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384:
             return copy_octets(point.choice.uncompressedP384.x);
             break;
         default:
@@ -122,14 +122,14 @@ SecuredMessage SecuredMessage::with_signed_data()
     SecuredMessage secured_message;
     secured_message->protocolVersion = 3;
     secured_message->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
-    secured_message->content->present = Vanetza_Security_Ieee1609Dot2Content_PR_signedData;
+    secured_message->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_signedData;
     secured_message->content->choice.signedData = asn1::allocate<asn1::SignedData>();
     secured_message->content->choice.signedData->tbsData = asn1::allocate<asn1::ToBeSignedData>();
     secured_message->content->choice.signedData->tbsData->payload = asn1::allocate<asn1::SignedDataPayload>();
     secured_message->content->choice.signedData->tbsData->payload->data = asn1::allocate<asn1::Ieee1609Dot2Data>();
     secured_message->content->choice.signedData->tbsData->payload->data->protocolVersion = 3;
     secured_message->content->choice.signedData->tbsData->payload->data->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
-    secured_message->content->choice.signedData->tbsData->payload->data->content->present = Vanetza_Security_Ieee1609Dot2Content_PR_unsecuredData;
+    secured_message->content->choice.signedData->tbsData->payload->data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
     return secured_message;
 }
 
@@ -138,12 +138,12 @@ SecuredMessage SecuredMessage::with_signed_data_hash()
     SecuredMessage secured_message;
     secured_message->protocolVersion = 3;
     secured_message->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
-    secured_message->content->present = Vanetza_Security_Ieee1609Dot2Content_PR_signedData;
+    secured_message->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_signedData;
     secured_message->content->choice.signedData = asn1::allocate<asn1::SignedData>();
     secured_message->content->choice.signedData->tbsData = asn1::allocate<asn1::ToBeSignedData>();
     secured_message->content->choice.signedData->tbsData->payload = asn1::allocate<asn1::SignedDataPayload>();
     secured_message->content->choice.signedData->tbsData->payload->extDataHash = asn1::allocate<asn1::HashedData>();
-    secured_message->content->choice.signedData->tbsData->payload->extDataHash->present = Vanetza_Security_HashedData_PR_sha256HashedData;
+    secured_message->content->choice.signedData->tbsData->payload->extDataHash->present = Vanetza_Security2_HashedData_PR_sha256HashedData;
     return secured_message;
 }
 
@@ -152,12 +152,12 @@ SecuredMessage SecuredMessage::with_encrypted_data()
     SecuredMessage secured_message;
     secured_message->protocolVersion = 3;
     secured_message->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
-    secured_message->content->present = Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData;
+    secured_message->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData;
     return secured_message;
 }
 
 SecuredMessage::SecuredMessage() :
-    asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>(asn_DEF_Vanetza_Security_EtsiTs103097Data)
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>(asn_DEF_Vanetza_Security2_EtsiTs103097Data)
 {
 }
 
@@ -188,7 +188,7 @@ ItsAid SecuredMessage::its_aid() const
 
 void SecuredMessage::set_its_aid(ItsAid its_aid)
 {
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         asn1::SignedData* signed_data = m_struct->content->choice.signedData;
         if (signed_data && signed_data->tbsData) {
             signed_data->tbsData->headerInfo.psid = its_aid;
@@ -198,7 +198,7 @@ void SecuredMessage::set_its_aid(ItsAid its_aid)
 
 void SecuredMessage::set_generation_time(Time64 time)
 {
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         if (m_struct->content->choice.signedData->tbsData->headerInfo.generationTime == nullptr) {
             m_struct->content->choice.signedData->tbsData->headerInfo.generationTime = asn1::allocate<asn1::Time64>();
         }
@@ -208,7 +208,7 @@ void SecuredMessage::set_generation_time(Time64 time)
 
 void SecuredMessage::set_generation_location(const asn1::ThreeDLocation& location)
 {
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         if (m_struct->content->choice.signedData->tbsData->headerInfo.generationLocation == nullptr) {
             m_struct->content->choice.signedData->tbsData->headerInfo.generationLocation = asn1::allocate<asn1::ThreeDLocation>();
         }
@@ -221,7 +221,7 @@ void SecuredMessage::set_generation_location(const asn1::ThreeDLocation& locatio
 std::list<HashedId3> SecuredMessage::get_inline_p2pcd_request() const
 {
     std::list<HashedId3> requests;
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         const asn1::SequenceOfHashedId3* inline_p2pcd_request = m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest;
         if (inline_p2pcd_request) {
             for (int i = 0; i < inline_p2pcd_request->list.count; i++) {
@@ -235,7 +235,7 @@ std::list<HashedId3> SecuredMessage::get_inline_p2pcd_request() const
 
 void SecuredMessage::set_inline_p2pcd_request(std::list<HashedId3> requests)
 {
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         assert(m_struct->content->choice.signedData);
         assert(m_struct->content->choice.signedData->tbsData);
 
@@ -251,11 +251,11 @@ void SecuredMessage::set_inline_p2pcd_request(std::list<HashedId3> requests)
 
 void SecuredMessage::add_inline_p2pcd_request(HashedId3 unknown_certificate_digest)
 {
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         if (m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest == nullptr) {
             m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest = asn1::allocate<asn1::SequenceOfHashedId3>();
         }
-        Vanetza_Security_HashedId3_t* asn_digest = OCTET_STRING_new_fromBuf(&asn_DEF_Vanetza_Security_HashedId3, 
+        Vanetza_Security2_HashedId3_t* asn_digest = OCTET_STRING_new_fromBuf(&asn_DEF_Vanetza_Security2_HashedId3,
                 reinterpret_cast<char*>(unknown_certificate_digest.data()), unknown_certificate_digest.size());
         ASN_SEQUENCE_ADD(m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest, asn_digest);
     }
@@ -263,17 +263,17 @@ void SecuredMessage::add_inline_p2pcd_request(HashedId3 unknown_certificate_dige
 
 void SecuredMessage::set_dummy_signature()
 {
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         asn1::SignedData* signed_data = m_struct->content->choice.signedData;
         if (signed_data) {
             // Reset the signature structure
             asn1::reset(signed_data->signature);
 
             // Set the signature type to ECDSA NIST P256
-            signed_data->signature.present = Vanetza_Security_Signature_PR_ecdsaNistP256Signature;
+            signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
 
             // Initialize rSig part of the signature
-            signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+            signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
             std::vector<uint8_t> dummy_r(32, 0); // Correct length for P256 signature part
             dummy_r[0] = 0; // Ensure the leading byte is set to zero if needed
             assign(&signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, dummy_r);
@@ -287,7 +287,7 @@ void SecuredMessage::set_dummy_signature()
 
 void SecuredMessage::set_signature(const Signature& signature)
 {
-    if (m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData) {
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
         asn1::SignedData* signed_data = m_struct->content->choice.signedData;
         if (signed_data) {
             // Reset the signature structure
@@ -297,25 +297,25 @@ void SecuredMessage::set_signature(const Signature& signature)
             switch (signature.type)
             {
             case vanetza::security::KeyType::NistP256:
-                signed_data->signature.present = Vanetza_Security_Signature_PR_ecdsaNistP256Signature;
+                signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
                 // Initialize rSig and sSig part of the signature
 
                 // Check the type (x_only, y-1, y-0 or uncompressed ??????)
-                signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+                signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
                 assign(&signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, signature.r);
                 assign(&signed_data->signature.choice.ecdsaNistP256Signature.sSig, signature.s);
                 break;
             case vanetza::security::KeyType::BrainpoolP256r1 :
-                signed_data->signature.present = Vanetza_Security_Signature_PR_ecdsaBrainpoolP256r1Signature;
+                signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
                 // Check the type (x_only, y-1, y-0 or uncompressed ??????)
-                signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+                signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
                 assign(&signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only, signature.r);
                 assign(&signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.sSig, signature.s);
                 break;
             case vanetza::security::KeyType::BrainpoolP384r1 :
-                signed_data->signature.present = Vanetza_Security_Signature_PR_ecdsaBrainpoolP384r1Signature;
+                signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
                 // Check the type (x_only, y-1, y-0 or uncompressed ??????)
-                signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.present = Vanetza_Security_EccP384CurvePoint_PR_x_only;
+                signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
                 assign(&signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only, signature.r);
                 assign(&signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.sSig, signature.s);
                 break;
@@ -334,7 +334,7 @@ void SecuredMessage::set_signature(const SomeEcdsaSignature& signature)
         asn1::Signature operator()(const EcdsaSignature& signature) const
         {
             asn1::Signature final_signature = {};
-            final_signature.present = Vanetza_Security_Signature_PR_ecdsaNistP256Signature;
+            final_signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
             assign(&final_signature.choice.ecdsaNistP256Signature.sSig, signature.s);
             final_signature.choice.ecdsaNistP256Signature.rSig = to_asn1(signature.R);
             return final_signature;
@@ -354,10 +354,10 @@ PacketVariant SecuredMessage::payload() const
 {
     ByteBuffer buffer;
     switch (m_struct->content->present) {
-        case Vanetza_Security_Ieee1609Dot2Content_PR_unsecuredData:
+        case Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData:
             buffer = get_payload(&m_struct->content->choice.unsecuredData);
             break;
-        case Vanetza_Security_Ieee1609Dot2Content_PR_signedData:
+        case Vanetza_Security2_Ieee1609Dot2Content_PR_signedData:
             buffer = get_payload(m_struct->content->choice.signedData);
             break;
         default:
@@ -371,10 +371,10 @@ PacketVariant SecuredMessage::payload() const
 void SecuredMessage::set_payload(const ByteBuffer& payload)
 {
     switch (m_struct->content->present) {
-        case Vanetza_Security_Ieee1609Dot2Content_PR_unsecuredData:
+        case Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData:
             vanetza::security::v3::set_payload(&m_struct->content->choice.unsecuredData, payload);
             break;
-        case Vanetza_Security_Ieee1609Dot2Content_PR_signedData:
+        case Vanetza_Security2_Ieee1609Dot2Content_PR_signedData:
             vanetza::security::v3::set_payload(&m_struct->content->choice.signedData->tbsData->payload->data->content->choice.unsecuredData, payload);
             break;
         default:
@@ -385,10 +385,10 @@ void SecuredMessage::set_payload(const ByteBuffer& payload)
 
 void SecuredMessage::set_external_payload_hash(const Sha256Digest& hash)
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData);
     asn1::HashedData* hashed_data = m_struct->content->choice.signedData->tbsData->payload->extDataHash;
     asn1::reset(hashed_data);
-    hashed_data->present = Vanetza_Security_HashedData_PR_sha256HashedData;
+    hashed_data->present = Vanetza_Security2_HashedData_PR_sha256HashedData;
     OCTET_STRING_fromBuf(&hashed_data->choice.sha256HashedData, reinterpret_cast<const char*>(hash.data()), hash.size());
 }
 
@@ -399,10 +399,10 @@ HashAlgorithm SecuredMessage::hash_id() const
     const asn1::SignedData* signed_data = get_signed_data(m_struct);
     if (signed_data) {
         switch (signed_data->hashId) {
-            case Vanetza_Security_HashAlgorithm_sha256:
+            case Vanetza_Security2_HashAlgorithm_sha256:
                 algo = HashAlgorithm::SHA256;
                 break;
-            case Vanetza_Security_HashAlgorithm_sha384:
+            case Vanetza_Security2_HashAlgorithm_sha384:
                 algo = HashAlgorithm::SHA384;
                 break;
             default:
@@ -415,13 +415,13 @@ HashAlgorithm SecuredMessage::hash_id() const
 
 void SecuredMessage::set_hash_id(HashAlgorithm hash)
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData);
     switch (hash) {
         case HashAlgorithm::SHA256:
-            m_struct->content->choice.signedData->hashId = Vanetza_Security_HashAlgorithm_sha256;
+            m_struct->content->choice.signedData->hashId = Vanetza_Security2_HashAlgorithm_sha256;
             break;
         case HashAlgorithm::SHA384:
-            m_struct->content->choice.signedData->hashId = Vanetza_Security_HashAlgorithm_sha384;
+            m_struct->content->choice.signedData->hashId = Vanetza_Security2_HashAlgorithm_sha384;
             break;
         default:
             m_struct->content->choice.signedData->hashId = -1;
@@ -430,36 +430,36 @@ void SecuredMessage::set_hash_id(HashAlgorithm hash)
 
 void SecuredMessage::set_signer_identifier_self()
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData);
     asn1::SignerIdentifier* signer = &m_struct->content->choice.signedData->signer;
     asn1::reset(signer);
-    signer->present = Vanetza_Security_SignerIdentifier_PR_self;
+    signer->present = Vanetza_Security2_SignerIdentifier_PR_self;
 }
 
 void SecuredMessage::set_signer_identifier(const HashedId8& digest)
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData);
     asn1::SignerIdentifier* signer = &m_struct->content->choice.signedData->signer;
     asn1::reset(signer);
-    signer->present = Vanetza_Security_SignerIdentifier_PR_digest;
+    signer->present = Vanetza_Security2_SignerIdentifier_PR_digest;
     OCTET_STRING_fromBuf(&signer->choice.digest, reinterpret_cast<const char*>(digest.data()), digest.size());
 }
 
 void SecuredMessage::set_signer_identifier(const Certificate& cert)
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData);
     asn1::SignerIdentifier* signer = &m_struct->content->choice.signedData->signer;
     asn1::reset(signer);
-    signer->present = Vanetza_Security_SignerIdentifier_PR_certificate;
-    ASN_SEQUENCE_ADD(&signer->choice.certificate, asn1::copy(asn_DEF_Vanetza_Security_EtsiTs103097Certificate, cert.content()));
+    signer->present = Vanetza_Security2_SignerIdentifier_PR_certificate;
+    ASN_SEQUENCE_ADD(&signer->choice.certificate, asn1::copy(asn_DEF_Vanetza_Security2_EtsiTs103097Certificate, cert.content()));
 }
 
 void SecuredMessage::get_aes_ccm_ciphertext(ByteBuffer &ccm_ciphertext, std::array<uint8_t, 12> &nonce) const
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData);
 
     const asn1::SymmetricCiphertext &symmetric_ciphertext = m_struct->content->choice.encryptedData.ciphertext;
-    assert(symmetric_ciphertext.present == Vanetza_Security_SymmetricCiphertext_PR_aes128ccm);
+    assert(symmetric_ciphertext.present == Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm);
 
     const asn1::AesCcmCiphertext &aes_ccm_ciphertext = symmetric_ciphertext.choice.aes128ccm;
     ccm_ciphertext = copy_octets(aes_ccm_ciphertext.ccmCiphertext);
@@ -468,10 +468,10 @@ void SecuredMessage::get_aes_ccm_ciphertext(ByteBuffer &ccm_ciphertext, std::arr
 
 void SecuredMessage::set_aes_ccm_ciphertext(const ByteBuffer &ccm_ciphertext, const std::array<uint8_t, 12> &nonce)
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData);
 
     asn1::SymmetricCiphertext &symmetric_ciphertext = m_struct->content->choice.encryptedData.ciphertext;
-    CHOICE_variant_set_presence(&asn_DEF_Vanetza_Security_SymmetricCiphertext, &symmetric_ciphertext, Vanetza_Security_SymmetricCiphertext_PR_aes128ccm);
+    CHOICE_variant_set_presence(&asn_DEF_Vanetza_Security2_SymmetricCiphertext, &symmetric_ciphertext, Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm);
 
     asn1::AesCcmCiphertext &aes_ccm_ciphertext = symmetric_ciphertext.choice.aes128ccm;
     OCTET_STRING_fromBuf(&aes_ccm_ciphertext.ccmCiphertext, reinterpret_cast<const char *>(ccm_ciphertext.data()), ccm_ciphertext.size());
@@ -483,11 +483,11 @@ void SecuredMessage::set_cert_recip_info(const HashedId8& recipient_id,
                                          const std::array<uint8_t, 16>& ecies_tag,
                                          const PublicKey& ecies_pub_key)
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData);
 
     // own the RecipientInfo until it is handed to the message (exception safety)
     auto cert_recip_info = asn1::make_unique<asn1::RecipientInfo>();
-    CHOICE_variant_set_presence(&asn_DEF_Vanetza_Security_RecipientInfo, cert_recip_info.get(), Vanetza_Security_RecipientInfo_PR_certRecipInfo);
+    CHOICE_variant_set_presence(&asn_DEF_Vanetza_Security2_RecipientInfo, cert_recip_info.get(), Vanetza_Security2_RecipientInfo_PR_certRecipInfo);
 
     asn1::PKRecipientInfo &pk_recip_info = cert_recip_info->choice.certRecipInfo;
     // Set recipient certificate digest
@@ -496,10 +496,10 @@ void SecuredMessage::set_cert_recip_info(const HashedId8& recipient_id,
     asn1::EncryptedDataEncryptionKey &enc_data_enc_key = pk_recip_info.encKey;
     asn1::EciesP256EncryptedKey *ecies_enc_key = nullptr;
     if (ecies_pub_key.type == KeyType::NistP256) {
-        enc_data_enc_key.present = Vanetza_Security_EncryptedDataEncryptionKey_PR_eciesNistP256;
+        enc_data_enc_key.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesNistP256;
         ecies_enc_key = &enc_data_enc_key.choice.eciesNistP256;
     } else if (ecies_pub_key.type == KeyType::BrainpoolP256r1) {
-        enc_data_enc_key.present = Vanetza_Security_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1;
+        enc_data_enc_key.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1;
         ecies_enc_key = &enc_data_enc_key.choice.eciesBrainpoolP256r1;
     } else {
         throw std::invalid_argument("Unsupported EC curve");
@@ -517,7 +517,7 @@ void SecuredMessage::set_cert_recip_info(const HashedId8& recipient_id,
 
 bool SecuredMessage::check_psk_match(const std::array<uint8_t, 16>& psk) const
 {
-    assert(m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData);
+    assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData);
 
     // Wrap the given PSK into a PSKRecipientInfo_t to calculate the HashedId8
     ByteBuffer bytes = encode_symmetric_key(psk.data(), psk.size());
@@ -529,7 +529,7 @@ bool SecuredMessage::check_psk_match(const std::array<uint8_t, 16>& psk) const
 
     for (int i = 0; i < recipient_list.count; i++) {
         const asn1::RecipientInfo &recipient_info = *recipient_list.array[i];
-        if (recipient_info.present != Vanetza_Security_RecipientInfo_PR_pskRecipInfo) {
+        if (recipient_info.present != Vanetza_Security2_RecipientInfo_PR_pskRecipInfo) {
             continue;
         }
 
@@ -545,12 +545,12 @@ bool SecuredMessage::check_psk_match(const std::array<uint8_t, 16>& psk) const
 
 bool SecuredMessage::is_signed() const
 {
-    return m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_signedData;
+    return m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData;
 }
 
 bool SecuredMessage::is_encrypted() const
 {
-    return m_struct->content->present == Vanetza_Security_Ieee1609Dot2Content_PR_encryptedData;
+    return m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData;
 }
 
 boost::optional<SecuredMessage::Time64> SecuredMessage::generation_time() const
@@ -574,17 +574,17 @@ boost::optional<Signature> SecuredMessage::signature() const
         Signature sig;
         switch (asn.present)
         {
-            case Vanetza_Security_Signature_PR_ecdsaNistP256Signature:
+            case Vanetza_Security2_Signature_PR_ecdsaNistP256Signature:
                 sig.type = KeyType::NistP256;
                 sig.r = get_x_coordinate(asn.choice.ecdsaNistP256Signature.rSig);
                 sig.s = copy_octets(asn.choice.ecdsaNistP256Signature.sSig);
                 break;
-            case Vanetza_Security_Signature_PR_ecdsaBrainpoolP256r1Signature:
+            case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature:
                 sig.type = KeyType::BrainpoolP256r1;
                 sig.r = get_x_coordinate(asn.choice.ecdsaBrainpoolP256r1Signature.rSig);
                 sig.s = copy_octets(asn.choice.ecdsaBrainpoolP256r1Signature.sSig);
                 break;
-            case Vanetza_Security_Signature_PR_ecdsaBrainpoolP384r1Signature:
+            case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature:
                 sig.type = KeyType::BrainpoolP384r1;
                 sig.r = get_x_coordinate(asn.choice.ecdsaBrainpoolP384r1Signature.rSig);
                 sig.s = copy_octets(asn.choice.ecdsaBrainpoolP384r1Signature.sSig);
@@ -602,10 +602,10 @@ SecuredMessage::SignerIdentifier SecuredMessage::signer_identifier() const
 {
     const asn1::SignedData* signed_data = get_signed_data(m_struct);
     if (signed_data) {
-        if (signed_data->signer.present == Vanetza_Security_SignerIdentifier_PR_digest) {
+        if (signed_data->signer.present == Vanetza_Security2_SignerIdentifier_PR_digest) {
             const asn1::HashedId8* digest = &signed_data->signer.choice.digest;
             return digest;
-        } else if (signed_data->signer.present == Vanetza_Security_SignerIdentifier_PR_certificate) {
+        } else if (signed_data->signer.present == Vanetza_Security2_SignerIdentifier_PR_certificate) {
             const asn1::SequenceOfCertificate& certificates = signed_data->signer.choice.certificate;
             // TS 103 097 v1.3.1 contraints this to exactly one certificate in clause 5.2
             if (certificates.list.count == 1) {
@@ -633,7 +633,7 @@ ByteBuffer SecuredMessage::signing_payload(vanetza::asn1::asn1c_error& error) co
     error = vanetza::asn1::asn1c_error();
     const asn1::SignedData* signed_data = get_signed_data(m_struct);
     if (signed_data) {
-        return asn1::encode_oer(asn_DEF_Vanetza_Security_ToBeSignedData, signed_data->tbsData, error);
+        return asn1::encode_oer(asn_DEF_Vanetza_Security2_ToBeSignedData, signed_data->tbsData, error);
     } else {
         return ByteBuffer {};
     }
@@ -644,10 +644,10 @@ void SecuredMessage::set_requested_certificate(const Certificate& cert)
     const asn1::SignedData* signed_data = get_signed_data(m_struct);
     if (signed_data && signed_data->tbsData) {
         if (signed_data->tbsData->headerInfo.requestedCertificate) {
-            ASN_STRUCT_FREE(asn_DEF_Vanetza_Security_Certificate, signed_data->tbsData->headerInfo.requestedCertificate);
+            ASN_STRUCT_FREE(asn_DEF_Vanetza_Security2_Certificate, signed_data->tbsData->headerInfo.requestedCertificate);
         }
         signed_data->tbsData->headerInfo.requestedCertificate =
-            static_cast<Vanetza_Security_Certificate*>(asn1::copy(asn_DEF_Vanetza_Security_Certificate, cert.content()));
+            static_cast<Vanetza_Security2_Certificate*>(asn1::copy(asn_DEF_Vanetza_Security2_Certificate, cert.content()));
     }
 }
 
@@ -706,7 +706,7 @@ ByteBuffer get_payload(const asn1::SignedData* signed_data)
         const asn1::SignedDataPayload* signed_payload = signed_data->tbsData->payload;
         if (signed_payload->data && signed_payload->data->content) {
             const asn1::Ieee1609Dot2Content* content = signed_payload->data->content;
-            if (content->present == Vanetza_Security_Ieee1609Dot2Content_PR_unsecuredData) {
+            if (content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData) {
                 buffer = get_payload(&content->choice.unsecuredData);
             }
         }

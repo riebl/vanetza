@@ -5,8 +5,9 @@
 #include "security_module.hpp"
 #include "signed_data.hpp"
 #include "validation.hpp"
-#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
-#include <vanetza/asn1/security/r2/InnerAtResponse.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
+#include VANETZA_ASN1_SECURITY_HEADER(InnerAtResponse.h)
 #include <vanetza/common/its_aid.hpp>
 
 namespace vanetza

@@ -1,0 +1,2 @@
+# keep CRLF line endings matching upstream IEEE 1609.2 modules
+asn1/systemx-pqc/hybrid-pqc.patch -text

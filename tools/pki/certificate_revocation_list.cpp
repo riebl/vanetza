@@ -4,7 +4,8 @@
 #include "exception.hpp"
 #include "filesystem.hpp"
 #include "validation.hpp"
-#include <vanetza/asn1/security/r2/ToBeSignedCrl.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCrl.h)
 
 namespace vanetza
 {

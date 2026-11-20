@@ -5,11 +5,11 @@
 using OCTET_STRING_t = struct OCTET_STRING;
 using INTEGER_t = struct ASN__PRIMITIVE_TYPE_s;
 using asn_TYPE_descriptor_t = struct asn_TYPE_descriptor_s;
-using Vanetza_Security_Uint64_t = INTEGER_t;
+using Vanetza_Security2_Uint64_t = INTEGER_t;
 
-#define ASN1_TYPE_ALIAS(name) Vanetza_Security_ ## name ## _t
-#define ASN1_TYPE_NAME(name) Vanetza_Security_ ## name
-#define ASN1_TYPE_DESC(name) asn_DEF_Vanetza_Security_ ## name
+#define ASN1_TYPE_ALIAS(name) Vanetza_Security2_ ## name ## _t
+#define ASN1_TYPE_NAME(name) Vanetza_Security2_ ## name
+#define ASN1_TYPE_DESC(name) asn_DEF_Vanetza_Security2_ ## name
 
 #define FWD_ALIAS(name, base) \
   using ASN1_TYPE_ALIAS(name) = ASN1_TYPE_ALIAS(base); \
@@ -48,14 +48,10 @@ FWD_OCTET_STRING(Opaque)
 FWD_NATIVE_INTEGER(Latitude)
 FWD_NATIVE_INTEGER(Longitude)
 
-#ifdef VANETZA_WITH_PQC
 FWD_STRUCT(One28BitCcmCiphertext)
 namespace vanetza { namespace security { namespace v3 { namespace asn1 {
 using AesCcmCiphertext = One28BitCcmCiphertext;
 }}}}
-#else
-FWD_STRUCT(AesCcmCiphertext)
-#endif
 FWD_STRUCT(CertificateBase)
 FWD_STRUCT(CircularRegion)
 FWD_STRUCT(EccP256CurvePoint)

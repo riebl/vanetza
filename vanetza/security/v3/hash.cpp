@@ -75,7 +75,7 @@ ByteBuffer calculate_certificate_hash(CryptoProvider& crypto, HashAlgorithm hash
     if (canonical) {
         vanetza::asn1::asn1c_error error;
         const ByteBuffer tbs = vanetza::asn1::encode_oer(
-            asn_DEF_Vanetza_Security_ToBeSignedCertificate, &canonical->content()->toBeSigned, error);
+            asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned, error);
         if (!error) {
             return calculate_message_hash(crypto, hash_algo, tbs, issuer);
         }

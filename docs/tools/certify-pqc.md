@@ -92,10 +92,9 @@ build-pqc/bin/certify-pqc generate-ticket \
 ```
 
 These certificates contain only the standard ECC verification keys and
-signatures, but they are still encoded with the experimental ASN.1 profile.
-They are intended for ECC/hybrid comparisons between PQC-capable builds. They
-are not interchangeable with credentials encoded by a strict build because
-the profiles have different OER extension preambles.
+signatures. The experimental fields are extension additions of the Release 2
+profile and absent here, so these certificates are encoded exactly like those
+of a build without `VANETZA_WITH_PQC`.
 
 ## Inspect and Verify
 

@@ -31,13 +31,13 @@ bool DefaultLocationChecker::valid_at_location(const asn1::EtsiTs103097Certifica
     const asn1::GeographicRegion* region = cert.toBeSigned.region;
     if (region) {
         switch (region->present) {
-            case Vanetza_Security_GeographicRegion_PR_circularRegion:
+            case Vanetza_Security2_GeographicRegion_PR_circularRegion:
                 return is_inside(location, region->choice.circularRegion);
-            case Vanetza_Security_GeographicRegion_PR_rectangularRegion:
+            case Vanetza_Security2_GeographicRegion_PR_rectangularRegion:
                 return is_inside(location, region->choice.rectangularRegion);
-            case Vanetza_Security_GeographicRegion_PR_polygonalRegion:
+            case Vanetza_Security2_GeographicRegion_PR_polygonalRegion:
                 return is_inside(location, region->choice.polygonalRegion);
-            case Vanetza_Security_GeographicRegion_PR_identifiedRegion:
+            case Vanetza_Security2_GeographicRegion_PR_identifiedRegion:
                 return check_identified_region(location, region->choice.identifiedRegion);
             default:
                 // unknown or future region restriction type — reject conservatively
@@ -49,7 +49,7 @@ bool DefaultLocationChecker::valid_at_location(const asn1::EtsiTs103097Certifica
     }
 }
 
-bool DefaultLocationChecker::check_identified_region(const PositionFix& location, const Vanetza_Security_SequenceOfIdentifiedRegion& seq) const
+bool DefaultLocationChecker::check_identified_region(const PositionFix& location, const Vanetza_Security2_SequenceOfIdentifiedRegion& seq) const
 {
     if (!country_db_ || country_db_->empty())
     {
@@ -66,7 +66,7 @@ bool DefaultLocationChecker::check_identified_region(const PositionFix& location
             continue;
         }
 
-        if (entry->present == Vanetza_Security_IdentifiedRegion_PR_countryOnly) {
+        if (entry->present == Vanetza_Security2_IdentifiedRegion_PR_countryOnly) {
             geodesy::M49Code code(static_cast<uint16_t>(entry->choice.countryOnly));
             geodesy::GeodeticPosition pos(location.latitude, location.longitude);
             if (country_db_->is_inside(code, pos)) {

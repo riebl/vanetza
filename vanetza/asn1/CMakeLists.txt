@@ -2,7 +2,6 @@ set(_its_asn1_source_file "asn1c_its_sources.txt")
 set(_its_r2_asn1_source_file "asn1c_its_r2_sources.txt")
 set(_sec_asn1_source_file "asn1c_security_sources.txt")
 set(_sec_r2_asn1_source_file "asn1c_security_r2_sources.txt")
-set(_systemx_pqc_asn1_source_file "asn1c_systemx_pqc_sources.txt")
 set(_support_asn1_source_file "asn1c_support_sources.txt")
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -10,7 +9,6 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${_its_r2_asn1_source_file}
     ${_sec_asn1_source_file}
     ${_sec_r2_asn1_source_file}
-    ${_systemx_pqc_asn1_source_file}
     ${_support_asn1_source_file})
 
 set(_its_asn1_dir "${CMAKE_CURRENT_SOURCE_DIR}/its")
@@ -18,6 +16,7 @@ set(_its_r2_asn1_dir "${CMAKE_CURRENT_SOURCE_DIR}/its/r2")
 set(_sec_asn1_dir "${CMAKE_CURRENT_SOURCE_DIR}/security")
 set(_sec_r2_asn1_dir "${CMAKE_CURRENT_SOURCE_DIR}/security/r2")
 set(_systemx_pqc_asn1_dir "${CMAKE_CURRENT_SOURCE_DIR}/systemx-pqc")
+set(_systemx_pqc_asn1_generated_dir "${CMAKE_CURRENT_BINARY_DIR}/systemx-pqc-generated")
 set(_support_asn1_dir "${CMAKE_CURRENT_SOURCE_DIR}/support")
 
 option(VANETZA_ASN1_WITH_ASN1C "Enable asn1c targets" OFF)
@@ -119,28 +118,18 @@ if(VANETZA_ASN1_WITH_ASN1C)
     )
 
     if(VANETZA_WITH_PQC)
+        # experimental hybrid-PQC profile: Release 2 inputs plus hybrid-pqc.patch on IEEE 1609.2
         set(_systemx_pqc_patch "${PROJECT_SOURCE_DIR}/asn1/systemx-pqc/hybrid-pqc.patch")
-        set(_systemx_pqc_work_dir "${CMAKE_CURRENT_BINARY_DIR}/systemx-pqc-asn1")
-        set(_systemx_pqc_module_names
-            EtsiTs103097Module.asn
-            EtsiTs103097ExtensionModule.asn
-            Ieee1609Dot2.asn
-            Ieee1609Dot2BaseTypes.asn)
-
-        set(_systemx_pqc_asn1_files ${_systemx_pqc_module_names})
-        list(TRANSFORM _systemx_pqc_asn1_files PREPEND "${_systemx_pqc_work_dir}/")
-
-        add_custom_command(OUTPUT ${_systemx_pqc_asn1_files}
-            COMMAND ${CMAKE_COMMAND}
-                -DOUTPUT_DIRECTORY=${_systemx_pqc_work_dir}
-                -DPATCH_FILE=${_systemx_pqc_patch}
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/fetch_systemx_pqc_asn1_files.cmake
-            DEPENDS
-                ${_systemx_pqc_patch}
-                ${CMAKE_CURRENT_SOURCE_DIR}/fetch_systemx_pqc_asn1_files.cmake
-            COMMENT "Fetching and patching SystemX hybrid-PQC ASN.1 modules"
+        set(_ieee_pqc_asn1_files ${_ieee_asn1_files})
+        list(TRANSFORM _ieee_pqc_asn1_files REPLACE "/ieee/" "/ieee-pqc/")
+        find_program(PATCH_EXECUTABLE patch REQUIRED)
+        add_custom_command(OUTPUT ${_ieee_pqc_asn1_files}
+            COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/ieee-pqc
+            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/ieee ${CMAKE_CURRENT_BINARY_DIR}/ieee-pqc
+            COMMAND ${PATCH_EXECUTABLE} --batch --forward -p1 -d ${CMAKE_CURRENT_BINARY_DIR}/ieee-pqc -i ${_systemx_pqc_patch}
+            DEPENDS ${_ieee_asn1_files} ${_systemx_pqc_patch}
+            COMMENT "Patch IEEE 1609 ASN.1 files for experimental hybrid-PQC profile"
             VERBATIM)
-        add_custom_target(prepare_systemx_pqc_asn1 DEPENDS ${_systemx_pqc_asn1_files})
     endif()
 
     set(_sec_r2_asn1_files
@@ -252,14 +241,6 @@ if(VANETZA_ASN1_WITH_ASN1C)
         PREFIX Vanetza_Security_
         SOURCES ${_sec_asn1_files} ${_pki_asn1_files})
 
-    if(VANETZA_WITH_PQC)
-        generate_asn1c(DESCRIPTION "Security Release 2 (experimental hybrid-PQC profile)"
-            OUTPUT_DIRECTORY ${_systemx_pqc_asn1_dir}
-            SOURCE_FILE ${_systemx_pqc_asn1_source_file}
-            PREFIX Vanetza_Security_
-            SOURCES ${_systemx_pqc_asn1_files})
-    endif()
-
     generate_asn1c(DESCRIPTION "Security (Release 2)"
         OUTPUT_DIRECTORY ${_sec_r2_asn1_dir}
         SOURCE_FILE ${_sec_r2_asn1_source_file}
@@ -272,10 +253,16 @@ if(VANETZA_ASN1_WITH_ASN1C)
         "${_its_r2_asn1_dir}" "${_its_r2_asn1_source_file}"
         "${_sec_asn1_dir}" "${_sec_asn1_source_file}"
         "${_sec_r2_asn1_dir}" "${_sec_r2_asn1_source_file}")
+
     if(VANETZA_WITH_PQC)
-        list(APPEND _generate_asn1c_outputs
-            "${_systemx_pqc_asn1_dir}" "${_systemx_pqc_asn1_source_file}")
+        # only files differing from Security Release 2 are extracted to the source tree later
+        generate_asn1c(DESCRIPTION "Security Release 2 (experimental hybrid-PQC profile)"
+            OUTPUT_DIRECTORY ${_systemx_pqc_asn1_generated_dir}
+            PREFIX Vanetza_Security2_
+            SOURCES ${_sec_r2_asn1_files} ${_pki_r2_asn1_files} ${_ieee_pqc_asn1_files})
+        list(APPEND _generate_asn1c_outputs "${_systemx_pqc_asn1_generated_dir}")
     endif()
+
     add_custom_target(generate_asn1c DEPENDS ${_generate_asn1c_outputs} VERBATIM)
     add_custom_command(TARGET generate_asn1c POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DPROJECT_SOURCE_DIR=${PROJECT_SOURCE_DIR}
@@ -299,32 +286,32 @@ if(VANETZA_ASN1_WITH_ASN1C)
         WORKING_DIRECTORY ${_sec_asn1_dir} VERBATIM)
     if(VANETZA_WITH_PQC)
         add_custom_command(TARGET generate_asn1c POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -DPROJECT_SOURCE_DIR=${PROJECT_SOURCE_DIR} -DASN1C_PREFIX=Vanetza_Security_
+            COMMAND ${CMAKE_COMMAND} -DPROJECT_SOURCE_DIR=${PROJECT_SOURCE_DIR} -DASN1C_PREFIX=Vanetza_Security2_
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/patch_asn1c_generated.cmake
             COMMENT "Patching generated experimental hybrid-PQC Security asn1c files"
-            WORKING_DIRECTORY ${_systemx_pqc_asn1_dir} VERBATIM)
+            WORKING_DIRECTORY ${_systemx_pqc_asn1_generated_dir} VERBATIM)
     endif()
     add_custom_command(TARGET generate_asn1c POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DPROJECT_SOURCE_DIR=${PROJECT_SOURCE_DIR} -DASN1C_PREFIX=Vanetza_Security2_
             -P ${CMAKE_CURRENT_SOURCE_DIR}/patch_asn1c_generated.cmake
         COMMENT "Patching generated Security Release 2 asn1c files"
         WORKING_DIRECTORY ${_sec_r2_asn1_dir} VERBATIM)
+    if(VANETZA_WITH_PQC)
+        # compare unpatched files, so hot-fixes of Release 2 files apply to the hybrid-PQC profile as well
+        add_custom_command(TARGET generate_asn1c POST_BUILD
+            COMMAND ${CMAKE_COMMAND}
+                -DBASE_DIRECTORY=${_sec_r2_asn1_dir}
+                -DGENERATED_DIRECTORY=${_systemx_pqc_asn1_generated_dir}
+                -DOVERLAY_DIRECTORY=${_systemx_pqc_asn1_dir}
+                -P extract_asn1c_overlay.cmake
+            COMMENT "Extracting hybrid-PQC files differing from Security Release 2"
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} VERBATIM)
+    endif()
     add_custom_command(TARGET generate_asn1c POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DPATCH_DIRECTORY=${CMAKE_CURRENT_SOURCE_DIR}/patches
             -P ${CMAKE_CURRENT_SOURCE_DIR}/apply_patches.cmake
         COMMENT "Applying hot-fixes to generated asn1c files"
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} VERBATIM)
-    if(VANETZA_WITH_PQC)
-        # These generated types are identical in both profiles. Reuse the
-        # already patched variants instead of maintaining a duplicate patch.
-        add_custom_command(TARGET generate_asn1c POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                ${_sec_asn1_dir}/Time64.c ${_systemx_pqc_asn1_dir}/Time64.c
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                ${_sec_asn1_dir}/Uint64.c ${_systemx_pqc_asn1_dir}/Uint64.c
-            COMMENT "Copying patched 64-bit Security ASN.1 types into the hybrid-PQC profile"
-            VERBATIM)
-    endif()
     if(VANETZA_ASN1_WITH_ISO)
         add_custom_command(TARGET generate_asn1c POST_BUILD
             COMMAND ${CMAKE_COMMAND} -DPATCH_DIRECTORY=${CMAKE_CURRENT_SOURCE_DIR}/patches/iso
@@ -358,11 +345,8 @@ if(VANETZA_ASN1_WITH_ASN1C)
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} VERBATIM)
     if(VANETZA_WITH_PQC)
         add_custom_target(clean_asn1c_systemx_pqc
-            COMMAND ${CMAKE_COMMAND}
-              -DASN1C_OUTPUT_DIR=${_systemx_pqc_asn1_dir}
-              -DASN1C_SOURCE_FILE=${_systemx_pqc_asn1_source_file}
-              -P clean_asn1c.cmake
-            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} VERBATIM)
+            COMMAND ${CMAKE_COMMAND} -E rm -rf ${_systemx_pqc_asn1_generated_dir}
+            VERBATIM)
         add_dependencies(clean_asn1c clean_asn1c_systemx_pqc)
     endif()
     add_dependencies(generate_asn1c clean_asn1c)
@@ -402,15 +386,15 @@ function(add_asn1_component NAME)
         set_property(SOURCE ${_sources} APPEND PROPERTY COMPILE_OPTIONS "-Wno-parentheses-equality")
     endif()
 
-    get_filename_component(_dir ${NAME} DIRECTORY)
     if(ARG_SOURCE_DIRECTORY)
-        set(_install_source "${ARG_SOURCE_DIRECTORY}")
+        set(_source_directory "${ARG_SOURCE_DIRECTORY}")
     else()
-        set(_install_source "${CMAKE_CURRENT_SOURCE_DIR}/${NAME}")
+        set(_source_directory "${CMAKE_CURRENT_SOURCE_DIR}/${NAME}")
     endif()
-    install(DIRECTORY ${_install_source}
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/vanetza/asn1/${_dir}
-        FILES_MATCHING PATTERN "*.h")
+    # installed headers keep their include path below vanetza/asn1
+    file(GLOB _headers CONFIGURE_DEPENDS "${_source_directory}/*.h")
+    string(REGEX REPLACE "^.*/vanetza/asn1/" "" _install_directory "${_source_directory}")
+    install(FILES ${_headers} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/vanetza/asn1/${_install_directory})
 endfunction()
 
 add_asn1_component(support)
@@ -419,15 +403,26 @@ install(FILES memory.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/vanetza/asn1)
 
 add_asn1_component(its)
 add_asn1_component(its/r2)
+add_asn1_component(security)
 if(VANETZA_WITH_PQC)
-    add_asn1_component(security
-        SOURCE_FILE ${_systemx_pqc_asn1_source_file}
-        SOURCE_DIRECTORY ${_systemx_pqc_asn1_dir})
-    target_compile_definitions(asn1_security PUBLIC VANETZA_WITH_PQC)
+    # experimental hybrid-PQC profile: Security Release 2 files overlaid by files in systemx-pqc
+    include(assemble_asn1c_overlay.cmake)
+    set(_systemx_pqc_include_dir "${CMAKE_CURRENT_BINARY_DIR}/include")
+    set(_systemx_pqc_output_dir "${_systemx_pqc_include_dir}/vanetza/asn1/security/r2-systemx-pqc")
+    set(_systemx_pqc_output_source_file "${CMAKE_CURRENT_BINARY_DIR}/asn1c_security_r2_systemx_pqc_sources.txt")
+    assemble_asn1c_overlay(
+        BASE_DIRECTORY ${_sec_r2_asn1_dir}
+        OVERLAY_DIRECTORY ${_systemx_pqc_asn1_dir}
+        OUTPUT_DIRECTORY ${_systemx_pqc_output_dir}
+        SOURCE_FILE ${_systemx_pqc_output_source_file})
+    add_asn1_component(security/r2
+        SOURCE_FILE ${_systemx_pqc_output_source_file}
+        SOURCE_DIRECTORY ${_systemx_pqc_output_dir})
+    target_include_directories(asn1_security_r2 PUBLIC $<BUILD_INTERFACE:${_systemx_pqc_include_dir}>)
+    target_compile_definitions(asn1_security_r2 PUBLIC VANETZA_WITH_PQC)
 else()
-    add_asn1_component(security)
+    add_asn1_component(security/r2)
 endif()
-add_asn1_component(security/r2)
 
 add_vanetza_component(asn1 asn1c_error.cpp asn1c_wrapper.cpp byte_view.cpp type_traits.cpp)
 target_link_libraries(asn1 PUBLIC asn1_its Boost::boost common)

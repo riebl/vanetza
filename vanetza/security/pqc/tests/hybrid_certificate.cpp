@@ -28,17 +28,17 @@ namespace
 void set_verification_key(Certificate& certificate, const PublicKey& key)
 {
     auto& indicator = certificate->toBeSigned.verifyKeyIndicator;
-    indicator.present = Vanetza_Security_VerificationKeyIndicator_PR_verificationKey;
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
     auto& verification_key = indicator.choice.verificationKey;
-    verification_key.present = Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256;
+    verification_key.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
     verification_key.choice.ecdsaNistP256 = v3::to_asn1(make_ecc_point(key));
 }
 
 void set_issuer(CryptoProvider& crypto, Certificate& certificate, const Certificate* issuer)
 {
     if (!issuer) {
-        certificate->issuer.present = Vanetza_Security_IssuerIdentifier_PR_self;
-        certificate->issuer.choice.self = Vanetza_Security_HashAlgorithm_sha256;
+        certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
+        certificate->issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
         return;
     }
 
@@ -46,7 +46,7 @@ void set_issuer(CryptoProvider& crypto, Certificate& certificate, const Certific
     if (!digest) {
         throw std::runtime_error("issuer certificate has no digest");
     }
-    certificate->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     OCTET_STRING_fromBuf(
         &certificate->issuer.choice.sha256AndDigest,
         reinterpret_cast<const char*>(digest->data()), digest->size());
@@ -55,7 +55,7 @@ void set_issuer(CryptoProvider& crypto, Certificate& certificate, const Certific
 void add_all_issue_permissions(Certificate& certificate)
 {
     auto* permissions = vanetza::asn1::allocate<v3::asn1::PsidGroupPermissions>();
-    permissions->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_all;
+    permissions->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_all;
     permissions->subjectPermissions.choice.all = 0;
     certificate.add_cert_issue_permission(permissions);
 }
@@ -65,17 +65,17 @@ Certificate make_certificate(
 {
     Certificate certificate;
     certificate->version = 3;
-    certificate->type = Vanetza_Security_CertificateType_explicit;
+    certificate->type = Vanetza_Security2_CertificateType_explicit;
     set_issuer(crypto, certificate, issuer);
 
     if (authority) {
         static const char name[] = "Hybrid test CA";
-        certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_name;
+        certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_name;
         OCTET_STRING_fromBuf(
             &certificate->toBeSigned.id.choice.name, name, sizeof(name) - 1);
         add_all_issue_permissions(certificate);
     } else {
-        certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_none;
+        certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
         certificate.add_app_permission(aid::CA, ByteBuffer { 1, 0, 0 });
     }
 
@@ -85,7 +85,7 @@ Certificate make_certificate(
     certificate->toBeSigned.crlSeries = 0;
     certificate->toBeSigned.validityPeriod.start = 0;
     certificate->toBeSigned.validityPeriod.duration.present =
-        Vanetza_Security_Duration_PR_years;
+        Vanetza_Security2_Duration_PR_years;
     certificate->toBeSigned.validityPeriod.duration.choice.years = 10;
     set_verification_key(certificate, subject_key);
     return certificate;
@@ -95,9 +95,9 @@ void set_unsupported_alternative_signature(Certificate& certificate)
 {
     pqc::clear_alternative_signature(certificate);
     auto* signature = vanetza::asn1::allocate<v3::asn1::Signature>();
-    signature->present = Vanetza_Security_Signature_PR_ecdsaNistP256Signature;
+    signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
     auto& r = signature->choice.ecdsaNistP256Signature.rSig;
-    r.present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+    r.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
     const std::array<char, 32> zeroes {{}};
     OCTET_STRING_fromBuf(&r.choice.x_only, zeroes.data(), zeroes.size());
     OCTET_STRING_fromBuf(
@@ -372,7 +372,7 @@ TEST(HybridCertificate, validator_verifies_authority_certificates_in_the_chain)
 {
     Chain chain;
     ASSERT_TRUE(chain.aa->signature);
-    ASSERT_EQ(Vanetza_Security_Signature_PR_ecdsaNistP256Signature,
+    ASSERT_EQ(Vanetza_Security2_Signature_PR_ecdsaNistP256Signature,
         chain.aa->signature->present);
 
     auto& encoded_s = chain.aa->signature->choice.ecdsaNistP256Signature.sSig;
@@ -443,7 +443,7 @@ TEST(HybridCertificate, every_policy_rejects_a_broken_primary_signature)
 {
     Chain chain;
     ASSERT_TRUE(chain.at->signature);
-    ASSERT_EQ(Vanetza_Security_Signature_PR_ecdsaNistP256Signature,
+    ASSERT_EQ(Vanetza_Security2_Signature_PR_ecdsaNistP256Signature,
         chain.at->signature->present);
 
     auto& encoded_s = chain.at->signature->choice.ecdsaNistP256Signature.sSig;

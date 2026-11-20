@@ -20,10 +20,10 @@ namespace v3
 
 bool is_valid(const asn1::TwoDLocation& location)
 {
-    return location.latitude >= Vanetza_Security_NinetyDegreeInt_min &&
-        location.latitude <= Vanetza_Security_NinetyDegreeInt_max &&
-        location.longitude >= Vanetza_Security_OneEightyDegreeInt_min &&
-        location.longitude <= Vanetza_Security_OneEightyDegreeInt_max;
+    return location.latitude >= Vanetza_Security2_NinetyDegreeInt_min &&
+        location.latitude <= Vanetza_Security2_NinetyDegreeInt_max &&
+        location.longitude >= Vanetza_Security2_OneEightyDegreeInt_min &&
+        location.longitude <= Vanetza_Security2_OneEightyDegreeInt_max;
 }
 
 bool is_inside(const PositionFix& location, const asn1::CircularRegion& region)
@@ -58,10 +58,10 @@ bool is_inside(const PositionFix& location, const asn1::RectangularRegion& regio
             // equal longitudes are invalid
             return false;
         } else {
-            static constexpr long scale_90deg = Vanetza_Security_NinetyDegreeInt_max / 90;
-            static constexpr long scale_180deg = Vanetza_Security_OneEightyDegreeInt_max / 180;
-            Vanetza_Security_NinetyDegreeInt_t loc_lat = location.latitude / units::degree * scale_90deg;
-            Vanetza_Security_OneEightyDegreeInt_t loc_lon = location.longitude / units::degree * scale_180deg;
+            static constexpr long scale_90deg = Vanetza_Security2_NinetyDegreeInt_max / 90;
+            static constexpr long scale_180deg = Vanetza_Security2_OneEightyDegreeInt_max / 180;
+            Vanetza_Security2_NinetyDegreeInt_t loc_lat = location.latitude / units::degree * scale_90deg;
+            Vanetza_Security2_OneEightyDegreeInt_t loc_lon = location.longitude / units::degree * scale_180deg;
 
             if (loc_lat >= region.southEast.latitude && loc_lat <= region.northWest.latitude) {
                 if (region.northWest.longitude < region.southEast.longitude) {

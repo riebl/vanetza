@@ -156,11 +156,11 @@ bin/socktap \
 The option permits purely ECC chains for interoperability between nodes built
 with the experimental profile, but rejects invalid or inconsistent PQC
 material. It affects certificate-chain validation only; the secured CAM or
-other application message is still signed with ECC. An unmodified strict build
-cannot receive hybrid certificates because its ASN.1 model does not preserve
-the experimental fields needed for certificate canonicalization. An ECC-only
-chain produced by `certify-pqc` also retains the experimental profile's OER
-layout and therefore requires a PQC-profile build.
+other application message is still signed with ECC. A build without
+`VANETZA_WITH_PQC` cannot receive hybrid certificates because its ASN.1 model
+does not preserve the experimental fields needed for certificate
+canonicalization. An ECC-only chain produced by `certify-pqc` lacks these
+fields and is thus encoded identically in both builds.
 
 ECC and hybrid certificates generated as separate chains normally have
 different Root CAs. A PQC-capable receiver must be given the AA and Root of

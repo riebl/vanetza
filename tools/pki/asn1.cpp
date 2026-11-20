@@ -2,7 +2,8 @@
 #include "exception.hpp"
 #include "keys.hpp"
 #include "sha.hpp"
-#include <vanetza/asn1/security/r2/EtsiTs103097Data.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include <vanetza/asn1/support/OCTET_STRING.h>
 #include <algorithm>
 #include <cstring>

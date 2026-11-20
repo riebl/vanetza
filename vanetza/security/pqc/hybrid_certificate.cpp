@@ -63,7 +63,7 @@ ByteBuffer copy_octets(const OCTET_STRING_t& value)
 boost::optional<PublicKey> extract_alternative_public_key(const Certificate& certificate)
 {
     const auto* key = certificate->toBeSigned.altVerificationKey;
-    if (!key || key->present != Vanetza_Security_PublicVerificationKey_PR_fnDsa512) {
+    if (!key || key->present != Vanetza_Security2_PublicVerificationKey_PR_fnDsa512) {
         return boost::none;
     }
 
@@ -75,7 +75,7 @@ boost::optional<PublicKey> extract_alternative_public_key(const Certificate& cer
 boost::optional<Signature> extract_alternative_signature(const Certificate& certificate)
 {
     const auto* signature = certificate->toBeSigned.altSignatureValue;
-    if (!signature || signature->present != Vanetza_Security_Signature_PR_fnDsa512Signature) {
+    if (!signature || signature->present != Vanetza_Security2_Signature_PR_fnDsa512Signature) {
         return boost::none;
     }
 
@@ -103,7 +103,7 @@ void set_primary_signature(
     }
 
     if (certificate->signature) {
-        vanetza::asn1::free(asn_DEF_Vanetza_Security_Signature, certificate->signature);
+        vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, certificate->signature);
     }
     certificate->signature = vanetza::asn1::allocate<v3::asn1::Signature>();
 
@@ -112,17 +112,17 @@ void set_primary_signature(
     OCTET_STRING_t* s = nullptr;
     switch (signature.type) {
         case KeyType::NistP256:
-            certificate->signature->present = Vanetza_Security_Signature_PR_ecdsaNistP256Signature;
+            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
             r256 = &certificate->signature->choice.ecdsaNistP256Signature.rSig;
             s = &certificate->signature->choice.ecdsaNistP256Signature.sSig;
             break;
         case KeyType::BrainpoolP256r1:
-            certificate->signature->present = Vanetza_Security_Signature_PR_ecdsaBrainpoolP256r1Signature;
+            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
             r256 = &certificate->signature->choice.ecdsaBrainpoolP256r1Signature.rSig;
             s = &certificate->signature->choice.ecdsaBrainpoolP256r1Signature.sSig;
             break;
         case KeyType::BrainpoolP384r1:
-            certificate->signature->present = Vanetza_Security_Signature_PR_ecdsaBrainpoolP384r1Signature;
+            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
             r384 = &certificate->signature->choice.ecdsaBrainpoolP384r1Signature.rSig;
             s = &certificate->signature->choice.ecdsaBrainpoolP384r1Signature.sSig;
             break;
@@ -131,10 +131,10 @@ void set_primary_signature(
     }
 
     if (r256) {
-        r256->present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+        r256->present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
         assign_octets(r256->choice.x_only, signature.r);
     } else {
-        r384->present = Vanetza_Security_EccP384CurvePoint_PR_x_only;
+        r384->present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
         assign_octets(r384->choice.x_only, signature.r);
     }
     assign_octets(*s, signature.s);
@@ -165,7 +165,7 @@ ByteBuffer canonical_tbs(const CertificateView& subject, SignatureLayer layer)
     }
 
     return vanetza::asn1::encode_oer(
-        asn_DEF_Vanetza_Security_ToBeSignedCertificate, &canonical->content()->toBeSigned);
+        asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned);
 }
 
 ByteBuffer canonical_issuer(CryptoProvider& crypto, const CertificateView& subject, const CertificateView* issuer)
@@ -239,7 +239,7 @@ void set_alternative_public_key(Certificate& certificate, const PublicKey& key)
     certificate->toBeSigned.altVerificationKey =
         vanetza::asn1::allocate<v3::asn1::PublicVerificationKey>();
     certificate->toBeSigned.altVerificationKey->present =
-        Vanetza_Security_PublicVerificationKey_PR_fnDsa512;
+        Vanetza_Security2_PublicVerificationKey_PR_fnDsa512;
     assign_octets(certificate->toBeSigned.altVerificationKey->choice.fnDsa512, key.bytes);
 }
 
@@ -252,7 +252,7 @@ void set_alternative_signature(Certificate& certificate, const Signature& signat
     certificate->toBeSigned.altSignatureValue =
         vanetza::asn1::allocate<v3::asn1::Signature>();
     certificate->toBeSigned.altSignatureValue->present =
-        Vanetza_Security_Signature_PR_fnDsa512Signature;
+        Vanetza_Security2_Signature_PR_fnDsa512Signature;
     assign_octets(
         certificate->toBeSigned.altSignatureValue->choice.fnDsa512Signature,
         signature.bytes);
@@ -262,7 +262,7 @@ void clear_alternative_public_key(Certificate& certificate)
 {
     if (certificate->toBeSigned.altVerificationKey) {
         vanetza::asn1::free(
-            asn_DEF_Vanetza_Security_PublicVerificationKey,
+            asn_DEF_Vanetza_Security2_PublicVerificationKey,
             certificate->toBeSigned.altVerificationKey);
         certificate->toBeSigned.altVerificationKey = nullptr;
     }
@@ -272,7 +272,7 @@ void clear_alternative_signature(Certificate& certificate)
 {
     if (certificate->toBeSigned.altSignatureValue) {
         vanetza::asn1::free(
-            asn_DEF_Vanetza_Security_Signature,
+            asn_DEF_Vanetza_Security2_Signature,
             certificate->toBeSigned.altSignatureValue);
         certificate->toBeSigned.altSignatureValue = nullptr;
     }

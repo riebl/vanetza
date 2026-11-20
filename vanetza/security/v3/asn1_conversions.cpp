@@ -12,7 +12,7 @@ namespace security
 namespace v3
 {
 
-HashedId8 convert(const Vanetza_Security_HashedId8_t& in)
+HashedId8 convert(const Vanetza_Security2_HashedId8_t& in)
 {
     HashedId8 out;
     std::memcpy(out.data(), in.buf, std::min(out.size(), in.size));
@@ -31,7 +31,7 @@ asn1::EccP256CurvePoint to_asn1(const EccPoint& point)
         asn1::EccP256CurvePoint operator()(const X_Coordinate_Only& x_only) const
         {
             asn1::EccP256CurvePoint result = {};
-            result.present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+            result.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
             assign(&result.choice.x_only, x_only.x);
             return result;
         }
@@ -39,7 +39,7 @@ asn1::EccP256CurvePoint to_asn1(const EccPoint& point)
         asn1::EccP256CurvePoint operator()(const Compressed_Lsb_Y_0& y0) const
         {
             asn1::EccP256CurvePoint result = {};
-            result.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0;
+            result.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
             assign(&result.choice.compressed_y_0, y0.x);
             return result;
         }
@@ -47,7 +47,7 @@ asn1::EccP256CurvePoint to_asn1(const EccPoint& point)
         asn1::EccP256CurvePoint operator()(const Compressed_Lsb_Y_1& y1) const
         {
             asn1::EccP256CurvePoint result = {};
-            result.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1;
+            result.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
             assign(&result.choice.compressed_y_1, y1.x);
             return result;
         }
@@ -55,7 +55,7 @@ asn1::EccP256CurvePoint to_asn1(const EccPoint& point)
         asn1::EccP256CurvePoint operator()(const Uncompressed& unc) const
         {
             asn1::EccP256CurvePoint result = {};
-            result.present = Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256;
+            result.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
             assign(&result.choice.uncompressedP256.x, unc.x);
             assign(&result.choice.uncompressedP256.y, unc.y);
             return result;
@@ -67,14 +67,14 @@ asn1::EccP256CurvePoint to_asn1(const EccPoint& point)
 
 } // namespace v3
 
-HashedId8 create_hashed_id8(const Vanetza_Security_HashedId8_t& in)
+HashedId8 create_hashed_id8(const Vanetza_Security2_HashedId8_t& in)
 {
     HashedId8 out;
     std::memcpy(out.data(), in.buf, std::min(out.size(), in.size));
     return out;    
 }
 
-HashedId3 create_hashed_id3(const Vanetza_Security_HashedId3_t& in)
+HashedId3 create_hashed_id3(const Vanetza_Security2_HashedId3_t& in)
 {
     HashedId3 out;
     std::memcpy(out.data(), in.buf, std::min(out.size(), in.size));

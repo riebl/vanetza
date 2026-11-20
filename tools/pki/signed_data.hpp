@@ -2,7 +2,8 @@
 
 #include "asn1.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/r2/Ieee1609Dot2Data.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(Ieee1609Dot2Data.h)
 
 namespace vanetza
 {

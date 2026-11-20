@@ -3,9 +3,10 @@
 #include "keys.hpp"
 #include "sha.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
-#include <vanetza/asn1/security/r2/EtsiTs103097Data-Encrypted.h>
-#include <vanetza/asn1/security/r2/EtsiTs103097Data-Signed.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data-Encrypted.h)
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data-Signed.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <array>
 #include <cstdint>

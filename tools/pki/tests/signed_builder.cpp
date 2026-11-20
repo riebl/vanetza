@@ -5,7 +5,8 @@
 #include "test_security.hpp"
 #include "stub_certificate.hpp"
 #include "validation.hpp"
-#include <vanetza/asn1/security/r2/SignedData.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(SignedData.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <gtest/gtest.h>
 #include <cstring>

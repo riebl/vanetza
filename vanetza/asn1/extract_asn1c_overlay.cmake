@@ -1,0 +1,31 @@
+# Keep only generated files differing from the base, e.g. hybrid-PQC files differing from Security Release 2
+foreach(_var IN ITEMS BASE_DIRECTORY GENERATED_DIRECTORY OVERLAY_DIRECTORY)
+    if(NOT DEFINED ${_var})
+        message(FATAL_ERROR "${_var} variable is undefined")
+    endif()
+endforeach()
+
+file(GLOB _base_files RELATIVE "${BASE_DIRECTORY}" "${BASE_DIRECTORY}/*.c" "${BASE_DIRECTORY}/*.h")
+file(GLOB _generated_files RELATIVE "${GENERATED_DIRECTORY}" "${GENERATED_DIRECTORY}/*.c" "${GENERATED_DIRECTORY}/*.h")
+
+# an overlay can replace and add files but not remove them
+set(_missing_files ${_base_files})
+list(REMOVE_ITEM _missing_files ${_generated_files})
+if(_missing_files)
+    message(FATAL_ERROR "Generated files lack base files: ${_missing_files}")
+endif()
+
+file(REMOVE_RECURSE "${OVERLAY_DIRECTORY}")
+file(MAKE_DIRECTORY "${OVERLAY_DIRECTORY}")
+foreach(_file IN LISTS _generated_files)
+    set(_generated "${GENERATED_DIRECTORY}/${_file}")
+    if(EXISTS "${BASE_DIRECTORY}/${_file}")
+        file(SHA256 "${BASE_DIRECTORY}/${_file}" _base_hash)
+        file(SHA256 "${_generated}" _generated_hash)
+        if(_base_hash STREQUAL _generated_hash)
+            continue()
+        endif()
+    endif()
+    file(COPY "${_generated}" DESTINATION "${OVERLAY_DIRECTORY}")
+    message(STATUS "overlay ${_file}")
+endforeach()

@@ -3,7 +3,8 @@
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_CertificateRevocationListMessage.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_CertificateRevocationListMessage.h)
 #include <boost/optional/optional.hpp>
 #include <filesystem>
 #include <string>

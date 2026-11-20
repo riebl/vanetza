@@ -1,8 +1,9 @@
 #include "keys.hpp"
 #include "asn1.hpp"
-#include <vanetza/asn1/security/r2/PublicEncryptionKey.h>
-#include <vanetza/asn1/security/r2/PublicVerificationKey.h>
-#include <vanetza/asn1/security/r2/Signature.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(PublicEncryptionKey.h)
+#include VANETZA_ASN1_SECURITY_HEADER(PublicVerificationKey.h)
+#include VANETZA_ASN1_SECURITY_HEADER(Signature.h)
 #include <stdexcept>
 
 namespace vanetza

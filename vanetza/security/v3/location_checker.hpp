@@ -4,7 +4,7 @@
 #include <vanetza/security/v3/asn1_types.hpp>
 
 // forward declaration
-struct Vanetza_Security_SequenceOfIdentifiedRegion;
+struct Vanetza_Security2_SequenceOfIdentifiedRegion;
 
 namespace vanetza
 {
@@ -91,7 +91,7 @@ public:
     }
 
 private:
-    bool check_identified_region(const PositionFix& location, const Vanetza_Security_SequenceOfIdentifiedRegion& seq) const;
+    bool check_identified_region(const PositionFix& location, const Vanetza_Security2_SequenceOfIdentifiedRegion& seq) const;
 
     bool permissive_identified_region_ = false;
     const geodesy::CountryDatabase* country_db_ = nullptr;

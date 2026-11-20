@@ -9,10 +9,11 @@
 #include "sha.hpp"
 #include "signed_builder.hpp"
 #include <vanetza/asn1/byte_view.hpp>
-#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
-#include <vanetza/asn1/security/r2/InnerAtRequest.h>
-#include <vanetza/asn1/security/r2/SharedAtRequest.h>
-#include <vanetza/asn1/security/r2/ValidityPeriod.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
+#include VANETZA_ASN1_SECURITY_HEADER(InnerAtRequest.h)
+#include VANETZA_ASN1_SECURITY_HEADER(SharedAtRequest.h)
+#include VANETZA_ASN1_SECURITY_HEADER(ValidityPeriod.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>

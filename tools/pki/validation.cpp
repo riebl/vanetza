@@ -2,7 +2,8 @@
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
-#include <vanetza/asn1/security/r2/Certificate.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
 #include <algorithm>
 #include <cstring>
 

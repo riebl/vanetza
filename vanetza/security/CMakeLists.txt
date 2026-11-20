@@ -88,7 +88,7 @@ add_vanetza_component(security
     v3/trust_store.cpp
     v3/validity_restriction.cpp
 )
-target_link_libraries(security PUBLIC Boost::headers asn1 asn1_security common net)
+target_link_libraries(security PUBLIC Boost::headers asn1 asn1_security_r2 common net)
 target_link_libraries(security PRIVATE geodesy)
 
 if(VANETZA_WITH_PERSISTENCE)

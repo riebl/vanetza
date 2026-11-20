@@ -14,8 +14,8 @@ namespace units = vanetza::units;
 TEST(Geometry, location_is_valid)
 {
     asn1::TwoDLocation location;
-    location.latitude = Vanetza_Security_NinetyDegreeInt_unknown;
-    location.longitude = Vanetza_Security_OneEightyDegreeInt_unknown;
+    location.latitude = Vanetza_Security2_NinetyDegreeInt_unknown;
+    location.longitude = Vanetza_Security2_OneEightyDegreeInt_unknown;
     EXPECT_FALSE(is_valid(location));
 
     location.latitude = 0;

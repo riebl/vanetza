@@ -40,36 +40,36 @@ public:
     Verdict valid_for_signing(const v3::CertificateView&, ItsAid) override { return Verdict::Untrusted; }
 };
 
-void assign(Vanetza_Security_EcdsaP256Signature_t& ecdsa, const Signature& signature)
+void assign(Vanetza_Security2_EcdsaP256Signature_t& ecdsa, const Signature& signature)
 {
-    ecdsa.rSig.present = Vanetza_Security_EccP256CurvePoint_PR_x_only;
+    ecdsa.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
     vanetza::asn1::assign(ecdsa.rSig.choice.x_only, signature.r);
     vanetza::asn1::assign(ecdsa.sSig, signature.s);
 }
 
-void assign(Vanetza_Security_EcdsaP384Signature_t& ecdsa, const Signature& signature)
+void assign(Vanetza_Security2_EcdsaP384Signature_t& ecdsa, const Signature& signature)
 {
-    ecdsa.rSig.present = Vanetza_Security_EccP384CurvePoint_PR_x_only;
+    ecdsa.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
     vanetza::asn1::assign(ecdsa.rSig.choice.x_only, signature.r);
     vanetza::asn1::assign(ecdsa.sSig, signature.s);
 }
 
 void set_signature(v3::Certificate& certificate, const Signature& signature)
 {
-    vanetza::asn1::free(asn_DEF_Vanetza_Security_Signature, certificate->signature);
+    vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, certificate->signature);
     certificate->signature = vanetza::asn1::allocate<v3::asn1::Signature>();
     auto& choice = certificate->signature->choice;
     switch (signature.type) {
         case KeyType::NistP256:
-            certificate->signature->present = Vanetza_Security_Signature_PR_ecdsaNistP256Signature;
+            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
             assign(choice.ecdsaNistP256Signature, signature);
             break;
         case KeyType::BrainpoolP256r1:
-            certificate->signature->present = Vanetza_Security_Signature_PR_ecdsaBrainpoolP256r1Signature;
+            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
             assign(choice.ecdsaBrainpoolP256r1Signature, signature);
             break;
         case KeyType::BrainpoolP384r1:
-            certificate->signature->present = Vanetza_Security_Signature_PR_ecdsaBrainpoolP384r1Signature;
+            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
             assign(choice.ecdsaBrainpoolP384r1Signature, signature);
             break;
         default:
@@ -141,21 +141,21 @@ protected:
     {
         const HashAlgorithm algo = v3::specified_hash_algorithm(issuer.get_verification_key_type());
         const HashedId8 issuer_id = issuer.calculate_digest(*crypto).value();
-        vanetza::asn1::reset(asn_DEF_Vanetza_Security_IssuerIdentifier, &subject->issuer);
+        vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &subject->issuer);
         switch (algo) {
             case HashAlgorithm::SHA256:
-                subject->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+                subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
                 vanetza::asn1::assign(subject->issuer.choice.sha256AndDigest, issuer_id);
                 break;
             case HashAlgorithm::SHA384:
-                subject->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha384AndDigest;
+                subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha384AndDigest;
                 vanetza::asn1::assign(subject->issuer.choice.sha384AndDigest, issuer_id);
                 break;
             default:
                 FAIL() << "issuer key has no hash algorithm";
         }
         const ByteBuffer tbs = vanetza::asn1::encode_oer(
-            asn_DEF_Vanetza_Security_ToBeSignedCertificate, &subject->toBeSigned);
+            asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &subject->toBeSigned);
         const ByteBuffer digest = v3::calculate_message_hash(*crypto, algo, tbs, issuer);
         const expected<Signature> signature = module->sign(digest, issuer_key);
         ASSERT_TRUE(signature.has_value());
@@ -250,7 +250,7 @@ TEST_F(CryptoProviderVerifyServiceTest, signer_certificate_rejected_by_validator
 TEST_F(CryptoProviderVerifyServiceTest, unsupported_hash_algorithm_is_incompatible)
 {
     v3::SecuredMessage message = sign_message(ticket, ticket_key);
-    message->content->choice.signedData->hashId = Vanetza_Security_HashAlgorithm_sha384 + 1;
+    message->content->choice.signedData->hashId = Vanetza_Security2_HashAlgorithm_sha384 + 1;
     EXPECT_EQ(VerificationReport::Incompatible_Protocol, service->verify(message).report);
 }
 
@@ -292,7 +292,7 @@ TEST_F(CryptoProviderVerifyServiceTest, ticket_modified_after_issuing_is_rejecte
 
 TEST_F(CryptoProviderVerifyServiceTest, ticket_without_signature_is_rejected)
 {
-    vanetza::asn1::free(asn_DEF_Vanetza_Security_Signature, ticket->signature);
+    vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, ticket->signature);
     ticket->signature = nullptr;
     const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
     EXPECT_EQ(VerificationReport::Invalid_Certificate, confirm.report);
@@ -302,9 +302,9 @@ TEST_F(CryptoProviderVerifyServiceTest, ticket_without_signature_is_rejected)
 
 TEST_F(CryptoProviderVerifyServiceTest, self_signed_ticket_is_rejected)
 {
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security_IssuerIdentifier, &ticket->issuer);
-    ticket->issuer.present = Vanetza_Security_IssuerIdentifier_PR_self;
-    ticket->issuer.choice.self = Vanetza_Security_HashAlgorithm_sha256;
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
+    ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
+    ticket->issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
     const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
     EXPECT_EQ(VerificationReport::Invalid_Certificate, confirm.report);
     ASSERT_FALSE(confirm.certificate_validity);
@@ -370,13 +370,13 @@ TEST_F(CryptoProviderVerifyServiceTest, issuer_without_verification_key_is_confi
     // implicit certificates carry a reconstruction value instead of a verification key
     v3::Certificate implicit = v3::make_authorization_authority(public_key(aa_key), start);
     auto& indicator = implicit->toBeSigned.verifyKeyIndicator;
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security_VerificationKeyIndicator, &indicator);
-    indicator.present = Vanetza_Security_VerificationKeyIndicator_PR_reconstructionValue;
-    indicator.choice.reconstructionValue.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0;
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_VerificationKeyIndicator, &indicator);
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue;
+    indicator.choice.reconstructionValue.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
     vanetza::asn1::assign(indicator.choice.reconstructionValue.choice.compressed_y_0, ByteBuffer(32, 0x02));
     ASSERT_TRUE(issuers.insert(implicit));
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security_IssuerIdentifier, &ticket->issuer);
-    ticket->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
+    ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     vanetza::asn1::assign(ticket->issuer.choice.sha256AndDigest, implicit.calculate_digest(*crypto).value());
 
     const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
@@ -390,8 +390,8 @@ TEST_F(CryptoProviderVerifyServiceTest, unsupported_issuer_identifier_is_incompa
     v3::SecuredMessage message = sign_message(ticket, ticket_key);
     const auto included = boost::get<const v3::asn1::Certificate*>(message.signer_identifier());
     auto& issuer = const_cast<v3::asn1::Certificate*>(included)->issuer;
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security_IssuerIdentifier, &issuer);
-    issuer.present = Vanetza_Security_IssuerIdentifier_PR_NOTHING;
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &issuer);
+    issuer.present = Vanetza_Security2_IssuerIdentifier_PR_NOTHING;
     EXPECT_EQ(VerificationReport::Incompatible_Protocol, service->verify(message).report);
 }
 
@@ -399,7 +399,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unencodable_message_is_incompatible)
 {
     v3::SecuredMessage message = sign_message(ticket, ticket_key);
     auto& header = message->content->choice.signedData->tbsData->headerInfo;
-    header.p2pcdLearningRequest = vanetza::asn1::allocate<Vanetza_Security_HashedId3_t>();
+    header.p2pcdLearningRequest = vanetza::asn1::allocate<Vanetza_Security2_HashedId3_t>();
     // HashedId3 has exactly three octets
     vanetza::asn1::assign(*header.p2pcdLearningRequest, ByteBuffer { 0x01, 0x02 });
     EXPECT_EQ(VerificationReport::Incompatible_Protocol, service->verify(message).report);

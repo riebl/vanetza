@@ -4,11 +4,12 @@
 #include "certificate_revocation_list.hpp"
 #include "hashed_id8.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/r2/EtsiTs102941MessagesItss_EtsiTs102941Data.h>
-#include <vanetza/asn1/security/r2/EtsiTs103097Data.h>
-#include <vanetza/asn1/security/r2/Ieee1609Dot2Content.h>
-#include <vanetza/asn1/security/r2/SignedData.h>
-#include <vanetza/asn1/security/r2/ToBeSignedCrl.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
+#include VANETZA_ASN1_SECURITY_HEADER(Ieee1609Dot2Content.h)
+#include VANETZA_ASN1_SECURITY_HEADER(SignedData.h)
+#include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCrl.h)
 #include <vanetza/common/its_aid.hpp>
 #include <array>
 #include <stdexcept>

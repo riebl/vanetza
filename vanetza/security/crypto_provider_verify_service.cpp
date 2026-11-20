@@ -22,7 +22,7 @@
 #include <algorithm>
 
 // asn1c quirk
-struct Vanetza_Security_Certificate : public Vanetza_Security_CertificateBase {};
+struct Vanetza_Security2_Certificate : public Vanetza_Security2_CertificateBase {};
 
 namespace vanetza
 {

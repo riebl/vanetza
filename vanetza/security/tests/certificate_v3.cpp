@@ -11,19 +11,19 @@ inline v3::Certificate fake_implicit_certificate()
 {
   v3::Certificate cert;
     cert->version = 3;
-    cert->type = Vanetza_Security_CertificateType_implicit;
-    cert->issuer.present = Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    cert->type = Vanetza_Security2_CertificateType_implicit;
+    cert->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     std::array<char, 8> issuer_digest = { 1, 2, 3, 4, 5, 6, 7, 8 };
     OCTET_STRING_fromBuf(&cert->issuer.choice.sha256AndDigest, issuer_digest.data(), issuer_digest.size());
-    cert->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_none;
+    cert->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
     std::array<char, 3> craca_id = { 0, 0, 0 };
     OCTET_STRING_fromBuf(&cert->toBeSigned.cracaId, craca_id.data(), craca_id.size());
     cert->toBeSigned.crlSeries = 0;
     cert->toBeSigned.validityPeriod.start = 0;
-    cert->toBeSigned.validityPeriod.duration.present = Vanetza_Security_Duration_PR_minutes;
+    cert->toBeSigned.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_minutes;
     cert->toBeSigned.validityPeriod.duration.choice.minutes = 10080;
-    cert->toBeSigned.verifyKeyIndicator.present = Vanetza_Security_VerificationKeyIndicator_PR_reconstructionValue;
-    cert->toBeSigned.verifyKeyIndicator.choice.reconstructionValue.present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0;
+    cert->toBeSigned.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue;
+    cert->toBeSigned.verifyKeyIndicator.choice.reconstructionValue.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
     std::array<char, 32> dummy_point {};
     OCTET_STRING_fromBuf(
         &cert->toBeSigned.verifyKeyIndicator.choice.reconstructionValue.choice.compressed_y_0,
@@ -72,11 +72,11 @@ TEST(CertificateV3, uncompressed_encryption_key_is_canonicalized)
         GTEST_SKIP() << "no crypto provider built in";
     }
     v3::Certificate cert = fake_implicit_certificate();
-    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<Vanetza_Security_PublicEncryptionKey_t>();
-    cert->toBeSigned.encryptionKey->supportedSymmAlg = Vanetza_Security_SymmAlgorithm_aes128Ccm;
+    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
+    cert->toBeSigned.encryptionKey->supportedSymmAlg = Vanetza_Security2_SymmAlgorithm_aes128Ccm;
     auto& key = cert->toBeSigned.encryptionKey->publicKey;
-    key.present = Vanetza_Security_BasePublicEncryptionKey_PR_eciesNistP256;
-    key.choice.eciesNistP256.present = Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256;
+    key.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256;
+    key.choice.eciesNistP256.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
     std::array<char, 32> x {};
     std::array<char, 32> y {};
     y.back() = 1;
@@ -88,7 +88,7 @@ TEST(CertificateV3, uncompressed_encryption_key_is_canonicalized)
     const boost::optional<v3::Certificate> canonical = cert.canonicalize();
     ASSERT_TRUE(canonical);
     EXPECT_TRUE(v3::is_canonical(*canonical->content()));
-    EXPECT_EQ(Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1,
+    EXPECT_EQ(Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1,
         (*canonical)->toBeSigned.encryptionKey->publicKey.choice.eciesNistP256.present);
 
     const ByteBuffer encoded = canonical->encode();
@@ -99,7 +99,7 @@ TEST(CertificateV3, uncompressed_encryption_key_is_canonicalized)
 }
 
 // build a certificate whose validity period starts at `start` and lasts for the given duration
-inline v3::Certificate make_validity_duration(v3::Time32 start, Vanetza_Security_Duration_PR unit, long value)
+inline v3::Certificate make_validity_duration(v3::Time32 start, Vanetza_Security2_Duration_PR unit, long value)
 {
     v3::Certificate cert = fake_implicit_certificate();
     auto& period = cert->toBeSigned.validityPeriod;
@@ -107,25 +107,25 @@ inline v3::Certificate make_validity_duration(v3::Time32 start, Vanetza_Security
     period.duration.present = unit;
     switch (unit)
     {
-    case Vanetza_Security_Duration_PR_microseconds:
+    case Vanetza_Security2_Duration_PR_microseconds:
         period.duration.choice.microseconds = value;
         break;
-    case Vanetza_Security_Duration_PR_milliseconds:
+    case Vanetza_Security2_Duration_PR_milliseconds:
         period.duration.choice.milliseconds = value;
         break;
-    case Vanetza_Security_Duration_PR_seconds:
+    case Vanetza_Security2_Duration_PR_seconds:
         period.duration.choice.seconds = value;
         break;
-    case Vanetza_Security_Duration_PR_minutes:
+    case Vanetza_Security2_Duration_PR_minutes:
         period.duration.choice.minutes = value;
         break;
-    case Vanetza_Security_Duration_PR_hours:
+    case Vanetza_Security2_Duration_PR_hours:
         period.duration.choice.hours = value;
         break;
-    case Vanetza_Security_Duration_PR_sixtyHours:
+    case Vanetza_Security2_Duration_PR_sixtyHours:
         period.duration.choice.sixtyHours = value;
         break;
-    case Vanetza_Security_Duration_PR_years:
+    case Vanetza_Security2_Duration_PR_years:
         period.duration.choice.years = value;
         break;
     default:
@@ -137,21 +137,21 @@ inline v3::Certificate make_validity_duration(v3::Time32 start, Vanetza_Security
 TEST(CertificateV3, validity_duration_units)
 {
     const v3::Time32 start = 1000;
-    auto end = [start](Vanetza_Security_Duration_PR unit, long value) {
+    auto end = [start](Vanetza_Security2_Duration_PR unit, long value) {
         return make_validity_duration(start, unit, value).get_start_and_end_validity().end_validity;
     };
 
-    EXPECT_EQ(start, end(Vanetza_Security_Duration_PR_NOTHING, 0));
-    EXPECT_EQ(start + 500, end(Vanetza_Security_Duration_PR_seconds, 500));
-    EXPECT_EQ(start + 10 * 60, end(Vanetza_Security_Duration_PR_minutes, 10));
-    EXPECT_EQ(start + 2 * 60 * 60, end(Vanetza_Security_Duration_PR_hours, 2));
-    EXPECT_EQ(start + 60 * 60 * 60, end(Vanetza_Security_Duration_PR_sixtyHours, 1));
-    EXPECT_EQ(start + 60 * 60 * 24 * 365, end(Vanetza_Security_Duration_PR_years, 1));
+    EXPECT_EQ(start, end(Vanetza_Security2_Duration_PR_NOTHING, 0));
+    EXPECT_EQ(start + 500, end(Vanetza_Security2_Duration_PR_seconds, 500));
+    EXPECT_EQ(start + 10 * 60, end(Vanetza_Security2_Duration_PR_minutes, 10));
+    EXPECT_EQ(start + 2 * 60 * 60, end(Vanetza_Security2_Duration_PR_hours, 2));
+    EXPECT_EQ(start + 60 * 60 * 60, end(Vanetza_Security2_Duration_PR_sixtyHours, 1));
+    EXPECT_EQ(start + 60 * 60 * 24 * 365, end(Vanetza_Security2_Duration_PR_years, 1));
 
     // sub-second units truncate towards zero
-    EXPECT_EQ(start + 5, end(Vanetza_Security_Duration_PR_milliseconds, 5000));
-    EXPECT_EQ(start + 2, end(Vanetza_Security_Duration_PR_microseconds, 2000000));
+    EXPECT_EQ(start + 5, end(Vanetza_Security2_Duration_PR_milliseconds, 5000));
+    EXPECT_EQ(start + 2, end(Vanetza_Security2_Duration_PR_microseconds, 2000000));
 
     // huge durations overflow Time32 but are not undefined behaviour
-    EXPECT_EQ(start + 1377453056, end(Vanetza_Security_Duration_PR_years, 8760));
+    EXPECT_EQ(start + 1377453056, end(Vanetza_Security2_Duration_PR_years, 8760));
 }

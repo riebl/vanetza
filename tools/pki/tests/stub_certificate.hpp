@@ -4,7 +4,8 @@
 #include "certificate.hpp"
 #include "keys.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
-#include <vanetza/asn1/security/r2/EtsiTs103097Certificate.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Certificate.h)
 #include <vanetza/common/clock.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <chrono>

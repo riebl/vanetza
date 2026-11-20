@@ -15,29 +15,29 @@ namespace
 
 struct assign_compressed_ecc_point : public boost::static_visitor<>
 {
-    explicit assign_compressed_ecc_point(Vanetza_Security_EccP256CurvePoint* point) : point(point)
+    explicit assign_compressed_ecc_point(Vanetza_Security2_EccP256CurvePoint* point) : point(point)
     {
     }
 
     void operator()(const Compressed_Lsb_Y_0& y0) const
     {
-        point->present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_0;
+        point->present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
         OCTET_STRING_fromBuf(&point->choice.compressed_y_0, reinterpret_cast<const char*>(y0.x.data()), y0.x.size());
     }
 
     void operator()(const Compressed_Lsb_Y_1& y1) const
     {
-        point->present = Vanetza_Security_EccP256CurvePoint_PR_compressed_y_1;
+        point->present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
         OCTET_STRING_fromBuf(&point->choice.compressed_y_1, reinterpret_cast<const char*>(y1.x.data()), y1.x.size());
     }
 
     template<typename T>
     void operator()(const T&) const
     {
-        point->present = Vanetza_Security_EccP256CurvePoint_PR_NOTHING;
+        point->present = Vanetza_Security2_EccP256CurvePoint_PR_NOTHING;
     }
 
-    Vanetza_Security_EccP256CurvePoint* point = nullptr;
+    Vanetza_Security2_EccP256CurvePoint* point = nullptr;
 };
 
 } // namespace
@@ -102,7 +102,7 @@ Certificate NaiveCertificateProvider::generate_authorization_ticket()
     const Certificate& aa_certificate = this->aa_certificate();
 
     // section 6 in TS 103 097 v2.1.1
-    certificate->issuer.present= Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    certificate->issuer.present= Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     BackendCryptoProvider crypto { *m_crypto_backend };
     auto maybe_aa_cert_digest = aa_certificate.calculate_digest(crypto);
     if (maybe_aa_cert_digest) {
@@ -115,7 +115,7 @@ Certificate NaiveCertificateProvider::generate_authorization_ticket()
     }
 
     // section 6 in TS 103 097 v2.1.1
-    certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_none;
+    certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
     std::vector<uint8_t> craciId(3, 0);
     OCTET_STRING_fromBuf(
         &certificate->toBeSigned.cracaId,
@@ -137,9 +137,9 @@ Certificate NaiveCertificateProvider::generate_authorization_ticket()
     Uncompressed coordinates;
     coordinates.x.assign(m_own_key_pair.public_key.x.begin(), m_own_key_pair.public_key.x.end());
     coordinates.y.assign(m_own_key_pair.public_key.y.begin(), m_own_key_pair.public_key.y.end());
-    certificate->toBeSigned.verifyKeyIndicator.present = Vanetza_Security_VerificationKeyIndicator_PR_verificationKey;
-    certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.present = Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256;
-    certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.choice.ecdsaNistP256.present = Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256;
+    certificate->toBeSigned.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
+    certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
+    certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.choice.ecdsaNistP256.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
     OCTET_STRING_fromBuf(
         &certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.choice.ecdsaNistP256.choice.uncompressedP256.x,
         reinterpret_cast<const char*>(coordinates.x.data()),
@@ -156,7 +156,7 @@ Certificate NaiveCertificateProvider::generate_authorization_ticket()
     // set validity restriction
 
     certificate->toBeSigned.validityPeriod.start = v2::convert_time32(m_runtime.now() - std::chrono::hours(1));;
-    certificate->toBeSigned.validityPeriod.duration.present = Vanetza_Security_Duration_PR_hours;
+    certificate->toBeSigned.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
     certificate->toBeSigned.validityPeriod.duration.choice.hours = 23;
 
     sign_authorization_ticket(certificate);
@@ -177,7 +177,7 @@ Certificate NaiveCertificateProvider::generate_aa_certificate(const std::string&
 
     //section 7.2.4 in TS 103 097 v2.1.1
     Certificate root_cert = this->root_certificate();
-    aa_certificate->issuer.present= Vanetza_Security_IssuerIdentifier_PR_sha256AndDigest;
+    aa_certificate->issuer.present= Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     BackendCryptoProvider crypto { *m_crypto_backend };
     auto maybe_root_cert_digest = root_cert.calculate_digest(crypto);
     if (maybe_root_cert_digest) {
@@ -189,7 +189,7 @@ Certificate NaiveCertificateProvider::generate_aa_certificate(const std::string&
         );
     }
 
-    aa_certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_name;
+    aa_certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_name;
     OCTET_STRING_fromBuf(&aa_certificate->toBeSigned.id.choice.name, name.data(), name.size());
 
     // section 6 in TS 103 097 v2.1.1
@@ -203,7 +203,7 @@ Certificate NaiveCertificateProvider::generate_aa_certificate(const std::string&
     // See https://cpoc.jrc.ec.europa.eu/data/documents/e01941_CPOC_Protocol_v3.0_20240206.pdf for detailled cert_permissions
     // I.3.8. certIssuePermissions with predefined values
     asn1::PsidGroupPermissions* cert_permission_message = asn1::allocate<asn1::PsidGroupPermissions>();
-    cert_permission_message->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_explicit;
+    cert_permission_message->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
     add_psid_group_permission(cert_permission_message,aid::CA, {0x01, 0xff, 0xfc}, {0xff, 0x00, 0x03});
     add_psid_group_permission(cert_permission_message,aid::DEN, {0x01, 0xff, 0xff, 0xff}, {0xff, 0x00, 0x00, 0x00});
     add_psid_group_permission(cert_permission_message,aid::TLM, {0x01, 0xe0}, {0xff, 0x1f});
@@ -217,20 +217,20 @@ Certificate NaiveCertificateProvider::generate_aa_certificate(const std::string&
     // set subject attributes
     // set the verification_key
     auto coordinates = compress_public_key(m_own_key_pair.public_key);
-    aa_certificate->toBeSigned.verifyKeyIndicator.present = Vanetza_Security_VerificationKeyIndicator_PR_verificationKey;
-    aa_certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.present = Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256;
+    aa_certificate->toBeSigned.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
+    aa_certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
     boost::apply_visitor(assign_compressed_ecc_point(&aa_certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.choice.ecdsaNistP256), coordinates);
 
     aa_certificate->toBeSigned.validityPeriod.start = v2::convert_time32(m_runtime.now() - std::chrono::hours(1));;
-    aa_certificate->toBeSigned.validityPeriod.duration.present = Vanetza_Security_Duration_PR_years;
+    aa_certificate->toBeSigned.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_years;
     aa_certificate->toBeSigned.validityPeriod.duration.choice.hours = 4;
 
     Uncompressed encryption_key;
     encryption_key.x.assign(m_own_key_pair.public_key.x.begin(), m_own_key_pair.public_key.x.end());
     encryption_key.y.assign(m_own_key_pair.public_key.y.begin(), m_own_key_pair.public_key.y.end());
     aa_certificate->toBeSigned.encryptionKey = asn1::allocate<asn1::PublicEncryptionKey>();
-    aa_certificate->toBeSigned.encryptionKey->publicKey.present = Vanetza_Security_BasePublicEncryptionKey_PR_eciesNistP256;
-    aa_certificate->toBeSigned.encryptionKey->publicKey.choice.eciesNistP256.present = Vanetza_Security_EccP256CurvePoint_PR_uncompressedP256;
+    aa_certificate->toBeSigned.encryptionKey->publicKey.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256;
+    aa_certificate->toBeSigned.encryptionKey->publicKey.choice.eciesNistP256.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
     OCTET_STRING_fromBuf(
         &aa_certificate->toBeSigned.encryptionKey->publicKey.choice.eciesNistP256.choice.uncompressedP256.x,
         reinterpret_cast<const char*>(encryption_key.x.data()),
@@ -253,8 +253,8 @@ Certificate NaiveCertificateProvider::generate_root_certificate(const std::strin
     Certificate root_certificate;
 
     //section 7.2.3 in TS 103 097 v2.1.1
-    root_certificate->issuer.present = Vanetza_Security_IssuerIdentifier_PR_self;
-    root_certificate->toBeSigned.id.present = Vanetza_Security_CertificateId_PR_name;
+    root_certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
+    root_certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_name;
     OCTET_STRING_fromBuf(&root_certificate->toBeSigned.id.choice.name, name.data(), name.size());
 
     // section 6 in TS 103 097 v2.1.1
@@ -272,12 +272,12 @@ Certificate NaiveCertificateProvider::generate_root_certificate(const std::strin
     // See https://cpoc.jrc.ec.europa.eu/data/documents/e01941_CPOC_Protocol_v3.0_20240206.pdf for detailled cert_permissions
     // I.3.8. certIssuePermissions with predefined values
     auto cert_permission = asn1::allocate<asn1::PsidGroupPermissions>();
-    cert_permission->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_explicit;
+    cert_permission->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
     add_psid_group_permission(cert_permission, aid::SCR, {0x01, 0x3e}, {0xff, 0xc1});
     root_certificate.add_cert_issue_permission(cert_permission);
 
     auto cert_permission_message = asn1::allocate<asn1::PsidGroupPermissions>();
-    cert_permission_message->subjectPermissions.present = Vanetza_Security_SubjectPermissions_PR_explicit;
+    cert_permission_message->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
     add_psid_group_permission(cert_permission_message,aid::CA, {0x01, 0xff, 0xfc}, {0xff, 0x00, 0x03});
     add_psid_group_permission(cert_permission_message,aid::DEN, {0x01, 0xff, 0xff, 0xff}, {0xff, 0x00, 0x00, 0x00});
     add_psid_group_permission(cert_permission_message,aid::TLM, {0x01, 0xe0}, {0xff, 0x1f});
@@ -291,11 +291,11 @@ Certificate NaiveCertificateProvider::generate_root_certificate(const std::strin
     // set subject attributes
     // set the verification_key
     EccPoint coordinates = compress_public_key(m_own_key_pair.public_key);
-    root_certificate->toBeSigned.verifyKeyIndicator.present = Vanetza_Security_VerificationKeyIndicator_PR_verificationKey;
-    root_certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.present = Vanetza_Security_PublicVerificationKey_PR_ecdsaNistP256;
+    root_certificate->toBeSigned.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
+    root_certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
     boost::apply_visitor(assign_compressed_ecc_point(&root_certificate->toBeSigned.verifyKeyIndicator.choice.verificationKey.choice.ecdsaNistP256), coordinates);
     root_certificate->toBeSigned.validityPeriod.start = v2::convert_time32(m_runtime.now() - std::chrono::hours(1));;
-    root_certificate->toBeSigned.validityPeriod.duration.present = Vanetza_Security_Duration_PR_years;
+    root_certificate->toBeSigned.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_years;
     root_certificate->toBeSigned.validityPeriod.duration.choice.hours = 4;
 
     sign_authorization_ticket(root_certificate);

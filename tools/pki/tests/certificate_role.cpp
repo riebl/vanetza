@@ -2,11 +2,12 @@
 #include "certificate.hpp"
 #include "keys.hpp"
 #include "test_keys.hpp"
-#include <vanetza/asn1/security/r2/EtsiTs103097Certificate.h>
-#include <vanetza/asn1/security/r2/PsidGroupPermissions.h>
-#include <vanetza/asn1/security/r2/PsidSsp.h>
-#include <vanetza/asn1/security/r2/SequenceOfPsidGroupPermissions.h>
-#include <vanetza/asn1/security/r2/SequenceOfPsidSsp.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Certificate.h)
+#include VANETZA_ASN1_SECURITY_HEADER(PsidGroupPermissions.h)
+#include VANETZA_ASN1_SECURITY_HEADER(PsidSsp.h)
+#include VANETZA_ASN1_SECURITY_HEADER(SequenceOfPsidGroupPermissions.h)
+#include VANETZA_ASN1_SECURITY_HEADER(SequenceOfPsidSsp.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <gtest/gtest.h>

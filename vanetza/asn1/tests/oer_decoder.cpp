@@ -53,14 +53,14 @@ TEST(OerDecoder, unknown_extension_is_skipped)
 
     void* header = nullptr;
     const asn_dec_rval_t result = oer_decode(nullptr,
-        &asn_DEF_Vanetza_Security_HeaderInfo, &header,
+        &asn_DEF_Vanetza_Security2_HeaderInfo, &header,
         buffer.data(), buffer.size());
     ASSERT_EQ(RC_OK, result.code);
     EXPECT_EQ(buffer.size(), result.consumed);
-    EXPECT_EQ(36, static_cast<Vanetza_Security_HeaderInfo_t*>(header)->psid);
+    EXPECT_EQ(36, static_cast<Vanetza_Security2_HeaderInfo_t*>(header)->psid);
 
     // unknown extension additions are not retained
-    const vanetza::ByteBuffer reencoded = vanetza::asn1::encode_oer(asn_DEF_Vanetza_Security_HeaderInfo, header);
+    const vanetza::ByteBuffer reencoded = vanetza::asn1::encode_oer(asn_DEF_Vanetza_Security2_HeaderInfo, header);
     EXPECT_EQ((vanetza::ByteBuffer { 0x00, 0x01, 0x24 }), reencoded);
-    vanetza::asn1::free(asn_DEF_Vanetza_Security_HeaderInfo, header);
+    vanetza::asn1::free(asn_DEF_Vanetza_Security2_HeaderInfo, header);
 }

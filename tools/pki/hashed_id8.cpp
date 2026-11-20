@@ -1,6 +1,7 @@
 #include "hashed_id8.hpp"
 #include "hexstring.hpp"
-#include <vanetza/asn1/security/r2/HashedId8.h>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(HashedId8.h)
 #include <boost/algorithm/hex.hpp>
 #include <algorithm>
 #include <cctype>
