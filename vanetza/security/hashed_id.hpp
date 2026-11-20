@@ -2,6 +2,7 @@
 #define CE45A952_0EE7_4D20_82CB_D42BF87F5B15
 
 #include <vanetza/security/sha.hpp>
+#include <boost/optional/optional.hpp>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -12,8 +13,28 @@ namespace vanetza
 namespace security
 {
 
-using HashedId8 = std::array<uint8_t, 8>;
-using HashedId3 = std::array<uint8_t, 3>;
+struct HashedId8
+{
+    static constexpr std::size_t length = 8;
+    std::array<std::uint8_t, length> octets;
+
+    // parse 16 hex-digits (case insensitive), none if malformed
+    static boost::optional<HashedId8> from_hexstring(const std::string&);
+};
+
+bool operator==(const HashedId8& lhs, const HashedId8& rhs);
+bool operator!=(const HashedId8& lhs, const HashedId8& rhs);
+bool operator<(const HashedId8& lhs, const HashedId8& rhs);
+
+struct HashedId3
+{
+    static constexpr std::size_t length = 3;
+    std::array<std::uint8_t, length> octets;
+};
+
+bool operator==(const HashedId3& lhs, const HashedId3& rhs);
+bool operator!=(const HashedId3& lhs, const HashedId3& rhs);
+bool operator<(const HashedId3& lhs, const HashedId3& rhs);
 
 HashedId3 truncate(const HashedId8&);
 

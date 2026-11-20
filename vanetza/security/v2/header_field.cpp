@@ -83,7 +83,7 @@ size_t get_size(const HeaderField& field)
         {
             m_size = 0;
             for (auto& elem : list) {
-                m_size += elem.size();
+                m_size += elem.octets.size();
             }
             m_size += length_coding_size(m_size);
         }
@@ -142,13 +142,13 @@ void serialize(OutputArchive& ar, const HeaderField& field)
         {
             size_t size = 0;
             for (auto& elem : list) {
-                size += elem.size();
+                size += elem.octets.size();
             }
             serialize_length(m_archive, size);
             for (auto& elem : list) {
-                m_archive << elem[0];
-                m_archive << elem[1];
-                m_archive << elem[2];
+                m_archive << elem.octets[0];
+                m_archive << elem.octets[1];
+                m_archive << elem.octets[2];
             }
         }
         void operator()(const IntX& itsAid)
@@ -232,9 +232,9 @@ std::size_t deserialize(InputArchive& ar, std::list<HeaderField>& list)
                 std::list<HashedId3> hashedList;
                 for (std::size_t c = 0; c < tmp_size; c += 3) {
                     HashedId3 id;
-                    ar >> id[0];
-                    ar >> id[1];
-                    ar >> id[2];
+                    ar >> id.octets[0];
+                    ar >> id.octets[1];
+                    ar >> id.octets[2];
                     hashedList.push_back(id);
                 }
                 field = hashedList;

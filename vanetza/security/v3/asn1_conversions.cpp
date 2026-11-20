@@ -3,6 +3,7 @@
 #include <vanetza/security/v3/asn1_conversions.hpp>
 #include <boost/variant/static_visitor.hpp>
 #include <algorithm>
+#include <cassert>
 #include <cstring>
 
 namespace vanetza
@@ -11,13 +12,6 @@ namespace security
 {
 namespace v3
 {
-
-HashedId8 convert(const Vanetza_Security2_HashedId8_t& in)
-{
-    HashedId8 out;
-    std::memcpy(out.data(), in.buf, std::min(out.size(), in.size));
-    return out;
-}
 
 void assign(OCTET_STRING_t* dst, const ByteBuffer& src)
 {
@@ -67,18 +61,30 @@ asn1::EccP256CurvePoint to_asn1(const EccPoint& point)
 
 } // namespace v3
 
+namespace
+{
+
+template<typename HashedId>
+HashedId create_hashed_id(const OCTET_STRING_t& in)
+{
+    assert(in.size == HashedId::length);
+    HashedId out {};
+    if (in.buf) {
+        std::memcpy(out.octets.data(), in.buf, std::min(out.octets.size(), in.size));
+    }
+    return out;
+}
+
+} // namespace
+
 HashedId8 create_hashed_id8(const Vanetza_Security2_HashedId8_t& in)
 {
-    HashedId8 out;
-    std::memcpy(out.data(), in.buf, std::min(out.size(), in.size));
-    return out;    
+    return create_hashed_id<HashedId8>(in);
 }
 
 HashedId3 create_hashed_id3(const Vanetza_Security2_HashedId3_t& in)
 {
-    HashedId3 out;
-    std::memcpy(out.data(), in.buf, std::min(out.size(), in.size));
-    return out;
+    return create_hashed_id<HashedId3>(in);
 }
 
 } // namespace security

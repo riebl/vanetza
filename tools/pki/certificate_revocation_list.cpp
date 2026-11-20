@@ -6,6 +6,7 @@
 #include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCrl.h)
+#include <vanetza/security/v3/asn1_conversions.hpp>
 
 namespace vanetza
 {
@@ -52,7 +53,7 @@ boost::optional<HashedId8> CertificateRevocationList::get_hashed_id8(CryptoProvi
     if (signed_data) {
         switch (signed_data->signer.present) {
             case Vanetza_Security2_SignerIdentifier_PR_digest:
-                return HashedId8::from_buffer(signed_data->signer.choice.digest);
+                return security::create_hashed_id8(signed_data->signer.choice.digest);
             case Vanetza_Security2_SignerIdentifier_PR_certificate: {
                 const Vanetza_Security2_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
                 if (certs.list.count == 1 && certs.list.array[0]) {
@@ -92,9 +93,7 @@ boost::optional<std::vector<HashedId8>> CertificateRevocationList::revoked_entri
         if (!entry) {
             continue;
         }
-        if (auto id = HashedId8::from_buffer(*entry)) {
-            result.push_back(*id);
-        }
+        result.push_back(security::create_hashed_id8(*entry));
     }
     return result;
 }

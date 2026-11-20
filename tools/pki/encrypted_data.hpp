@@ -1,6 +1,7 @@
 #pragma once
 
 #include "asn1.hpp"
+#include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 
@@ -8,9 +9,6 @@ namespace vanetza
 {
 namespace pki
 {
-
-// forward declarations
-struct HashedId8;
 
 class EncryptedData : public asn1::asn1c_oer_wrapper<DataEncrypted_t>
 {

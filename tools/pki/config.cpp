@@ -24,7 +24,7 @@ boost::optional<std::string> lookup_dc_url(const std::filesystem::path& ectl_fil
                 return;
             }
             for (int j = 0; j < dc.cert.list.count; ++j) {
-                if (dc.cert.list.array[j] && equals(*dc.cert.list.array[j], root_ca)) {
+                if (dc.cert.list.array[j] && *dc.cert.list.array[j] == root_ca.octets) {
                     url = to_string(dc.url);
                     return;
                 }

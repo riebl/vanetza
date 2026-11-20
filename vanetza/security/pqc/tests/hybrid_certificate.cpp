@@ -49,7 +49,7 @@ void set_issuer(CryptoProvider& crypto, Certificate& certificate, const Certific
     certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     OCTET_STRING_fromBuf(
         &certificate->issuer.choice.sha256AndDigest,
-        reinterpret_cast<const char*>(digest->data()), digest->size());
+        reinterpret_cast<const char*>(digest->octets.data()), digest->octets.size());
 }
 
 void add_all_issue_permissions(Certificate& certificate)

@@ -19,7 +19,7 @@ TEST(HeaderField, Serialize)
         auto rand_gen = random_byte_generator(i + 8 * 3);
         Certificate cert;
         HashedId8 cert_digest;
-        std::generate(cert_digest.begin(), cert_digest.end(), rand_gen);
+        std::generate(cert_digest.octets.begin(), cert_digest.octets.end(), rand_gen);
         cert.signer_info = cert_digest;
         cert.subject_info = { SubjectType::Enrollment_Credential, random_byte_sequence(28, i) };
         cert.signature = create_random_ecdsa_signature(i + 8);
@@ -45,7 +45,7 @@ TEST(HeaderField, Serialize)
     std::list<HashedId3> hashed;
     for (unsigned i = 0; i < 3; ++i) {
         HashedId3 id;
-        std::generate(id.begin(), id.end(), random_byte_generator(i + 8943));
+        std::generate(id.octets.begin(), id.octets.end(), random_byte_generator(i + 8943));
         hashed.push_back(id);
     }
     list.push_back(hashed);
@@ -62,7 +62,7 @@ TEST(HeaderField, Serialize)
         auto rand_gen = random_byte_generator(i + 93);
         RecipientInfo info;
         EciesEncryptedKey key;
-        std::generate(info.cert_id.begin(), info.cert_id.end(), rand_gen);
+        std::generate(info.cert_id.octets.begin(), info.cert_id.octets.end(), rand_gen);
         key.c = random_byte_sequence(field_size(SymmetricAlgorithm::AES128_CCM), rand_gen());
         std::generate(key.t.begin(), key.t.end(), rand_gen);
         key.v = Uncompressed {

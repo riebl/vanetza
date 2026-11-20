@@ -242,8 +242,8 @@ HashedId8 calculate_hash(const Certificate& cert)
     const ByteBuffer bytes = canonical_encoding(cert);
     HashedId8 id;
     Sha256Digest digest = calculate_sha256_digest(bytes.data(), bytes.size());
-    assert(digest.size() >= id.size());
-    std::copy(digest.end() - id.size(), digest.end(), id.begin());
+    assert(digest.size() >= id.octets.size());
+    std::copy(digest.end() - id.octets.size(), digest.end(), id.octets.begin());
     return id;
 }
 

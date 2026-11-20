@@ -224,7 +224,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
     } else if (const Vanetza_Security2_SignedData_t* sdata = get_signed_data(tlm_message.raw())) {
         const Vanetza_Security2_EtsiTs103097Certificate_t* ectl_certificate = nullptr;
         if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_digest) {
-            if (!equals(sdata->signer.choice.digest, tlm_hid8)) {
+            if (sdata->signer.choice.digest != tlm_hid8.octets) {
                 throw VerificationFailure("expected a different HashedId8 digest in response message");
             }
         } else if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_certificate) {

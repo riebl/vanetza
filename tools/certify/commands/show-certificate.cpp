@@ -125,7 +125,7 @@ int ShowCertificateCommand::execute()
     std::cout << std::endl;
 
     const HashedId8 cert_id = calculate_hash(*create_crypto_provider_or_throw(), cert);
-    const std::string cert_id_string(reinterpret_cast<const char*>(&cert_id[0]), cert_id.size());
+    const std::string cert_id_string(reinterpret_cast<const char*>(&cert_id.octets[0]), cert_id.octets.size());
     std::cout << "Digest: " << boost::algorithm::hex(cert_id_string) << " (SHA-256)" << std::endl;
 
     // signer info
@@ -138,7 +138,7 @@ int ShowCertificateCommand::execute()
         std::cout << "Self-Signed";
     } else if (signer_type == v2::SignerInfoType::Certificate_Digest_With_SHA256) {
         HashedId8 signer = boost::get<HashedId8>(cert.signer_info);
-        std::string signer_id(reinterpret_cast<const char*>(&signer[0]), signer.size());
+        std::string signer_id(reinterpret_cast<const char*>(&signer.octets[0]), signer.octets.size());
         std::cout << boost::algorithm::hex(signer_id) << " (SHA-256)";
     } else {
         std::cout << "Unknown (" << static_cast<int>(signer_type) << ")";

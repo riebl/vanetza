@@ -14,7 +14,7 @@ public:
     HashedId8Validator() : Validator("HashedId8")
     {
         func_ = [](const std::string& input) {
-            if (valid_hashed_id8(input)) {
+            if (HashedId8::from_hexstring(input)) {
                 return "";
             } else {
                 return "HashedId8 must be given as 16 hex-digits";

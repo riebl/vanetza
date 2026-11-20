@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hashed_id8.hpp"
 #include <boost/optional/optional.hpp>
 
 namespace vanetza
@@ -8,7 +9,6 @@ namespace pki
 {
 
 class CertificateTrustList;
-class HashedId8;
 
 class TrustListStorage
 {

@@ -79,7 +79,7 @@ void set_issuer(CryptoProvider& crypto, v3::Certificate& certificate, const v3::
     certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     assign_octets(
         certificate->issuer.choice.sha256AndDigest,
-        digest->data(), digest->size());
+        digest->octets.data(), digest->octets.size());
 }
 
 void set_subject_name(v3::Certificate& certificate, const std::string& name)

@@ -3,6 +3,7 @@
 #include "hashed_id8.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
+#include "sha.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)

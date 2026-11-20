@@ -240,8 +240,8 @@ void set_issuer_digest(Certificate& cert, const HashedId8& digest)
     cert->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     OCTET_STRING_fromBuf(
         &cert->issuer.choice.sha256AndDigest,
-        reinterpret_cast<const char*>(digest.data()),
-        digest.size()
+        reinterpret_cast<const char*>(digest.octets.data()),
+        digest.octets.size()
     );
 }
 

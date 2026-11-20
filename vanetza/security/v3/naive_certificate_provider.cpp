@@ -109,8 +109,8 @@ Certificate NaiveCertificateProvider::generate_authorization_ticket()
         const HashedId8& aa_cert_digest = *maybe_aa_cert_digest;
         OCTET_STRING_fromBuf(
             &(certificate->issuer.choice.sha256AndDigest),
-            reinterpret_cast<const char *>(aa_cert_digest.data()),
-            aa_cert_digest.size()
+            reinterpret_cast<const char *>(aa_cert_digest.octets.data()),
+            aa_cert_digest.octets.size()
         );
     }
 
@@ -184,8 +184,8 @@ Certificate NaiveCertificateProvider::generate_aa_certificate(const std::string&
         const HashedId8& root_cert_digest = *maybe_root_cert_digest;
         OCTET_STRING_fromBuf(
             &(aa_certificate->issuer.choice.sha256AndDigest),
-            reinterpret_cast<const char *>(root_cert_digest.data()),
-            root_cert_digest.size()
+            reinterpret_cast<const char *>(root_cert_digest.octets.data()),
+            root_cert_digest.octets.size()
         );
     }
 

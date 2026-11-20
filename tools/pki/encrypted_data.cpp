@@ -131,8 +131,8 @@ ByteBuffer EncryptedData::decrypt(CryptoProvider& crypto, const security::Aes128
         throw DecodingFailure("encrypted PKI response lacks expected pskRecipInfo recipient");
     }
     HashedId8 psk_id;
-    psk_id.octets = security::v3::psk_recipient_id(crypto, key);
-    if (!equals(*psk_recipient, psk_id)) {
+    psk_id = security::v3::psk_recipient_id(crypto, key);
+    if (*psk_recipient != psk_id.octets) {
         throw DecodingFailure("pskRecipInfo of encrypted PKI response does not reference request key");
     }
 

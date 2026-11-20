@@ -408,16 +408,16 @@ HashedId8 calculate_hashed_id8(CryptoProvider& sec, const Vanetza_Security2_Cert
         switch (indicator.choice.verificationKey.present) {
             case Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256:
             case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1:
-                return HashedId8 { calculate_sha256_hash(sec, cert) };
+                return create_hashed_id8(calculate_sha256_hash(sec, cert));
             case Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1:
-                return HashedId8 { calculate_sha384_hash(sec, cert) };
+                return create_hashed_id8(calculate_sha384_hash(sec, cert));
             default:
                 throw std::runtime_error("do not know how to hash the certificate");
                 break;
         }
     } else {
         // fall back to SHA-256
-        return HashedId8 { calculate_sha256_hash(sec, cert) };
+        return create_hashed_id8(calculate_sha256_hash(sec, cert));
     }
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "sha.hpp"
 #include <vanetza/asn1/security_profile.hpp>
@@ -13,7 +14,6 @@ namespace pki
 
 class Certificate;
 class CertificateStorage;
-class HashedId8;
 
 bool validate(CryptoProvider&, const Vanetza_Security2_EtsiTs103097Data_t&, const Certificate&);
 bool validate(CryptoProvider&, const Vanetza_Security2_SignedData_t&, const Vanetza_Security2_Certificate_t&);

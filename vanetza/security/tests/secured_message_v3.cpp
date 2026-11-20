@@ -45,6 +45,14 @@ TEST(SecuredMessageV3, deserialize)
     EXPECT_EQ(3, msg.protocol_version());
 }
 
+TEST(SecuredMessageV3, inline_p2pcd_request)
+{
+    v3::SecuredMessage message = v3::SecuredMessage::with_signed_data();
+    const std::list<HashedId3> requests { HashedId3 { 0x01, 0x02, 0x03 }, HashedId3 { 0xa0, 0xb0, 0xc0 } };
+    message.set_inline_p2pcd_request(requests);
+    EXPECT_EQ(requests, message.get_inline_p2pcd_request());
+}
+
 TEST(SecuredMessageV3, verify)
 {
     // a CAM signed by a VW Golf 8 including a full signer certificate

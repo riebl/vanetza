@@ -67,7 +67,7 @@ TEST_F(CertificateCacheTest, lookup)
 
     // but nothing else
     HashedId8 other_id = cert_id;
-    other_id[3] = cert_id[3] + 1;
+    other_id.octets[3] = cert_id.octets[3] + 1;
     EXPECT_EQ(0, cache.lookup(other_id, SubjectType::Authorization_Ticket).size());
 }
 

@@ -175,7 +175,7 @@ boost::optional<HashedId8> CertificateTrustList::get_hashed_id8(CryptoProvider& 
     if (signed_data) {
         switch (signed_data->signer.present) {
             case Vanetza_Security2_SignerIdentifier_PR_digest:
-                return HashedId8::from_buffer(signed_data->signer.choice.digest);
+                return security::create_hashed_id8(signed_data->signer.choice.digest);
             case Vanetza_Security2_SignerIdentifier_PR_certificate: {
                 const Vanetza_Security2_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
                 if (certs.list.count == 1 && certs.list.array[0]) {
@@ -323,9 +323,7 @@ void CertificateTrustListProcessor::add_distribution_centre(const Vanetza_Securi
         if (!cert) {
             continue;
         }
-        if (auto hid = HashedId8::from_buffer(*cert)) {
-            m_distribution_centres.insert_or_assign(*hid, url);
-        }
+        m_distribution_centres.insert_or_assign(security::create_hashed_id8(*cert), url);
     }
 }
 
@@ -339,8 +337,7 @@ void CertificateTrustListProcessor::add_trust_list_manager(const Vanetza_Securit
 
 void CertificateTrustListProcessor::remove_certificate(const Vanetza_Security2_HashedId8_t& id)
 {
-    HashedId8 hid;
-    hid.octets = security::v3::convert(id);
+    const HashedId8 hid = security::create_hashed_id8(id);
     m_enrolment_authorities.erase(hid);
     m_authorization_authorities.erase(hid);
     m_distribution_centres.erase(hid);
@@ -443,8 +440,7 @@ void CtlListingVisitor::add_distribution_centre(const Vanetza_Security2_DcEntry_
 {
     std::cout << "- DC: " << to_string(dc.url) << "\n";
     for (int i = 0; i < dc.cert.list.count; ++i) {
-        auto digest = security::v3::convert(*dc.cert.list.array[i]);
-        std::cout << "|-> for Root CA " << hexstring(digest) << "\n";
+        std::cout << "|-> for Root CA " << hexstring(security::create_hashed_id8(*dc.cert.list.array[i])) << "\n";
     }
 }
 

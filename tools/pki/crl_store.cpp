@@ -63,11 +63,11 @@ boost::optional<HashedId8> CrlFilesystemStore::index(const CertificateRevocation
 
     // Empty CRL is valid: it withdraws any prior revocations from this issuer.
     // Erase the existing bucket and only create a new one if there's content.
-    m_revoked.erase(issuer->octets);
+    m_revoked.erase(*issuer);
     if (!entries->empty()) {
-        auto& bucket = m_revoked[issuer->octets];
+        auto& bucket = m_revoked[*issuer];
         for (const auto& cert : *entries) {
-            bucket.insert(cert.octets);
+            bucket.insert(cert);
         }
     }
     return issuer;

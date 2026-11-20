@@ -8,9 +8,9 @@ using namespace vanetza::security;
 HashedId3 create_id(uint32_t id)
 {
     HashedId3 hid;
-    hid[0] = id & 0xFF;
-    hid[1] = (id >> 8) & 0xFF;
-    hid[2] = (id >> 16) & 0xFF;
+    hid.octets[0] = id & 0xFF;
+    hid.octets[1] = (id >> 8) & 0xFF;
+    hid.octets[2] = (id >> 16) & 0xFF;
     return hid;
 }
 

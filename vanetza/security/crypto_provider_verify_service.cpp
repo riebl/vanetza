@@ -305,7 +305,7 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v2::SecuredMessage& secu
 
     // use a dummy hash for initialization
     HashedId8 signer_hash;
-    signer_hash.fill(0x00);
+    signer_hash.octets.fill(0x00);
 
     if (signer_info) {
         switch (get_type(*signer_info)) {

@@ -85,7 +85,7 @@ protected:
         response.generate_ciphertext(*m_crypto, key, payload);
         auto psk = asn1::allocate<Vanetza_Security2_RecipientInfo_t>();
         psk->present = Vanetza_Security2_RecipientInfo_PR_pskRecipInfo;
-        copy(security::v3::psk_recipient_id(*m_crypto, key), psk->choice.pskRecipInfo);
+        copy(security::v3::psk_recipient_id(*m_crypto, key).octets, psk->choice.pskRecipInfo);
         asn_sequence_add(&response->content->choice.encryptedData.recipients.list, psk);
         return response;
     }

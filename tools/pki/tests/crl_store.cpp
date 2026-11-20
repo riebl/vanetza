@@ -41,7 +41,7 @@ TEST_F(CrlFilesystemStoreTest, store_and_lookup_roundtrip)
 
     CrlFilesystemStore store(m_crypto, m_root);
     ASSERT_TRUE(store.store(crl));
-    EXPECT_TRUE(store.is_revoked(issuer.octets, revoked.octets));
+    EXPECT_TRUE(store.is_revoked(issuer, revoked));
 }
 
 TEST_F(CrlFilesystemStoreTest, is_revoked_returns_false_for_unknown_issuer)
@@ -52,7 +52,7 @@ TEST_F(CrlFilesystemStoreTest, is_revoked_returns_false_for_unknown_issuer)
     ASSERT_TRUE(store.store(build_test_crl(known_issuer, { revoked })));
 
     HashedId8 other_issuer = make_id(0xCD);
-    EXPECT_FALSE(store.is_revoked(other_issuer.octets, revoked.octets));
+    EXPECT_FALSE(store.is_revoked(other_issuer, revoked));
 }
 
 TEST_F(CrlFilesystemStoreTest, is_revoked_returns_false_for_unlisted_cert)
@@ -62,7 +62,7 @@ TEST_F(CrlFilesystemStoreTest, is_revoked_returns_false_for_unlisted_cert)
     ASSERT_TRUE(store.store(build_test_crl(issuer, { make_id(0x42) })));
 
     HashedId8 other_cert = make_id(0x99);
-    EXPECT_FALSE(store.is_revoked(issuer.octets, other_cert.octets));
+    EXPECT_FALSE(store.is_revoked(issuer, other_cert));
 }
 
 TEST_F(CrlFilesystemStoreTest, empty_crl_clears_prior_entries)
@@ -72,10 +72,10 @@ TEST_F(CrlFilesystemStoreTest, empty_crl_clears_prior_entries)
 
     CrlFilesystemStore store(m_crypto, m_root);
     ASSERT_TRUE(store.store(build_test_crl(issuer, { revoked })));
-    ASSERT_TRUE(store.is_revoked(issuer.octets, revoked.octets));
+    ASSERT_TRUE(store.is_revoked(issuer, revoked));
 
     ASSERT_TRUE(store.store(build_test_crl(issuer, {})));
-    EXPECT_FALSE(store.is_revoked(issuer.octets, revoked.octets));
+    EXPECT_FALSE(store.is_revoked(issuer, revoked));
 }
 
 TEST_F(CrlFilesystemStoreTest, constructor_loads_existing_crl_files)
@@ -89,7 +89,7 @@ TEST_F(CrlFilesystemStoreTest, constructor_loads_existing_crl_files)
     }
 
     CrlFilesystemStore reader(m_crypto, m_root);
-    EXPECT_TRUE(reader.is_revoked(issuer.octets, revoked.octets));
+    EXPECT_TRUE(reader.is_revoked(issuer, revoked));
 }
 
 TEST_F(CrlFilesystemStoreTest, constructor_ignores_non_crl_files_and_garbage)
@@ -108,7 +108,7 @@ TEST_F(CrlFilesystemStoreTest, constructor_ignores_non_crl_files_and_garbage)
     }
 
     CrlFilesystemStore reader(m_crypto, m_root);
-    EXPECT_TRUE(reader.is_revoked(issuer.octets, revoked.octets));
+    EXPECT_TRUE(reader.is_revoked(issuer, revoked));
 }
 
 } // namespace pki

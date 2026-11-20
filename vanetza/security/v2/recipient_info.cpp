@@ -37,7 +37,7 @@ PublicKeyAlgorithm RecipientInfo::pk_encryption() const
 
 size_t get_size(const RecipientInfo& info)
 {
-    size_t size = info.cert_id.size();
+    size_t size = info.cert_id.octets.size();
     size += sizeof(PublicKeyAlgorithm);
     struct RecipientInfoKey_visitor : public boost::static_visitor<size_t>
     {
@@ -90,7 +90,7 @@ void serialize(OutputArchive& ar, const RecipientInfo& info, SymmetricAlgorithm 
         PublicKeyAlgorithm m_pk_algo;
     };
 
-    for (auto& byte : info.cert_id) {
+    for (auto& byte : info.cert_id.octets) {
         ar << byte;
     }
     const PublicKeyAlgorithm pk_algo = info.pk_encryption();
@@ -135,8 +135,8 @@ OpaqueKey deserialize_opaque(InputArchive& ar)
 
 size_t deserialize(InputArchive& ar, RecipientInfo& info, const SymmetricAlgorithm& symAlgo)
 {
-    for (size_t c = 0; c < info.cert_id.size(); ++c) {
-        ar >> info.cert_id[c];
+    for (size_t c = 0; c < info.cert_id.octets.size(); ++c) {
+        ar >> info.cert_id.octets[c];
     }
     PublicKeyAlgorithm algo;
     deserialize(ar, algo);

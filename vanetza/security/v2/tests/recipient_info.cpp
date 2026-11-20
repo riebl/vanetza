@@ -18,8 +18,8 @@ TEST(RecipientInfo, Serialize)
     std::copy_n(tbuf.begin(), ecies.t.size(), ecies.t.data());
     RecipientInfo info;
     info.enc_key = ecies;
-    auto certbuf = random_byte_sequence(info.cert_id.size(), 4321);
-    std::copy_n(certbuf.begin(), info.cert_id.size(), info.cert_id.data());
+    auto certbuf = random_byte_sequence(info.cert_id.octets.size(), 4321);
+    std::copy_n(certbuf.begin(), info.cert_id.octets.size(), info.cert_id.octets.data());
 
     check(info, serialize_roundtrip(info, SymmetricAlgorithm::AES128_CCM));
 }

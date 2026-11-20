@@ -32,10 +32,10 @@ void check(const std::array<T, N>& expected, const std::array<T, N>& actual)
 
 void check(const Time64WithStandardDeviation&, const Time64WithStandardDeviation&);
 void check(const IntX&, const IntX&);
+void check(const HashedId3&, const HashedId3&);
+void check(const HashedId8&, const HashedId8&);
 
 // explicit template instantiations
-template void check<uint8_t, 3>(const HashedId3&, const HashedId3&);
-template void check<uint8_t, 8>(const HashedId8&, const HashedId8&);
 template void check<Time64>(const Time64&, const Time64&);
 template void check<Time32>(const Time32&, const Time32&);
 

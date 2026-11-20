@@ -139,7 +139,7 @@ boost::optional<HashedId8> get_certificate_id(const SignerInfo& info)
 
 size_t get_size(const CertificateDigestWithOtherAlgorithm& cert)
 {
-    size_t size = cert.digest.size();
+    size_t size = cert.digest.octets.size();
     size += sizeof(cert.algorithm);
     return size;
 }
@@ -155,7 +155,7 @@ size_t get_size(const SignerInfo& info)
         }
         size_t operator()(const HashedId8& id) const
         {
-            return id.size();
+            return id.octets.size();
         }
         size_t operator()(const Certificate& cert) const
         {
@@ -181,7 +181,7 @@ size_t get_size(const SignerInfo& info)
 void serialize(OutputArchive& ar, const CertificateDigestWithOtherAlgorithm& cert)
 {
     serialize(ar, cert.algorithm);
-    for (auto& byte : cert.digest) {
+    for (auto& byte : cert.digest.octets) {
         ar << byte;
     }
 }
@@ -202,7 +202,7 @@ void serialize(OutputArchive& ar, const SignerInfo& info)
 
         void operator()(const HashedId8& id)
         {
-            for (auto& byte : id) {
+            for (auto& byte : id.octets) {
                 m_archive << byte;
             }
         }
@@ -234,9 +234,9 @@ size_t deserialize(InputArchive& ar, CertificateDigestWithOtherAlgorithm& cert)
 {
     deserialize(ar, cert.algorithm);
     for (size_t c = 0; c < 8; c++) {
-        ar >> cert.digest[c];
+        ar >> cert.digest.octets[c];
     }
-    size_t size = cert.digest.size();
+    size_t size = cert.digest.octets.size();
     size += sizeof(cert.algorithm);
     return size;
 }
@@ -264,7 +264,7 @@ size_t deserialize(InputArchive& ar, SignerInfo& info)
         case SignerInfoType::Certificate_Digest_With_SHA256: {
             HashedId8 cert;
             for (size_t c = 0; c < 8; c++) {
-                ar >> cert[c];
+                ar >> cert.octets[c];
             }
             info = cert;
             size += sizeof(cert);
@@ -301,7 +301,7 @@ size_t deserialize_certificate_signer(InputArchive& ar, SignerInfo& info)
         case SignerInfoType::Certificate_Digest_With_SHA256: {
             HashedId8 cert;
             for (size_t c = 0; c < 8; c++) {
-                ar >> cert[c];
+                ar >> cert.octets[c];
             }
             info = cert;
             size += sizeof(cert);

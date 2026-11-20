@@ -18,8 +18,6 @@ HashedId3 create_hashed_id3(const Vanetza_Security2_HashedId3_t&);
 namespace v3
 {
 
-HashedId8 convert(const Vanetza_Security2_HashedId8_t&);
-
 /**
  * Assign ByteBuffer content to an ASN.1 OCTET_STRING
  * \param dst destination OCTET_STRING

@@ -62,7 +62,7 @@ const asn1::HeaderInfo* get_header_info(const asn1::EtsiTs103097Data* data)
 HashedId8 make_hashed_id8(const asn1::HashedId8& asn)
 {
     HashedId8 result;
-    std::copy_n(asn.buf, std::min(asn.size, result.size()), result.data());
+    std::copy_n(asn.buf, std::min(asn.size, result.octets.size()), result.octets.data());
     return result;
 }
 
@@ -225,8 +225,7 @@ std::list<HashedId3> SecuredMessage::get_inline_p2pcd_request() const
         const asn1::SequenceOfHashedId3* inline_p2pcd_request = m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest;
         if (inline_p2pcd_request) {
             for (int i = 0; i < inline_p2pcd_request->list.count; i++) {
-                HashedId3 new_elem = truncate(convert(*inline_p2pcd_request->list.array[i]));
-                requests.push_back(new_elem);
+                requests.push_back(create_hashed_id3(*inline_p2pcd_request->list.array[i]));
             }
         }
     }
@@ -256,7 +255,7 @@ void SecuredMessage::add_inline_p2pcd_request(HashedId3 unknown_certificate_dige
             m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest = asn1::allocate<asn1::SequenceOfHashedId3>();
         }
         Vanetza_Security2_HashedId3_t* asn_digest = OCTET_STRING_new_fromBuf(&asn_DEF_Vanetza_Security2_HashedId3,
-                reinterpret_cast<char*>(unknown_certificate_digest.data()), unknown_certificate_digest.size());
+                reinterpret_cast<char*>(unknown_certificate_digest.octets.data()), unknown_certificate_digest.octets.size());
         ASN_SEQUENCE_ADD(m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest, asn_digest);
     }
 }
@@ -442,7 +441,7 @@ void SecuredMessage::set_signer_identifier(const HashedId8& digest)
     asn1::SignerIdentifier* signer = &m_struct->content->choice.signedData->signer;
     asn1::reset(signer);
     signer->present = Vanetza_Security2_SignerIdentifier_PR_digest;
-    OCTET_STRING_fromBuf(&signer->choice.digest, reinterpret_cast<const char*>(digest.data()), digest.size());
+    OCTET_STRING_fromBuf(&signer->choice.digest, reinterpret_cast<const char*>(digest.octets.data()), digest.octets.size());
 }
 
 void SecuredMessage::set_signer_identifier(const Certificate& cert)
@@ -491,7 +490,7 @@ void SecuredMessage::set_cert_recip_info(const HashedId8& recipient_id,
 
     asn1::PKRecipientInfo &pk_recip_info = cert_recip_info->choice.certRecipInfo;
     // Set recipient certificate digest
-    OCTET_STRING_fromBuf(&pk_recip_info.recipientId, reinterpret_cast<const char *>(recipient_id.data()), recipient_id.size());
+    OCTET_STRING_fromBuf(&pk_recip_info.recipientId, reinterpret_cast<const char *>(recipient_id.octets.data()), recipient_id.octets.size());
 
     asn1::EncryptedDataEncryptionKey &enc_data_enc_key = pk_recip_info.encKey;
     asn1::EciesP256EncryptedKey *ecies_enc_key = nullptr;
@@ -534,7 +533,7 @@ bool SecuredMessage::check_psk_match(const std::array<uint8_t, 16>& psk) const
         }
 
         HashedId8 message_psk_id;
-        std::memcpy(message_psk_id.data(), recipient_info.choice.pskRecipInfo.buf, message_psk_id.size());
+        std::memcpy(message_psk_id.octets.data(), recipient_info.choice.pskRecipInfo.buf, message_psk_id.octets.size());
         if (psk_id == message_psk_id) {
             return true;
         }

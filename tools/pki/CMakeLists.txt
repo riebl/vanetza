@@ -32,7 +32,6 @@ add_library(pki_library STATIC
     ea_response.cpp
     encrypted_data.cpp
     filesystem.cpp
-    hashed_id8.cpp
     hexstring.cpp
     http.cpp
     canonical_key.cpp

@@ -144,7 +144,7 @@ TEST_F(AuthorizationResponseTest, rejects_signer_digest_mismatch)
 {
     AtResponseBuilder b = builder();
     HashedId8 other;
-    other.octets = { 0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22 };
+    other = { 0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22 };
     b.signer_digest_override = other;
     ByteBuffer payload = b.build();
     EXPECT_THROW(parse_authorization_response(*m_crypto, payload, m_aa_certificate), VerificationFailure);

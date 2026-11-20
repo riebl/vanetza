@@ -145,11 +145,11 @@ protected:
         switch (algo) {
             case HashAlgorithm::SHA256:
                 subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
-                vanetza::asn1::assign(subject->issuer.choice.sha256AndDigest, issuer_id);
+                vanetza::asn1::assign(subject->issuer.choice.sha256AndDigest, issuer_id.octets);
                 break;
             case HashAlgorithm::SHA384:
                 subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha384AndDigest;
-                vanetza::asn1::assign(subject->issuer.choice.sha384AndDigest, issuer_id);
+                vanetza::asn1::assign(subject->issuer.choice.sha384AndDigest, issuer_id.octets);
                 break;
             default:
                 FAIL() << "issuer key has no hash algorithm";
@@ -377,7 +377,7 @@ TEST_F(CryptoProviderVerifyServiceTest, issuer_without_verification_key_is_confi
     ASSERT_TRUE(issuers.insert(implicit));
     vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
     ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
-    vanetza::asn1::assign(ticket->issuer.choice.sha256AndDigest, implicit.calculate_digest(*crypto).value());
+    vanetza::asn1::assign(ticket->issuer.choice.sha256AndDigest, implicit.calculate_digest(*crypto).value().octets);
 
     const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
     EXPECT_EQ(VerificationReport::Configuration_Problem, confirm.report);

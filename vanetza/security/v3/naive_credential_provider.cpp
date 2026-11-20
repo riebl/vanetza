@@ -80,7 +80,7 @@ std::error_code set_issuer(Certificate& certificate, const Certificate& issuer, 
         return std::make_error_code(std::errc::invalid_argument);
     }
     certificate->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
-    vanetza::asn1::assign(certificate->issuer.choice.sha256AndDigest, *digest);
+    vanetza::asn1::assign(certificate->issuer.choice.sha256AndDigest, digest->octets);
     return {};
 }
 
