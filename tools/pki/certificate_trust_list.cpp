@@ -3,13 +3,14 @@
 #include "certificate.hpp"
 #include "certificate_storage.hpp"
 #include "exception.hpp"
-#include "filesystem.hpp"
 #include "hexstring.hpp"
 #include "trust_list_storage.hpp"
 #include "validation.hpp"
+#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/v3/asn1_conversions.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <iostream>
+#include <system_error>
 
 namespace vanetza
 {
@@ -37,13 +38,15 @@ ByteBuffer CertificateTrustList::encode() const
 
 CertificateTrustList CertificateTrustList::from_file(const std::filesystem::path& path)
 {
-    ByteBuffer buffer = read(path);
-    if (buffer.empty()) {
-        throw DecodingFailure("trust list file is empty or missing");
+    expected<ByteBuffer> buffer = security::persistence::read_file(path);
+    if (!buffer) {
+        throw std::system_error(buffer.error(), "could not read " + path.string());
+    } else if (buffer->empty()) {
+        throw DecodingFailure("trust list file is empty");
     }
 
     CertificateTrustList ctl;
-    if (!ctl.decode(buffer)) {
+    if (!ctl.decode(*buffer)) {
         throw DecodingFailure("trust list message could not be decoded");
     }
     return ctl;

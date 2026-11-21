@@ -9,9 +9,11 @@
 #include "http.hpp"
 #include "time.hpp"
 #include "validation.hpp"
+#include <vanetza/security/persistence/file.hpp>
 #include <boost/beast/http/field.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <functional>
+#include <system_error>
 
 namespace vanetza
 {
@@ -269,7 +271,10 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
             return;
         }
 
-        write(context.ectl_file(), ByteBuffer { response.body().begin(), response.body().end() });
+        const ByteBuffer ectl { response.body().begin(), response.body().end() };
+        if (std::error_code error = security::persistence::write_file(context.ectl_file(), ectl)) {
+            throw std::system_error(error, "could not store ECTL in " + context.ectl_file().string());
+        }
         std::cout << "Stored ECTL\n";
 
         UpdateVisitor visitor(context.cfg.root_ca);

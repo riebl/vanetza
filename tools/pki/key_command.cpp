@@ -1,7 +1,6 @@
 #include "key_command.hpp"
 #include "canonical_key.hpp"
 #include "exception.hpp"
-#include "filesystem.hpp"
 #include "keys.hpp"
 #include <vanetza/security/persistence/private_key.hpp>
 #include <vanetza/security/public_key.hpp>

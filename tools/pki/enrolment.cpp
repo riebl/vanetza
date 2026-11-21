@@ -7,7 +7,6 @@
 #include "ea_response.hpp"
 #include "encrypted_data.hpp"
 #include "exception.hpp"
-#include "filesystem.hpp"
 #include "hex_string_validator.hpp"
 #include "hexstring.hpp"
 #include "http.hpp"
@@ -15,11 +14,13 @@
 #include "time.hpp"
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <CLI/ExtraValidators.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <stdexcept>
+#include <system_error>
 
 namespace vanetza
 {
@@ -236,8 +237,12 @@ EnrolmentAuthority lookup_enrolment_authority(Context& ctx)
  */
 EnrolmentAuthority build_enrolment_authority(Context& ctx)
 {
+    expected<ByteBuffer> encoded = security::persistence::read_file(ctx.ea_cert_file);
+    if (!encoded) {
+        throw std::system_error(encoded.error(), "could not read EA certificate " + ctx.ea_cert_file);
+    }
     Certificate cert;
-    if (!cert.decode(read(ctx.ea_cert_file))) {
+    if (!cert.decode(*encoded)) {
         throw DecodingFailure("could not decode EA certificate");
     }
     if (!cert.get_public_encryption_key()) {

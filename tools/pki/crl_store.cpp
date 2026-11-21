@@ -1,8 +1,9 @@
 #include "crl_store.hpp"
 #include "certificate_revocation_list.hpp"
-#include "filesystem.hpp"
 #include "hexstring.hpp"
 #include "security_module.hpp"
+#include <vanetza/security/persistence/file.hpp>
+#include <system_error>
 
 namespace vanetza
 {
@@ -17,10 +18,13 @@ CrlFilesystemStore::CrlFilesystemStore(std::shared_ptr<CryptoProvider> crypto, c
         if (!entry.is_regular_file() || entry.path().extension() != ".crl") {
             continue;
         }
-        ByteBuffer buf = read(entry.path());
+        expected<ByteBuffer> buf = security::persistence::read_file(entry.path());
+        if (!buf) {
+            throw std::system_error(buf.error(), "could not read " + entry.path().string());
+        }
         CertificateRevocationList crl;
         // an empty file is no CRL, see CertificateRevocationList::from_file
-        if (!buf.empty() && crl.decode(buf)) {
+        if (!buf->empty() && crl.decode(*buf)) {
             index(crl);
         }
     }
@@ -32,7 +36,10 @@ bool CrlFilesystemStore::store(const CertificateRevocationList& crl)
     if (!issuer) {
         return false;
     }
-    write(filename(*issuer), crl.encode());
+    const std::filesystem::path path = filename(*issuer);
+    if (std::error_code error = security::persistence::write_file(path, crl.encode())) {
+        throw std::system_error(error, "could not write " + path.string());
+    }
     return true;
 }
 

@@ -1,10 +1,11 @@
 #include "certificate_filesystem_storage.hpp"
-#include "filesystem.hpp"
 #include "security_module.hpp"
+#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/common/byte_buffer.hpp>
 #include <boost/range/adaptor/filtered.hpp>
 #include <boost/range/adaptor/transformed.hpp>
 #include <boost/range/iterator_range.hpp>
+#include <system_error>
 
 namespace vanetza
 {
@@ -22,9 +23,12 @@ boost::optional<Certificate> CertificateFilesystemStorage::fetch(const HashedId8
 {
     const std::filesystem::path path = filename(id);
     if (std::filesystem::is_regular_file(path)) {
-        ByteBuffer buffer = read(path);
+        expected<ByteBuffer> buffer = security::persistence::read_file(path);
+        if (!buffer) {
+            throw std::system_error(buffer.error(), "could not read " + path.string());
+        }
         Certificate cert;
-        if (cert.decode(buffer)) {
+        if (cert.decode(*buffer)) {
             return cert;
         }
     }
@@ -36,7 +40,10 @@ bool CertificateFilesystemStorage::store(const Certificate& cert)
 {
     boost::optional<HashedId8> id = cert.calculate_digest(*m_crypto);
     if (id) {
-        write(filename(*id), cert.encode());
+        const std::filesystem::path path = filename(*id);
+        if (std::error_code error = security::persistence::write_file(path, cert.encode())) {
+            throw std::system_error(error, "could not write " + path.string());
+        }
     }
     return id.has_value();
 }

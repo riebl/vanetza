@@ -2,11 +2,12 @@
 #include "asn1.hpp"
 #include "certificate.hpp"
 #include "exception.hpp"
-#include "filesystem.hpp"
 #include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCrl.h)
+#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/v3/asn1_conversions.hpp>
+#include <system_error>
 
 namespace vanetza
 {
@@ -35,13 +36,15 @@ ByteBuffer CertificateRevocationList::encode() const
 
 CertificateRevocationList CertificateRevocationList::from_file(const std::filesystem::path& path)
 {
-    ByteBuffer buffer = read(path);
-    if (buffer.empty()) {
-        throw DecodingFailure("CRL file is empty or missing");
+    expected<ByteBuffer> buffer = security::persistence::read_file(path);
+    if (!buffer) {
+        throw std::system_error(buffer.error(), "could not read " + path.string());
+    } else if (buffer->empty()) {
+        throw DecodingFailure("CRL file is empty");
     }
 
     CertificateRevocationList crl;
-    if (!crl.decode(buffer)) {
+    if (!crl.decode(*buffer)) {
         throw DecodingFailure("CRL message could not be decoded");
     }
     return crl;

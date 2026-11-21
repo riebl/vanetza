@@ -30,7 +30,7 @@ add_library(pki_library STATIC
     ea_request.cpp
     ea_response.cpp
     encrypted_data.cpp
-    filesystem.cpp
+    error.cpp
     hexstring.cpp
     http.cpp
     canonical_key.cpp
