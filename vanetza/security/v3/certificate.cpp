@@ -133,6 +133,16 @@ KeyType CertificateView::get_verification_key_type() const
     return m_cert ? v3::get_verification_key_type(*m_cert) : KeyType::Unspecified;
 }
 
+boost::optional<PublicKey> CertificateView::get_public_key() const
+{
+    return m_cert ? v3::get_public_key(*m_cert) : boost::none;
+}
+
+boost::optional<PublicKey> CertificateView::get_public_encryption_key() const
+{
+    return m_cert ? v3::get_public_encryption_key(*m_cert) : boost::none;
+}
+
 bool CertificateView::valid_at_location(const PositionFix& location, const LocationChecker* lc) const
 {
     return m_cert ? lc ? lc->valid_at_location(*m_cert, location) : false :  false;

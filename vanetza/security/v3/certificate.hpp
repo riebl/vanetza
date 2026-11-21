@@ -82,6 +82,18 @@ public:
     KeyType get_verification_key_type() const;
 
     /**
+     * Get public verification key
+     * \return public key if possible
+     */
+    boost::optional<PublicKey> get_public_key() const;
+
+    /**
+     * Get public encryption key
+     * \return encryption key if possible
+     */
+    boost::optional<PublicKey> get_public_encryption_key() const;
+
+    /**
      * Get issuer digest (if any)
      * \return issuer digest
      */

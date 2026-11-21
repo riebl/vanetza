@@ -65,6 +65,43 @@ TEST(CertificateV3, implicit_certificate_digest)
     EXPECT_EQ(expected, *digest);
 }
 
+TEST(CertificateV3, public_keys)
+{
+    const v3::CertificateView empty { nullptr };
+    EXPECT_FALSE(empty.get_public_key());
+    EXPECT_FALSE(empty.get_public_encryption_key());
+
+    v3::Certificate cert = fake_implicit_certificate();
+    EXPECT_FALSE(cert.get_public_key());
+    EXPECT_FALSE(cert.get_public_encryption_key());
+
+    auto& indicator = cert->toBeSigned.verifyKeyIndicator;
+    ASN_STRUCT_RESET(asn_DEF_Vanetza_Security2_VerificationKeyIndicator, &indicator);
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
+    indicator.choice.verificationKey.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1;
+    auto& point = indicator.choice.verificationKey.choice.ecdsaBrainpoolP256r1;
+    point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
+    const std::array<char, 32> x { 0x42 };
+    OCTET_STRING_fromBuf(&point.choice.compressed_y_0, x.data(), x.size());
+    const boost::optional<PublicKey> verification_key = cert.get_public_key();
+    ASSERT_TRUE(verification_key);
+    EXPECT_EQ(KeyType::BrainpoolP256r1, verification_key->type);
+    EXPECT_EQ(KeyCompression::Y0, verification_key->compression);
+    EXPECT_EQ(ByteBuffer(x.begin(), x.end()), verification_key->x);
+
+    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
+    cert->toBeSigned.encryptionKey->supportedSymmAlg = Vanetza_Security2_SymmAlgorithm_aes128Ccm;
+    auto& enc_key = cert->toBeSigned.encryptionKey->publicKey;
+    enc_key.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256;
+    enc_key.choice.eciesNistP256.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
+    OCTET_STRING_fromBuf(&enc_key.choice.eciesNistP256.choice.compressed_y_1, x.data(), x.size());
+    const boost::optional<PublicKey> encryption_key = cert.get_public_encryption_key();
+    ASSERT_TRUE(encryption_key);
+    EXPECT_EQ(KeyType::NistP256, encryption_key->type);
+    EXPECT_EQ(KeyCompression::Y1, encryption_key->compression);
+    EXPECT_EQ(ByteBuffer(x.begin(), x.end()), encryption_key->x);
+}
+
 TEST(CertificateV3, uncompressed_encryption_key_is_canonicalized)
 {
     std::unique_ptr<CryptoProvider> crypto = create_crypto_provider();
