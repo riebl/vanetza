@@ -16,6 +16,7 @@
 #include <boost/optional/optional_fwd.hpp>
 #include <cstdint>
 #include <list>
+#include <string>
 
 namespace vanetza
 {
@@ -30,6 +31,18 @@ namespace v3
 
 // forward declaration
 class Certificate;
+
+// PKI role inferred from issuer, permissions and CertificateId (TS 103 097 clause 7.2)
+enum class CertificateRole
+{
+    Unknown, // matches none of the below
+    RootCa, // self-issued CA signing CTL and CRL (7.2.3)
+    EnrolmentAuthority, // subordinate CA issuing enrolment credentials (7.2.4)
+    AuthorizationAuthority, // subordinate CA issuing authorization tickets (7.2.4)
+    EnrolmentCredential, // end entity with CertificateId name (7.2.2)
+    AuthorizationTicket, // end entity with CertificateId none (7.2.1)
+    TrustListManager, // self-issued, signs CTL, no certIssuePermissions (7.2.5)
+};
 
 /**
  * Read-only view on a certificate
@@ -113,6 +126,18 @@ public:
      * \return true if certificate is valid at time point
      */
     bool valid_at_timepoint(const Clock::time_point& time_point) const;
+
+    // start of validity period
+    Clock::time_point valid_since() const;
+
+    // end of validity period (exclusive)
+    Clock::time_point valid_until() const;
+
+    // name given by CertificateId, empty if certificate has no name
+    std::string name() const;
+
+    // PKI role of certificate
+    CertificateRole role() const;
 
     /**
      * Check if certificate is valid for given application
@@ -251,6 +276,18 @@ boost::optional<Certificate> canonicalize(const asn1::EtsiTs103097Certificate& c
  * \return true if certificate is valid at time point
  */
 bool valid_at_timepoint(const asn1::EtsiTs103097Certificate& cert, const Clock::time_point& time_point);
+
+// start of certificate's validity period
+Clock::time_point valid_since(const asn1::EtsiTs103097Certificate& cert);
+
+// end of certificate's validity period (exclusive), a year is 31556952 s (IEEE 1609.2 clause 6.4.16)
+Clock::time_point valid_until(const asn1::EtsiTs103097Certificate& cert);
+
+// name given by certificate's CertificateId, empty if certificate has no name
+std::string get_name(const asn1::EtsiTs103097Certificate& cert);
+
+// PKI role of certificate (TS 103 097 clause 7.2)
+CertificateRole certificate_role(const asn1::EtsiTs103097Certificate& cert);
 
 /**
  * Check if certificate is valid for given application

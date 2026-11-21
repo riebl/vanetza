@@ -228,12 +228,114 @@ TEST(CertificateV3, validity_duration_units)
     EXPECT_EQ(start + 10 * 60, end(Vanetza_Security2_Duration_PR_minutes, 10));
     EXPECT_EQ(start + 2 * 60 * 60, end(Vanetza_Security2_Duration_PR_hours, 2));
     EXPECT_EQ(start + 60 * 60 * 60, end(Vanetza_Security2_Duration_PR_sixtyHours, 1));
-    EXPECT_EQ(start + 60 * 60 * 24 * 365, end(Vanetza_Security2_Duration_PR_years, 1));
+    // IEEE 1609.2 clause 6.4.16: a year is 31556952 seconds
+    EXPECT_EQ(start + 31556952, end(Vanetza_Security2_Duration_PR_years, 1));
 
     // sub-second units truncate towards zero
     EXPECT_EQ(start + 5, end(Vanetza_Security2_Duration_PR_milliseconds, 5000));
     EXPECT_EQ(start + 2, end(Vanetza_Security2_Duration_PR_microseconds, 2000000));
 
     // huge durations overflow Time32 but are not undefined behaviour
-    EXPECT_EQ(start + 1377453056, end(Vanetza_Security2_Duration_PR_years, 8760));
+    EXPECT_EQ(start + 1560992576, end(Vanetza_Security2_Duration_PR_years, 8760));
+}
+
+TEST(CertificateV3, validity_period)
+{
+    const v3::Time32 start = 1000;
+    v3::Certificate cert = make_validity_duration(start, Vanetza_Security2_Duration_PR_years, 2);
+    const Clock::time_point since { std::chrono::seconds(start) };
+    const Clock::time_point until = since + 2 * std::chrono::seconds(31556952);
+    EXPECT_EQ(since, cert.valid_since());
+    EXPECT_EQ(until, cert.valid_until());
+
+    // validity period is half-open: [since, until)
+    EXPECT_FALSE(cert.valid_at_timepoint(since - std::chrono::seconds(1)));
+    EXPECT_TRUE(cert.valid_at_timepoint(since));
+    EXPECT_TRUE(cert.valid_at_timepoint(until - std::chrono::seconds(1)));
+    EXPECT_FALSE(cert.valid_at_timepoint(until));
+
+    // end of validity agrees with Time32 representation
+    EXPECT_EQ(until, Clock::time_point { std::chrono::seconds(cert.get_start_and_end_validity().end_validity) });
+}
+
+TEST(CertificateV3, name)
+{
+    v3::Certificate cert = fake_implicit_certificate();
+    EXPECT_EQ("", cert.name());
+
+    ASN_STRUCT_RESET(asn_DEF_Vanetza_Security2_CertificateId, &cert->toBeSigned.id);
+    cert->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_name;
+    ASSERT_EQ(0, OCTET_STRING_fromString(&cert->toBeSigned.id.choice.name, "Vanetza CA"));
+    EXPECT_EQ("Vanetza CA", cert.name());
+}
+
+namespace
+{
+
+// certificate issued by another certificate (issuer digest) or self-issued, with application permissions
+v3::Certificate make_role_certificate(bool self_issued, std::initializer_list<ItsAid> app_permissions)
+{
+    v3::Certificate cert = fake_implicit_certificate();
+    if (self_issued) {
+        ASN_STRUCT_RESET(asn_DEF_Vanetza_Security2_IssuerIdentifier, &cert->issuer);
+        cert->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
+        cert->issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
+    }
+    ASN_STRUCT_FREE(asn_DEF_Vanetza_Security2_SequenceOfPsidSsp, cert->toBeSigned.appPermissions);
+    cert->toBeSigned.appPermissions = nullptr;
+    for (ItsAid aid : app_permissions) {
+        cert.add_app_permission(aid, ByteBuffer({ 1 }));
+    }
+    return cert;
+}
+
+// grant issuing of all applications or of the given applications only
+void add_issue_permissions(v3::Certificate& cert, std::initializer_list<ItsAid> aids)
+{
+    auto* group = vanetza::asn1::allocate<Vanetza_Security2_PsidGroupPermissions_t>();
+    if (aids.size() == 0) {
+        group->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_all;
+    } else {
+        group->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
+        for (ItsAid aid : aids) {
+            auto* range = vanetza::asn1::allocate<Vanetza_Security2_PsidSspRange_t>();
+            range->psid = aid;
+            ASN_SEQUENCE_ADD(&group->subjectPermissions.choice.Explicit, range);
+        }
+    }
+    cert.add_cert_issue_permission(group);
+}
+
+} // namespace
+
+TEST(CertificateV3, role)
+{
+    using v3::CertificateRole;
+
+    v3::Certificate root = make_role_certificate(true, { aid::CTL, aid::CRL });
+    add_issue_permissions(root, {});
+    EXPECT_EQ(CertificateRole::RootCa, root.role());
+
+    v3::Certificate tlm = make_role_certificate(true, { aid::CTL });
+    EXPECT_EQ(CertificateRole::TrustListManager, tlm.role());
+
+    v3::Certificate self_issued = make_role_certificate(true, { aid::CA });
+    EXPECT_EQ(CertificateRole::Unknown, self_issued.role());
+
+    v3::Certificate ea = make_role_certificate(false, { aid::SCR });
+    add_issue_permissions(ea, { aid::SCR });
+    EXPECT_EQ(CertificateRole::EnrolmentAuthority, ea.role());
+
+    v3::Certificate aa = make_role_certificate(false, { aid::CRL });
+    add_issue_permissions(aa, { aid::CA, aid::DEN });
+    EXPECT_EQ(CertificateRole::AuthorizationAuthority, aa.role());
+
+    v3::Certificate at = make_role_certificate(false, { aid::CA });
+    EXPECT_EQ(CertificateRole::AuthorizationTicket, at.role());
+
+    v3::Certificate ec = make_role_certificate(false, { aid::SCR });
+    ASN_STRUCT_RESET(asn_DEF_Vanetza_Security2_CertificateId, &ec->toBeSigned.id);
+    ec->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_name;
+    ASSERT_EQ(0, OCTET_STRING_fromString(&ec->toBeSigned.id.choice.name, "station"));
+    EXPECT_EQ(CertificateRole::EnrolmentCredential, ec.role());
 }

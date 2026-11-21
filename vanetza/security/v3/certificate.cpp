@@ -46,6 +46,29 @@ bool make_x_only(Vanetza_Security2_EccP256CurvePoint&);
 bool make_x_only(Vanetza_Security2_EccP384CurvePoint&);
 bool make_signature_x_only(Vanetza_Security2_Signature_t& sig);
 
+// duration of validity, a year is 31556952 s (IEEE 1609.2 clause 6.4.16), zero for unknown units
+Clock::duration validity_duration(const Vanetza_Security2_Duration_t& duration)
+{
+    switch (duration.present) {
+        case Vanetza_Security2_Duration_PR_microseconds:
+            return std::chrono::microseconds(duration.choice.microseconds);
+        case Vanetza_Security2_Duration_PR_milliseconds:
+            return std::chrono::milliseconds(duration.choice.milliseconds);
+        case Vanetza_Security2_Duration_PR_seconds:
+            return std::chrono::seconds(duration.choice.seconds);
+        case Vanetza_Security2_Duration_PR_minutes:
+            return std::chrono::minutes(duration.choice.minutes);
+        case Vanetza_Security2_Duration_PR_hours:
+            return std::chrono::hours(duration.choice.hours);
+        case Vanetza_Security2_Duration_PR_sixtyHours:
+            return std::chrono::hours(60) * duration.choice.sixtyHours;
+        case Vanetza_Security2_Duration_PR_years:
+            return std::chrono::seconds(31556952) * duration.choice.years;
+        default:
+            return Clock::duration::zero();
+    }
+}
+
 } // namespace
 
 CertificateView::CertificateView(const asn1::EtsiTs103097Certificate* cert) :
@@ -120,42 +143,80 @@ bool CertificateView::valid_at_timepoint(const Clock::time_point& timepoint) con
     return m_cert ? v3::valid_at_timepoint(*m_cert, timepoint) : false;
 }
 
+Clock::time_point CertificateView::valid_since() const
+{
+    return m_cert ? v3::valid_since(*m_cert) : Clock::time_point {};
+}
+
+Clock::time_point CertificateView::valid_until() const
+{
+    return m_cert ? v3::valid_until(*m_cert) : Clock::time_point {};
+}
+
+std::string CertificateView::name() const
+{
+    return m_cert ? v3::get_name(*m_cert) : std::string {};
+}
+
+CertificateRole CertificateView::role() const
+{
+    return m_cert ? v3::certificate_role(*m_cert) : CertificateRole::Unknown;
+}
+
 bool valid_at_timepoint(const asn1::EtsiTs103097Certificate& cert, const Clock::time_point& timepoint)
 {
-    const asn1::ValidityPeriod& validity = cert.toBeSigned.validityPeriod;
-    Clock::time_point start { std::chrono::seconds(validity.start) };
-    Clock::time_point end = start;
+    // an unknown duration yields an empty range, i.e. the certificate is never valid
+    return timepoint >= valid_since(cert) && timepoint < valid_until(cert);
+}
 
-    switch (validity.duration.present)
-    {
-        case Vanetza_Security2_Duration_PR_microseconds:
-            end += std::chrono::microseconds(validity.duration.choice.microseconds);
-            break;
-        case Vanetza_Security2_Duration_PR_milliseconds:
-            end += std::chrono::milliseconds(validity.duration.choice.milliseconds);
-            break;
-        case Vanetza_Security2_Duration_PR_seconds:
-            end += std::chrono::seconds(validity.duration.choice.seconds);
-            break;
-        case Vanetza_Security2_Duration_PR_minutes:
-            end += std::chrono::minutes(validity.duration.choice.minutes);
-            break;
-        case Vanetza_Security2_Duration_PR_hours:
-            end += std::chrono::hours(validity.duration.choice.hours);
-            break;
-        case Vanetza_Security2_Duration_PR_sixtyHours:
-            end += std::chrono::hours(60) * validity.duration.choice.sixtyHours;
-            break;
-        case Vanetza_Security2_Duration_PR_years:
-            // one year is considered 31556952 seconds according to IEEE 1609.2
-            end += std::chrono::seconds(31556952) * validity.duration.choice.years;
-            break;
-        default:
-            // leave end at start and thus forming an invalid range
-            break;
+Clock::time_point valid_since(const asn1::EtsiTs103097Certificate& cert)
+{
+    return Clock::time_point { std::chrono::seconds(cert.toBeSigned.validityPeriod.start) };
+}
+
+Clock::time_point valid_until(const asn1::EtsiTs103097Certificate& cert)
+{
+    return valid_since(cert) + validity_duration(cert.toBeSigned.validityPeriod.duration);
+}
+
+std::string get_name(const asn1::EtsiTs103097Certificate& cert)
+{
+    std::string name;
+    if (cert.toBeSigned.id.present == Vanetza_Security2_CertificateId_PR_name) {
+        const UTF8String_t& hostname = cert.toBeSigned.id.choice.name;
+        name.assign(hostname.buf, hostname.buf + hostname.size);
     }
-    
-    return timepoint >= start && timepoint < end;
+    return name;
+}
+
+CertificateRole certificate_role(const asn1::EtsiTs103097Certificate& cert)
+{
+    const auto& tbs = cert.toBeSigned;
+    const bool self_issued = cert.issuer.present == Vanetza_Security2_IssuerIdentifier_PR_self;
+    const bool can_issue = tbs.certIssuePermissions && tbs.certIssuePermissions->list.count > 0;
+
+    if (self_issued) {
+        if (can_issue && valid_for_application(cert, aid::CTL) && valid_for_application(cert, aid::CRL)) {
+            return CertificateRole::RootCa;
+        } else if (!can_issue && valid_for_application(cert, aid::CTL)) {
+            return CertificateRole::TrustListManager;
+        } else {
+            return CertificateRole::Unknown;
+        }
+    } else if (can_issue) {
+        // TS 102 941 Table 1: EA issues enrolment credentials (SCR), AA issues authorization tickets
+        return CertificateView { &cert }.is_allowed_to_issue(aid::SCR) ?
+            CertificateRole::EnrolmentAuthority : CertificateRole::AuthorizationAuthority;
+    }
+
+    switch (tbs.id.present) {
+        case Vanetza_Security2_CertificateId_PR_name:
+            return CertificateRole::EnrolmentCredential;
+        case Vanetza_Security2_CertificateId_PR_none:
+            return CertificateRole::AuthorizationTicket;
+        default:
+            return CertificateRole::Unknown;
+    }
 }
 
 bool CertificateView::valid_for_application(ItsAid aid) const
@@ -279,36 +340,9 @@ StartAndEndValidity CertificateView::get_start_and_end_validity() const
 {
     StartAndEndValidity start_and_end;
     start_and_end.start_validity = Time32(m_cert->toBeSigned.validityPeriod.start);
-    Time32 duration = 0;
-    switch (m_cert->toBeSigned.validityPeriod.duration.present)
-    {
-    case Vanetza_Security2_Duration_PR_NOTHING:
-        break;
-    case Vanetza_Security2_Duration_PR_microseconds:
-        duration += Time32(m_cert->toBeSigned.validityPeriod.duration.choice.microseconds) / 1000000;
-        break;
-    case Vanetza_Security2_Duration_PR_milliseconds:
-        duration += Time32(m_cert->toBeSigned.validityPeriod.duration.choice.milliseconds) / 1000;
-        break;
-    case Vanetza_Security2_Duration_PR_seconds:
-        duration += Time32(m_cert->toBeSigned.validityPeriod.duration.choice.seconds);
-        break;
-    case Vanetza_Security2_Duration_PR_minutes:
-        duration += Time32(m_cert->toBeSigned.validityPeriod.duration.choice.minutes) * 60;
-        break;
-    case Vanetza_Security2_Duration_PR_hours:
-        duration += Time32(m_cert->toBeSigned.validityPeriod.duration.choice.hours) * 60 * 60;
-        break;
-    case Vanetza_Security2_Duration_PR_sixtyHours:
-        duration += Time32(m_cert->toBeSigned.validityPeriod.duration.choice.sixtyHours) * 60 * 60 * 60;
-        break;
-    case Vanetza_Security2_Duration_PR_years:
-        duration += Time32(m_cert->toBeSigned.validityPeriod.duration.choice.years) * 60 * 60 * 24 * 365;
-        break;
-    default:
-        break;
-    }
-    start_and_end.end_validity = start_and_end.start_validity + duration;
+    // conversion to unsigned Time32 wraps around for durations beyond its range
+    const auto duration = std::chrono::duration_cast<std::chrono::seconds>(validity_duration(m_cert->toBeSigned.validityPeriod.duration));
+    start_and_end.end_validity = start_and_end.start_validity + static_cast<Time32>(duration.count());
     return start_and_end;
 }
 
