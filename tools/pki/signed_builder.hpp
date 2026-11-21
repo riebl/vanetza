@@ -1,5 +1,6 @@
 #pragma once
 
+#include "certificate.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
 #include "signed_data.hpp"
@@ -11,8 +12,6 @@ namespace vanetza
 {
 namespace pki
 {
-
-class Certificate;
 
 using security::HashAlgorithm;
 
@@ -27,7 +26,7 @@ inline constexpr std::uint8_t ieee1609dot2_protocol_version = 3;
  * \param signer_cert selects the SignerIdentifier variant per IEEE 1609.2 §5.3.1:
  *   nullptr  → signer = self    (hash of signer is hash of empty string)
  *   non-null → signer = digest  with HashedId8(cert); hash of signer is hash
- *              of the OER-encoded signer certificate.
+ *              of the canonical OER-encoded signer certificate.
  */
 SignedData create_signed(const ByteBuffer& payload, SecurityModule& security, CryptoProvider& crypto,
     const KeyReference& signing_key, HashAlgorithm hash_algo, const Certificate* signer_cert);

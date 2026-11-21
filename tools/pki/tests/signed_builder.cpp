@@ -4,6 +4,7 @@
 #include "hashed_id8.hpp"
 #include "test_security.hpp"
 #include "stub_certificate.hpp"
+#include "test_keys.hpp"
 #include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(SignedData.h)
@@ -57,13 +58,33 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
 
     // signer = digest, matches HashedId8(ec_cert)
     ASSERT_EQ(Vanetza_Security2_SignerIdentifier_PR_digest, sd->signer.present);
-    HashedId8 ec_hid8 = ec_cert.calculate_hashed_id8(*m_crypto);
-    EXPECT_TRUE(sd->signer.choice.digest == ec_hid8.octets);
+    HashedId8 ec_hid8 = ec_cert.calculate_digest(*m_crypto).value();
+    EXPECT_TRUE(sd->signer.choice.digest == ec_hid8);
 
     // signature verifies against ec_cert's verification key
-    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *sd->tbsData, &ec_cert.raw());
+    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *sd->tbsData, ec_cert.content()).value();
     EXPECT_TRUE(
         m_crypto->verify(digest, make_signature(sd->signature), m_security->public_key(ec_key).value()).value());
+}
+
+// IEEE 1609.2 clause 6.4.3: signer is hashed in canonical form, i.e. with compressed verification key
+TEST_F(SignedBuilderTest, signer_hash_of_canonical_certificate)
+{
+    const PublicKey key = test_public_key(KeyType::NistP256);
+    Certificate uncompressed = build_stub_certificate(key);
+    Certificate canonical = build_stub_certificate(compress(key));
+    ASSERT_FALSE(uncompressed.is_canonical());
+    ASSERT_TRUE(canonical.is_canonical());
+
+    KeyReference signing_key = m_security->create_signing_key(KeyType::NistP256).value();
+    SignedData envelope = create_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, signing_key,
+        HashAlgorithm::SHA256, &uncompressed);
+    const Vanetza_Security2_ToBeSignedData_t& tbs = *envelope->content->choice.signedData->tbsData;
+
+    const auto digest = calculate_digest<Sha256Hash>(*m_crypto, tbs, uncompressed.content());
+    ASSERT_TRUE(digest);
+    EXPECT_TRUE(calculate_digest<Sha256Hash>(*m_crypto, tbs, canonical.content()) == digest);
+    EXPECT_FALSE(calculate_digest<Sha256Hash>(*m_crypto, tbs, nullptr) == digest);
 }
 
 // TS 103 097 §5.2: unspecified hash algorithm follows the signing key's curve
@@ -83,7 +104,7 @@ TEST_F(SignedBuilderTest, unspecified_hash_follows_curve_of_signing_key)
             create_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, key, HashAlgorithm::Unspecified, &cert);
         const auto& sd = *envelope->content->choice.signedData;
         EXPECT_EQ(hash_id, sd.hashId);
-        EXPECT_TRUE(validate(*m_crypto, sd, cert.raw()));
+        EXPECT_TRUE(validate(*m_crypto, sd, *cert));
     }
 }
 
@@ -105,7 +126,7 @@ TEST_F(SignedBuilderTest, external_signed_with_brainpool_p384_key_hashes_payload
     Sha384Hash expected = m_crypto->calculate_sha384_hash(payload.data(), payload.size());
     ASSERT_EQ(48, ext_hash->choice.sha384HashedData.size);
     EXPECT_EQ(0, std::memcmp(ext_hash->choice.sha384HashedData.buf, expected.octets.data(), 48));
-    EXPECT_TRUE(validate(*m_crypto, sd, ec_cert.raw()));
+    EXPECT_TRUE(validate(*m_crypto, sd, *ec_cert));
 }
 
 // explicitly requested hash algorithm takes precedence over the signing key's curve
@@ -132,7 +153,7 @@ TEST_F(SignedBuilderTest, signed_data_is_invalid_for_certificate_with_unusable_k
     SignedData envelope =
         create_external_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, ec_key, HashAlgorithm::SHA256, &cert);
     ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, envelope->content->present);
-    EXPECT_FALSE(validate(*m_crypto, *envelope->content->choice.signedData, cert.raw()));
+    EXPECT_FALSE(validate(*m_crypto, *envelope->content->choice.signedData, *cert));
 }
 
 } // namespace pki

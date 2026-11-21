@@ -1,5 +1,7 @@
+#include "encrypted_data.hpp"
 #include "keys.hpp"
 #include "openssl_ecdh.hpp"
+#include "stub_certificate.hpp"
 #include "test_keys.hpp"
 #include "test_security.hpp"
 #include <vanetza/security/ecies.hpp>
@@ -24,6 +26,21 @@ TEST(Ecies, key_encryption_with_compressed_y1_key)
     Sha256Hash info {};
     Aes128Key key {};
     EXPECT_TRUE(security->encrypt_key(compressed, key, info).has_value());
+}
+
+// IEEE 1609.2 clause 5.3.5: P1 is the SHA-256 of the recipient certificate in canonical form
+TEST(Ecies, recipient_hash_of_canonical_certificate)
+{
+    const PublicKey key = test_public_key(KeyType::NistP256);
+    const Certificate uncompressed = build_stub_certificate(key);
+    const Certificate canonical = build_stub_certificate(compress(key));
+    ASSERT_FALSE(uncompressed.is_canonical());
+
+    std::unique_ptr<CryptoProvider> crypto = create_test_crypto_provider();
+    const ByteBuffer encoded = canonical.encode();
+    const Sha256Hash expected = crypto->calculate_sha256_hash(encoded.data(), encoded.size());
+    EXPECT_TRUE(calculate_recipient_hash(*crypto, uncompressed) == expected);
+    EXPECT_TRUE(calculate_recipient_hash(*crypto, canonical) == expected);
 }
 
 #if defined VANETZA_WITH_OPENSSL

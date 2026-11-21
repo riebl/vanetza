@@ -1,18 +1,19 @@
 #pragma once
 
+#include "certificate.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "sha.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include <vanetza/common/byte_buffer.hpp>
+#include <boost/optional/optional.hpp>
 
 namespace vanetza
 {
 namespace pki
 {
 
-class Certificate;
 class CertificateStorage;
 
 bool validate(CryptoProvider&, const Vanetza_Security2_EtsiTs103097Data_t&, const Certificate&);
@@ -26,15 +27,17 @@ const Vanetza_Security2_Opaque_t* get_unsecured_data(const Vanetza_Security2_Ets
 bool signed_by(CryptoProvider&, const Vanetza_Security2_SignedData_t&, const HashedId8&);
 HashAlgorithm get_hash_algorithm(const Vanetza_Security2_SignedData_t&);
 
+// IEEE 1609.2 clause 5.3.1.2.2: Hash(Hash(tbs) || Hash(signer)), signer canonicalized, empty string if self-signed
 template<typename Hash>
-Hash calculate_digest(CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&, const Vanetza_Security2_Certificate_t*);
+boost::optional<Hash> calculate_digest(CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
+    const Vanetza_Security2_Certificate_t* signer);
 
 template<>
-Sha256Hash calculate_digest(CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
+boost::optional<Sha256Hash> calculate_digest(CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
     const Vanetza_Security2_Certificate_t*);
 
 template<>
-Sha384Hash calculate_digest(CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
+boost::optional<Sha384Hash> calculate_digest(CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
     const Vanetza_Security2_Certificate_t*);
 
 } // namespace pki

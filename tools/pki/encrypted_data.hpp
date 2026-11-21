@@ -1,9 +1,12 @@
 #pragma once
 
 #include "asn1.hpp"
+#include "certificate.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
+#include "sha.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <boost/optional/optional.hpp>
 
 namespace vanetza
 {
@@ -52,6 +55,9 @@ struct EncryptedRequest
     EncryptedData message;
     security::Aes128Key key;
 };
+
+// ECIES parameter P1 for a recipient certificate: SHA-256 of its canonical encoding (IEEE 1609.2 clause 5.3.5)
+boost::optional<Sha256Hash> calculate_recipient_hash(CryptoProvider&, const Certificate& recipient);
 
 } // namespace pki
 } // namespace vanetza

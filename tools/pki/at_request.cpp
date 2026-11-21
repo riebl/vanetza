@@ -51,23 +51,27 @@ void add_app_permissions(Vanetza_Security2_CertificateSubjectAttributes_t& csa, 
 void encrypt_into(DataEncrypted_t& dest, SecurityModule& security,
     CryptoProvider& crypto, const ByteBuffer& plaintext, const Certificate& recipient_certificate)
 {
-    boost::optional<PublicKey> enc_key = recipient_certificate.get_encryption_key();
+    boost::optional<PublicKey> enc_key = recipient_certificate.get_public_encryption_key();
     if (!enc_key) {
         throw DecodingFailure("recipient certificate has no encryption key");
     }
-    Sha256Hash recipient_hash = calculate_sha256_hash(crypto, recipient_certificate);
+    boost::optional<Sha256Hash> recipient_hash = calculate_recipient_hash(crypto, recipient_certificate);
+    boost::optional<HashedId8> recipient_digest = recipient_certificate.calculate_digest(crypto);
+    if (!recipient_hash || !recipient_digest) {
+        throw DecodingFailure("recipient certificate has no canonical encoding");
+    }
     expected<security::Aes128Key> key = security.generate_aes_key();
     if (!key) {
         throw std::runtime_error("AES key generation failed: " + key.error().message());
     }
-    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*enc_key, *key, recipient_hash);
+    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*enc_key, *key, *recipient_hash);
     if (!encrypted_key) {
         throw std::runtime_error("key encryption failed: " + encrypted_key.error().message());
     }
 
     EncryptedData::init(dest);
     EncryptedData::set_aes_ccm_ciphertext(dest, crypto, *key, plaintext);
-    EncryptedData::append_recipient_info(dest, *encrypted_key, recipient_certificate.calculate_hashed_id8(crypto));
+    EncryptedData::append_recipient_info(dest, *encrypted_key, *recipient_digest);
 }
 
 void validate(const AuthorizationRequestParameters& p)
@@ -119,8 +123,11 @@ ByteBuffer build_signed_authorization_request(
 
     // 3. SharedAtRequest
     Vanetza_Security2_SharedAtRequest_t& sar = iar.sharedAtRequest;
-    HashedId8 ea_hid8 = params.ea_certificate->calculate_hashed_id8(crypto);
-    OCTET_STRING_fromBuf(&sar.eaId, reinterpret_cast<const char*>(ea_hid8.octets.data()), ea_hid8.octets.size());
+    boost::optional<HashedId8> ea_hid8 = params.ea_certificate->calculate_digest(crypto);
+    if (!ea_hid8) {
+        throw DecodingFailure("AuthorizationRequest: EA certificate has no canonical encoding");
+    }
+    OCTET_STRING_fromBuf(&sar.eaId, reinterpret_cast<const char*>(ea_hid8->octets.data()), ea_hid8->octets.size());
     sar.certificateFormat = Vanetza_Security2_CertificateFormat_ts103097v131;
     add_app_permissions(sar.requestedSubjectAttributes, params.permissions);
     if (params.validity_period) {
@@ -179,23 +186,27 @@ EncryptedRequest build_authorization_request(
 
     ByteBuffer plaintext = build_signed_authorization_request(security, crypto, params);
 
-    boost::optional<PublicKey> aa_enc_key = params.aa_certificate->get_encryption_key();
+    boost::optional<PublicKey> aa_enc_key = params.aa_certificate->get_public_encryption_key();
     if (!aa_enc_key) {
         throw DecodingFailure("AuthorizationRequest: AA certificate has no encryption key");
     }
-    Sha256Hash aa_hash = calculate_sha256_hash(crypto, *params.aa_certificate);
+    boost::optional<Sha256Hash> aa_hash = calculate_recipient_hash(crypto, *params.aa_certificate);
+    boost::optional<HashedId8> aa_hid8 = params.aa_certificate->calculate_digest(crypto);
+    if (!aa_hash || !aa_hid8) {
+        throw DecodingFailure("AuthorizationRequest: AA certificate has no canonical encoding");
+    }
     expected<security::Aes128Key> key = security.generate_aes_key();
     if (!key) {
         throw std::runtime_error("AES key generation failed: " + key.error().message());
     }
-    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*aa_enc_key, *key, aa_hash);
+    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*aa_enc_key, *key, *aa_hash);
     if (!encrypted_key) {
         throw std::runtime_error("key encryption failed: " + encrypted_key.error().message());
     }
 
     EncryptedRequest request { EncryptedData {}, *key };
     request.message.generate_ciphertext(crypto, request.key, plaintext);
-    request.message.add_recipient_info(params.aa_certificate->calculate_hashed_id8(crypto), *encrypted_key);
+    request.message.add_recipient_info(*aa_hid8, *encrypted_key);
     return request;
 }
 

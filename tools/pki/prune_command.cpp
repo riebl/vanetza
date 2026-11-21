@@ -2,6 +2,7 @@
 #include "certificate.hpp"
 #include "certificate_storage.hpp"
 #include "certificate_trust_list.hpp"
+#include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "station_config.hpp"
@@ -35,7 +36,7 @@ const char* role_label(CertificateRole role)
     switch (role) {
         case CertificateRole::RootCa:
             return "Root CA";
-        case CertificateRole::Tlm:
+        case CertificateRole::TrustListManager:
             return "TLM";
         case CertificateRole::EnrolmentCredential:
             return "EC";
@@ -71,6 +72,13 @@ void scan_store_for_expired(CertificateStorage& store, CertificateRole role, Clo
     }
 }
 
+// canonical hex string of certificate's verification key, empty if it has none
+std::string public_key_hexstring(const Certificate& cert)
+{
+    const boost::optional<PublicKey> key = cert.get_public_key();
+    return key ? security::canonical_hexstring(*key) : std::string {};
+}
+
 // Collect canonical-hex public keys from one store into the set.
 void collect_pubkey_hexes_from_store(const CertificateStorage& store, const char* label,
     std::unordered_set<std::string>& out)
@@ -81,7 +89,7 @@ void collect_pubkey_hexes_from_store(const CertificateStorage& store, const char
             std::cerr << "warning: " << label << " " << hexstring(id) << " could not be decoded; ignoring for prune\n";
             continue;
         }
-        std::string hex = security::canonical_hexstring(cert->get_public_key());
+        std::string hex = public_key_hexstring(*cert);
         if (!hex.empty()) {
             out.insert(std::move(hex));
         }
@@ -94,7 +102,7 @@ std::string format_expired_entry(CertificateRole role, const HashedId8& id, cons
     std::ostringstream os;
     os.imbue(std::cout.getloc());
     os << "[" << role_label(role) << "] " << hexstring(id);
-    const std::string name = cert.get_name();
+    const std::string name = cert.name();
     if (!name.empty()) {
         os << " \"" << name << "\"";
     }
@@ -105,11 +113,15 @@ std::string format_expired_entry(CertificateRole role, const HashedId8& id, cons
 // Find the private key of a certificate; warns about module failures other than a missing key.
 boost::optional<KeyReference> find_private_key(SecurityModule& module, const Certificate& cert)
 {
-    const expected<KeyReference> key = module.find_signing_key(cert.get_public_key());
+    const boost::optional<PublicKey> public_key = cert.get_public_key();
+    if (!public_key) {
+        return boost::none;
+    }
+    const expected<KeyReference> key = module.find_signing_key(*public_key);
     if (key) {
         return *key;
     } else if (key.error() != security::SecurityModuleError::KeyNotFound) {
-        std::cerr << "warning: looking up private key " << security::canonical_hexstring(cert.get_public_key())
+        std::cerr << "warning: looking up private key " << security::canonical_hexstring(*public_key)
                   << " failed: " << key.error().message() << "\n";
     }
     return boost::none;
@@ -127,7 +139,7 @@ public:
     {
         std::cout << "  " << format_expired_entry(role, id, cert) << "\n";
         if (m_security && find_private_key(*m_security, cert)) {
-            std::cout << "    + would discard private key " << security::canonical_hexstring(cert.get_public_key())
+            std::cout << "    + would discard private key " << public_key_hexstring(cert)
                       << "\n";
         }
         ++m_deletable;
@@ -197,7 +209,7 @@ private:
         if (!key) {
             return;
         }
-        const std::string name = security::canonical_hexstring(cert.get_public_key());
+        const std::string name = public_key_hexstring(cert);
         if (m_security->discard_key(*key)) {
             std::cout << "Removed private key " << name << "\n";
             ++m_removed_keys;
@@ -273,18 +285,28 @@ public:
 
     void add_authorization_authority(const Vanetza_Security2_AaEntry_t& entry) override
     {
-        m_aa.insert(Certificate(entry.aaCertificate).calculate_hashed_id8(m_crypto));
+        m_aa.insert(digest(entry.aaCertificate));
     }
 
     void add_enrolment_authority(const Vanetza_Security2_EaEntry_t& entry) override
     {
-        m_ea.insert(Certificate(entry.eaCertificate).calculate_hashed_id8(m_crypto));
+        m_ea.insert(digest(entry.eaCertificate));
     }
 
     const std::set<HashedId8>& authorization_authorities() const { return m_aa; }
     const std::set<HashedId8>& enrolment_authorities() const { return m_ea; }
 
 private:
+    // an issuer without digest would be pruned from storage, thus abort
+    HashedId8 digest(const Vanetza_Security2_EtsiTs103097Certificate_t& cert) const
+    {
+        const boost::optional<HashedId8> id = security::v3::calculate_digest(m_crypto, cert);
+        if (!id) {
+            throw DecodingFailure("cannot calculate digest of CA certificate listed in CTL");
+        }
+        return *id;
+    }
+
     CryptoProvider& m_crypto;
     std::set<HashedId8> m_aa;
     std::set<HashedId8> m_ea;
@@ -369,7 +391,7 @@ void prune_expired(const MainConfig& cfg, Clock::time_point now, bool force, Pru
 {
     scan_store_for_expired(*cfg.root_ca, CertificateRole::RootCa, now, *cfg.station, force, visitor);
     scan_store_for_expired(*cfg.enrolment_credentials, CertificateRole::EnrolmentCredential, now, *cfg.station, force, visitor);
-    scan_store_for_expired(*cfg.tlm, CertificateRole::Tlm, now, *cfg.station, force, visitor);
+    scan_store_for_expired(*cfg.tlm, CertificateRole::TrustListManager, now, *cfg.station, force, visitor);
     scan_store_for_expired(*cfg.tickets, CertificateRole::AuthorizationTicket, now, *cfg.station, force, visitor);
     visitor.on_summary();
 }

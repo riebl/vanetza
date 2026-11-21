@@ -40,7 +40,7 @@ const char* role_token(CertificateRole role)
             return "enrolment-credential";
         case CertificateRole::AuthorizationTicket:
             return "authorization-ticket";
-        case CertificateRole::Tlm:
+        case CertificateRole::TrustListManager:
             return "tlm";
         case CertificateRole::Unknown:
             return "unknown";
@@ -79,7 +79,7 @@ void print_certificate(const ByteBuffer& input, bool role)
     if (role) {
         Certificate cert;
         if (cert.decode(input)) {
-            std::cout << role_token(certificate_role(cert)) << "\n";
+            std::cout << role_token(cert.role()) << "\n";
         } else {
             throw DecodingFailure("EtsiTs103097Certificate");
         }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "certificate.hpp"
 #include "keys.hpp"
 #include "psid_ssp.hpp"
 #include "security_module.hpp"
@@ -15,7 +16,6 @@ namespace vanetza
 namespace pki
 {
 
-class Certificate;
 struct EncryptedRequest;
 
 using security::HashAlgorithm;

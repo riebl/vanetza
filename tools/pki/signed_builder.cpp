@@ -59,9 +59,11 @@ SignedData init_signed_envelope(CryptoProvider& crypto, HashAlgorithm hash_algo,
 
     if (signer_cert) {
         signed_data->signer.present = Vanetza_Security2_SignerIdentifier_PR_digest;
-        HashedId8 hid8 = signer_cert->calculate_hashed_id8(crypto);
-        if (OCTET_STRING_fromBuf(&signed_data->signer.choice.digest,
-                reinterpret_cast<const char*>(hid8.octets.data()), hid8.octets.size()) != 0) {
+        boost::optional<HashedId8> hid8 = signer_cert->calculate_digest(crypto);
+        if (!hid8) {
+            throw std::runtime_error("calculating signer digest failed");
+        } else if (OCTET_STRING_fromBuf(&signed_data->signer.choice.digest,
+                       reinterpret_cast<const char*>(hid8->octets.data()), hid8->octets.size()) != 0) {
             throw std::runtime_error("setting signer digest failed");
         }
     } else {
@@ -130,21 +132,28 @@ void set_ext_data_hash(Vanetza_Security2_HashedData_t& dest, CryptoProvider& cry
 void sign_and_finalize(Vanetza_Security2_SignedData_t* signed_data, SecurityModule& security, CryptoProvider& crypto,
     const KeyReference& signing_key, HashAlgorithm hash_algo, const Certificate* signer_cert)
 {
-    const Vanetza_Security2_Certificate_t* raw_cert = signer_cert ? &signer_cert->raw() : nullptr;
+    const Vanetza_Security2_Certificate_t* raw_cert = signer_cert ? signer_cert->content() : nullptr;
     ByteBuffer sign_input;
     switch (hash_algo) {
         case HashAlgorithm::SHA256: {
-            Sha256Hash d = calculate_digest<Sha256Hash>(crypto, *signed_data->tbsData, raw_cert);
-            sign_input.assign(d.octets.begin(), d.octets.end());
+            boost::optional<Sha256Hash> d = calculate_digest<Sha256Hash>(crypto, *signed_data->tbsData, raw_cert);
+            if (d) {
+                sign_input.assign(d->octets.begin(), d->octets.end());
+            }
             break;
         }
         case HashAlgorithm::SHA384: {
-            Sha384Hash d = calculate_digest<Sha384Hash>(crypto, *signed_data->tbsData, raw_cert);
-            sign_input.assign(d.octets.begin(), d.octets.end());
+            boost::optional<Sha384Hash> d = calculate_digest<Sha384Hash>(crypto, *signed_data->tbsData, raw_cert);
+            if (d) {
+                sign_input.assign(d->octets.begin(), d->octets.end());
+            }
             break;
         }
         default:
             throw std::runtime_error("unknown hash algorithm");
+    }
+    if (sign_input.empty()) {
+        throw std::runtime_error("signer certificate has no canonical encoding");
     }
 
     expected<Signature> signature = security.sign(sign_input, signing_key);

@@ -19,7 +19,6 @@ namespace pki
 {
 
 // forward declarations
-class Certificate;
 class CertificateStorage;
 class TrustListStorage;
 

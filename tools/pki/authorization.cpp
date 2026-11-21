@@ -53,7 +53,7 @@ struct Context
     // requested type of the new AT key, otherwise the EC key's type
     KeyType at_key_type(const Certificate& ec) const
     {
-        return key_type != KeyType::Unspecified ? key_type : ec.get_public_key().type;
+        return key_type != KeyType::Unspecified ? key_type : security::v3::get_verification_key_type(*ec);
     }
     std::list<PsidSsp> permissions;
     unsigned count = 1;
@@ -197,14 +197,14 @@ void describe_ticket(Context& ctx, const HashedId8& at_id, const Certificate& at
     Clock::time_point now = current_time();
     const char* state = (now < start) ? "[not yet valid]" : (now > stop) ? "[expired]" : "[valid now]";
     std::cout << hexstring(at_id);
-    auto name = at.get_name();
+    auto name = at.name();
     if (!name.empty()) {
         std::cout << " " << name;
     }
     std::cout << " " << state << "\n";
     std::cout << "  valid: " << Clock::at(start) << " until " << Clock::at(stop) << "\n";
 
-    const auto* ap = at.raw().toBeSigned.appPermissions;
+    const auto* ap = at->toBeSigned.appPermissions;
     if (ap && ap->list.count > 0) {
         std::cout << "  permissions:";
         for (int i = 0; i < ap->list.count; ++i) {
@@ -293,11 +293,14 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
     }
 
     Certificate& at = *at_resp.certificate;
-    HashedId8 at_id = at.calculate_hashed_id8(*ctx.cfg.crypto);
+    boost::optional<HashedId8> at_id = at.calculate_digest(*ctx.cfg.crypto);
+    if (!at_id) {
+        throw DecodingFailure("cannot calculate digest of received AT");
+    }
     scoped_at_key.commit();
     ctx.cfg.tickets->store(at);
-    std::cout << "Stored new AT " << hexstring(at_id) << "\n";
-    describe_ticket(ctx, at_id, at);
+    std::cout << "Stored new AT " << hexstring(*at_id) << "\n";
+    describe_ticket(ctx, *at_id, at);
 }
 
 /// \brief Validate preconditions, look up the AA, then request `ctx.count` ATs in sequence.
@@ -316,7 +319,11 @@ void request_ticket(Context& ctx)
     if (!ec) {
         throw UsageError("EC certificate missing from storage", "re-run 'enrolment initial'");
     }
-    expected<KeyReference> ec_key = ctx.cfg.security->find_signing_key(ec->get_public_key());
+    const boost::optional<PublicKey> ec_public_key = ec->get_public_key();
+    if (!ec_public_key) {
+        throw DecodingFailure("EC certificate has no verification key");
+    }
+    expected<KeyReference> ec_key = ctx.cfg.security->find_signing_key(*ec_public_key);
     if (!ec_key) {
         throw UsageError("no EC private key available", "re-run 'enrolment initial'");
     }
@@ -329,8 +336,11 @@ void request_ticket(Context& ctx)
     }
 
     AuthoritiesFromCtl auth = lookup_authorities(ctx);
-    HashedId8 aa_hid8 = auth.aa.certificate.calculate_hashed_id8(*ctx.cfg.crypto);
-    std::cout << "Authorizing against AA " << hexstring(aa_hid8) << " at " << ctx.url(auth.aa) << "\n";
+    boost::optional<HashedId8> aa_hid8 = auth.aa.certificate.calculate_digest(*ctx.cfg.crypto);
+    if (!aa_hid8) {
+        throw DecodingFailure("cannot calculate digest of AA certificate");
+    }
+    std::cout << "Authorizing against AA " << hexstring(*aa_hid8) << " at " << ctx.url(auth.aa) << "\n";
 
     for (unsigned i = 1; i <= ctx.count; ++i) {
         if (ctx.count > 1) {

@@ -18,7 +18,8 @@ class CertificateStorage
 public:
     virtual ~CertificateStorage() = default;
     virtual boost::optional<Certificate> fetch(const HashedId8&) const = 0;
-    virtual void store(const Certificate&) = 0;
+    // false if certificate cannot be stored, e.g. lacking a digest
+    virtual bool store(const Certificate&) = 0;
     virtual bool erase(const HashedId8&) = 0;
     virtual HashedId8Range list() const = 0;
 };

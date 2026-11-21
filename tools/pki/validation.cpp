@@ -1,11 +1,12 @@
 #include "validation.hpp"
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
+#include "keys.hpp"
 #include "security_module.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
 #include <algorithm>
-#include <cstring>
+#include <array>
 
 namespace vanetza
 {
@@ -16,15 +17,6 @@ namespace pki
 static bool is_verified(const expected<bool>& verified)
 {
     return verified.has_value() && *verified;
-}
-
-static bool operator==(const Vanetza_Security2_HashedId8_t& asn, const HashedId8& own)
-{
-    if (asn.size == own.octets.size()) {
-        return std::memcmp(asn.buf, own.octets.data(), own.octets.size()) == 0;
-    } else {
-        return false;
-    }
 }
 
 bool check_request_hash(const Sha256Hash& request_digest, const ByteBuffer& response_hash)
@@ -38,7 +30,7 @@ bool validate(CryptoProvider& crypto, const Vanetza_Security2_EtsiTs103097Data_t
 {
     const Vanetza_Security2_SignedData_t* signed_data = get_signed_data(data);
     if (signed_data) {
-        return validate(crypto, *signed_data, cert.raw());
+        return validate(crypto, *signed_data, *cert);
     } else {
         return false;
     }
@@ -48,15 +40,18 @@ bool validate(CryptoProvider& crypto, const Vanetza_Security2_SignedData_t& data
     const Vanetza_Security2_Certificate_t& cert)
 {
     HashAlgorithm hash_algo = get_hash_algorithm(data);
-    PublicKey public_key = get_public_key(cert);
+    boost::optional<PublicKey> public_key = security::v3::get_public_key(cert);
+    if (!public_key) {
+        return false;
+    }
     Signature signature = make_signature(data.signature);
 
     if (hash_algo == HashAlgorithm::SHA256) {
-        Sha256Hash digest = calculate_digest<Sha256Hash>(crypto, *data.tbsData, &cert);
-        return is_verified(crypto.verify(digest, signature, public_key));
+        boost::optional<Sha256Hash> digest = calculate_digest<Sha256Hash>(crypto, *data.tbsData, &cert);
+        return digest && is_verified(crypto.verify(*digest, signature, *public_key));
     } else if (hash_algo == HashAlgorithm::SHA384) {
-        Sha384Hash digest = calculate_digest<Sha384Hash>(crypto, *data.tbsData, &cert);
-        return is_verified(crypto.verify(digest, signature, public_key));
+        boost::optional<Sha384Hash> digest = calculate_digest<Sha384Hash>(crypto, *data.tbsData, &cert);
+        return digest && is_verified(crypto.verify(*digest, signature, *public_key));
     } else {
         return false;
     }
@@ -87,7 +82,8 @@ bool signed_by(CryptoProvider& crypto, const Vanetza_Security2_SignedData_t& dat
         result = (data.signer.choice.digest == digest);
     } else if (data.signer.present == Vanetza_Security2_SignerIdentifier_PR_certificate) {
         if (data.signer.choice.certificate.list.count >= 1) {
-            HashedId8 cert_hid8 = calculate_hashed_id8(crypto, *data.signer.choice.certificate.list.array[0]);
+            boost::optional<HashedId8> cert_hid8 =
+                security::v3::calculate_digest(crypto, *data.signer.choice.certificate.list.array[0]);
             result = (cert_hid8 == digest);
         }
     }
@@ -107,42 +103,47 @@ HashAlgorithm get_hash_algorithm(const Vanetza_Security2_SignedData_t& data)
     }
 }
 
-template<>
-Sha256Hash calculate_digest(CryptoProvider& crypto, const Vanetza_Security2_ToBeSignedData_t& data,
-    const Vanetza_Security2_Certificate_t* cert)
+namespace
 {
-    std::array<std::uint8_t, 2 * 32> concat_hash;
-    ByteBuffer tbs = asn1::encode_oer(asn_DEF_Vanetza_Security2_ToBeSignedData, &data);
-    Sha256Hash tbs_hash = crypto.calculate_sha256_hash(tbs.data(), tbs.size());
-    std::copy(tbs_hash.octets.begin(), tbs_hash.octets.end(), concat_hash.data());
-    if (cert) {
-        Sha256Hash signer_hash = calculate_sha256_hash(crypto, *cert);
-        std::copy(signer_hash.octets.begin(), signer_hash.octets.end(), concat_hash.data() + 32);
-    } else {
-        static const Sha256Hash empty_string_hash = crypto.calculate_sha256_hash(nullptr, 0);
-        std::copy(empty_string_hash.octets.begin(), empty_string_hash.octets.end(), concat_hash.data() + 32);
+
+// combine hash of to-be-signed data with hash of signer's canonical certificate or of the empty string
+template<typename Hash, typename HashFn>
+boost::optional<Hash> combine_digest(HashFn hash, const Vanetza_Security2_ToBeSignedData_t& data,
+    const Vanetza_Security2_Certificate_t* signer)
+{
+    const ByteBuffer signer_encoding = signer ? security::v3::encode_canonical(*signer).value_or(ByteBuffer {}) :
+                                                ByteBuffer {};
+    if (signer && signer_encoding.empty()) {
+        return boost::none;
     }
 
-    return crypto.calculate_sha256_hash(concat_hash.data(), concat_hash.size());
+    const ByteBuffer tbs = asn1::encode_oer(asn_DEF_Vanetza_Security2_ToBeSignedData, &data);
+    const Hash tbs_hash = hash(tbs);
+    const Hash signer_hash = hash(signer_encoding);
+    std::array<std::uint8_t, 2 * Hash::length> concat_hash;
+    std::copy(tbs_hash.octets.begin(), tbs_hash.octets.end(), concat_hash.begin());
+    std::copy(signer_hash.octets.begin(), signer_hash.octets.end(), concat_hash.begin() + Hash::length);
+    return hash(ByteBuffer { concat_hash.begin(), concat_hash.end() });
+}
+
+} // namespace
+
+template<>
+boost::optional<Sha256Hash> calculate_digest(CryptoProvider& crypto, const Vanetza_Security2_ToBeSignedData_t& data,
+    const Vanetza_Security2_Certificate_t* signer)
+{
+    return combine_digest<Sha256Hash>([&crypto](const ByteBuffer& buffer) {
+        return crypto.calculate_sha256_hash(buffer.data(), buffer.size());
+    }, data, signer);
 }
 
 template<>
-Sha384Hash calculate_digest(CryptoProvider& crypto, const Vanetza_Security2_ToBeSignedData_t& data,
-    const Vanetza_Security2_Certificate_t* cert)
+boost::optional<Sha384Hash> calculate_digest(CryptoProvider& crypto, const Vanetza_Security2_ToBeSignedData_t& data,
+    const Vanetza_Security2_Certificate_t* signer)
 {
-    std::array<std::uint8_t, 2 * 48> concat_hash;
-    ByteBuffer tbs = asn1::encode_oer(asn_DEF_Vanetza_Security2_ToBeSignedData, &data);
-    Sha384Hash tbs_hash = crypto.calculate_sha384_hash(tbs.data(), tbs.size());
-    std::copy(tbs_hash.octets.begin(), tbs_hash.octets.end(), concat_hash.data());
-    if (cert) {
-        Sha384Hash signer_hash = calculate_sha384_hash(crypto, *cert);
-        std::copy(signer_hash.octets.begin(), signer_hash.octets.end(), concat_hash.data() + 48);
-    } else {
-        static const Sha384Hash empty_string_hash = crypto.calculate_sha384_hash(nullptr, 0);
-        std::copy(empty_string_hash.octets.begin(), empty_string_hash.octets.end(), concat_hash.data() + 48);
-    }
-
-    return crypto.calculate_sha384_hash(concat_hash.data(), concat_hash.size());
+    return combine_digest<Sha384Hash>([&crypto](const ByteBuffer& buffer) {
+        return crypto.calculate_sha384_hash(buffer.data(), buffer.size());
+    }, data, signer);
 }
 
 } // namespace pki

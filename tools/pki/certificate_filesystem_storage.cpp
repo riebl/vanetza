@@ -32,10 +32,13 @@ boost::optional<Certificate> CertificateFilesystemStorage::fetch(const HashedId8
     return boost::none;
 }
 
-void CertificateFilesystemStorage::store(const Certificate& cert)
+bool CertificateFilesystemStorage::store(const Certificate& cert)
 {
-    HashedId8 id = cert.calculate_hashed_id8(*m_crypto);
-    write(filename(id), cert.encode());
+    boost::optional<HashedId8> id = cert.calculate_digest(*m_crypto);
+    if (id) {
+        write(filename(*id), cert.encode());
+    }
+    return id.has_value();
 }
 
 bool CertificateFilesystemStorage::erase(const HashedId8& id)

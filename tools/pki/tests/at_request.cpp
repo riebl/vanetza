@@ -147,7 +147,7 @@ TEST_F(AuthorizationRequestTest, default_includes_pop_signed_envelope)
     EXPECT_EQ(aid::SCR, sd.tbsData->headerInfo.psid);
 
     // Signature verifies under the verification key (signer = self → empty signer cert)
-    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *sd.tbsData, nullptr);
+    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *sd.tbsData, nullptr).value();
     EXPECT_TRUE(m_crypto->verify(digest, make_signature(sd.signature), params.verification_key).value());
 }
 
@@ -165,7 +165,7 @@ TEST_F(AuthorizationRequestTest, brainpool_p384_keys_sign_with_sha384)
     ASSERT_TRUE(pop.decode(encoded));
     const auto& sd = *pop->content->choice.signedData;
     EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, sd.hashId);
-    Sha384Hash digest = calculate_digest<Sha384Hash>(*m_crypto, *sd.tbsData, nullptr);
+    Sha384Hash digest = calculate_digest<Sha384Hash>(*m_crypto, *sd.tbsData, nullptr).value();
     EXPECT_TRUE(m_crypto->verify(digest, make_signature(sd.signature), params.verification_key).value());
 }
 
@@ -196,7 +196,7 @@ TEST_F(AuthorizationRequestTest, shared_at_request_fields_match_spec)
     const auto& iar = mgmt->content.choice.authorizationRequest;
     const auto& sar = iar.sharedAtRequest;
 
-    HashedId8 ea_hid8 = m_ea.calculate_hashed_id8(*m_crypto);
+    HashedId8 ea_hid8 = m_ea.calculate_digest(*m_crypto).value();
     EXPECT_TRUE(sar.eaId == ea_hid8.octets);
     EXPECT_EQ(Vanetza_Security2_CertificateFormat_ts103097v131, sar.certificateFormat);
     EXPECT_EQ(16, sar.keyTag.size);
@@ -262,10 +262,10 @@ TEST_F(AuthorizationRequestTest, ec_signature_is_encrypted_to_ea)
     const auto& recipients = enc_sig.content->choice.encryptedData.recipients;
     ASSERT_GE(recipients.list.count, 1);
 
-    HashedId8 ea_hid8 = m_ea.calculate_hashed_id8(*m_crypto);
+    HashedId8 ea_hid8 = m_ea.calculate_digest(*m_crypto).value();
     const auto* recip = recipients.list.array[0];
     ASSERT_EQ(Vanetza_Security2_RecipientInfo_PR_certRecipInfo, recip->present);
-    EXPECT_TRUE(recip->choice.certRecipInfo.recipientId == ea_hid8.octets);
+    EXPECT_TRUE(recip->choice.certRecipInfo.recipientId == ea_hid8);
     EXPECT_NO_THROW(recover_key(*m_crypto, enc_sig, m_ea_encryption_key, m_ea));
 }
 #endif // VANETZA_WITH_OPENSSL
@@ -317,10 +317,10 @@ TEST_F(AuthorizationRequestTest, outer_encrypted_to_aa)
     const auto& recipients = request.message->content->choice.encryptedData.recipients;
     ASSERT_GE(recipients.list.count, 1);
 
-    HashedId8 aa_hid8 = m_aa.calculate_hashed_id8(*m_crypto);
+    HashedId8 aa_hid8 = m_aa.calculate_digest(*m_crypto).value();
     const auto* recip = recipients.list.array[0];
     ASSERT_EQ(Vanetza_Security2_RecipientInfo_PR_certRecipInfo, recip->present);
-    EXPECT_TRUE(recip->choice.certRecipInfo.recipientId == aa_hid8.octets);
+    EXPECT_TRUE(recip->choice.certRecipInfo.recipientId == aa_hid8);
 }
 
 #if defined VANETZA_WITH_OPENSSL

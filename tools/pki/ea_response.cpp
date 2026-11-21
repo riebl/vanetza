@@ -28,11 +28,11 @@ EnrolmentResponse parse_enrolment_response(CryptoProvider& crypto, const ByteBuf
     const Vanetza_Security2_SignedData_t& sd = *outer->content->choice.signedData;
 
     // Per TS 102 941 §6.2.3.2.2 the EA signs enrolment responses with signer = digest(EA cert).
-    const HashedId8 ea_hid8 = ea_certificate.calculate_hashed_id8(crypto);
+    const boost::optional<HashedId8> ea_hid8 = ea_certificate.calculate_digest(crypto);
     if (sd.signer.present != Vanetza_Security2_SignerIdentifier_PR_digest) {
         throw DecodingFailure("enrolment response must have signer = digest");
     }
-    if (sd.signer.choice.digest != ea_hid8.octets) {
+    if (sd.signer.choice.digest != ea_hid8) {
         throw VerificationFailure("enrolment response signer digest does not match EA certificate");
     }
 
@@ -40,7 +40,7 @@ EnrolmentResponse parse_enrolment_response(CryptoProvider& crypto, const ByteBuf
         throw DecodingFailure("enrolment response PSID is not SCR");
     }
 
-    if (!validate(crypto, sd, ea_certificate.raw())) {
+    if (!validate(crypto, sd, *ea_certificate)) {
         throw VerificationFailure("enrolment response signature does not verify against EA certificate");
     }
 

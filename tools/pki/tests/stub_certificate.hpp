@@ -18,8 +18,8 @@ namespace pki
 
 // Minimal certificate built around a given verification key (and optional
 // encryption key). Not TS-compliant (no issuer chain, no permissions, no
-// signature) but just enough that get_public_key/get_encryption_key return our
-// keys and the cert OER-encodes so calculate_hashed_id8 is stable. Intended
+// signature) but just enough that get_public_key/get_public_encryption_key return our
+// keys and the cert OER-encodes so calculate_digest is stable. Intended
 // for unit tests where the cert only needs to act as a key holder + digest
 // source.
 inline Certificate build_stub_certificate(const PublicKey& verify_key, const PublicKey* encryption_key = nullptr,

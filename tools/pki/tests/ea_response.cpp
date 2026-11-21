@@ -105,7 +105,7 @@ struct ResponseBuilder
                                  signer_variant;
         sd.signer.present = variant;
         if (variant == Vanetza_Security2_SignerIdentifier_PR_digest) {
-            HashedId8 ea_hid8 = ea_cert->calculate_hashed_id8(*crypto);
+            HashedId8 ea_hid8 = ea_cert->calculate_digest(*crypto).value();
             if (signer_digest_override) {
                 ea_hid8 = *signer_digest_override;
             }
@@ -128,8 +128,8 @@ struct ResponseBuilder
 
         // signature
         const Vanetza_Security2_Certificate_t* signer_cert_for_hash =
-            (variant == Vanetza_Security2_SignerIdentifier_PR_self) ? nullptr : &ea_cert->raw();
-        Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, signer_cert_for_hash);
+            (variant == Vanetza_Security2_SignerIdentifier_PR_self) ? nullptr : ea_cert->content();
+        Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, signer_cert_for_hash).value();
         auto signature = security->sign(ByteBuffer { digest.octets.begin(), digest.octets.end() }, *ea_signing_key);
         EXPECT_TRUE(static_cast<bool>(signature));
 

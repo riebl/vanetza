@@ -17,7 +17,7 @@ public:
     CertificateFilesystemStorage(std::shared_ptr<CryptoProvider>, const std::filesystem::path&,
         std::string extension = ".oer");
     boost::optional<Certificate> fetch(const HashedId8&) const override;
-    void store(const Certificate&) override;
+    bool store(const Certificate&) override;
     bool erase(const HashedId8&) override;
     HashedId8Range list() const override;
 

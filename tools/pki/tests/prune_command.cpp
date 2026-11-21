@@ -104,12 +104,12 @@ class RecordingExpiredVisitor : public PruneExpiredVisitor
 public:
     void on_deletable(CertificateStorage&, CertificateRole role, const HashedId8& id, const Certificate& c) override
     {
-        records.push_back({ role, id, c.get_name(), c.valid_until(), false });
+        records.push_back({ role, id, c.name(), c.valid_until(), false });
     }
 
     void on_skipped(CertificateRole role, const HashedId8& id, const Certificate& c) override
     {
-        records.push_back({ role, id, c.get_name(), c.valid_until(), true });
+        records.push_back({ role, id, c.name(), c.valid_until(), true });
     }
 
     void on_summary() override
@@ -183,7 +183,7 @@ TEST_F(PruneTestFixture, prune_expired_picks_certs_with_valid_until_in_past)
     ASSERT_EQ(1u, v.records.size());
     EXPECT_FALSE(v.records[0].skipped);
     EXPECT_EQ(CertificateRole::EnrolmentCredential, v.records[0].role);
-    EXPECT_EQ(dead_cert.calculate_hashed_id8(*cfg.crypto), v.records[0].id);
+    EXPECT_EQ(dead_cert.calculate_digest(*cfg.crypto).value(), v.records[0].id);
     EXPECT_EQ(1u, v.summary_count);
 }
 
@@ -203,7 +203,7 @@ TEST_F(PruneTestFixture, prune_expired_reports_role_given_by_store)
         roles.insert(r.role);
     }
     const std::set<CertificateRole> expected = { CertificateRole::RootCa, CertificateRole::EnrolmentCredential,
-        CertificateRole::Tlm, CertificateRole::AuthorizationTicket };
+        CertificateRole::TrustListManager, CertificateRole::AuthorizationTicket };
     EXPECT_EQ(4u, v.records.size());
     EXPECT_EQ(expected, roles);
 }
@@ -212,7 +212,7 @@ TEST_F(PruneTestFixture, prune_expired_skips_station_referenced_without_force)
 {
     PublicKey ec_key = next_test_pubkey();
     auto ec = build_stub_certificate(ec_key, nullptr, at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1));
-    HashedId8 ec_id = ec.calculate_hashed_id8(*cfg.crypto);
+    HashedId8 ec_id = ec.calculate_digest(*cfg.crypto).value();
     cfg.enrolment_credentials->store(ec);
     station().set_ec_identifier(ec_id);
 
@@ -228,7 +228,7 @@ TEST_F(PruneTestFixture, prune_expired_force_removes_station_referenced)
 {
     PublicKey ec_key = next_test_pubkey();
     auto ec = build_stub_certificate(ec_key, nullptr, at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1));
-    HashedId8 ec_id = ec.calculate_hashed_id8(*cfg.crypto);
+    HashedId8 ec_id = ec.calculate_digest(*cfg.crypto).value();
     cfg.enrolment_credentials->store(ec);
     station().set_ec_identifier(ec_id);
 

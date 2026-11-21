@@ -64,7 +64,7 @@ void print_station_summary(Context& ctx)
 void set_root_ca(Context& ctx)
 {
     if (auto cert = ctx.cfg.root_ca->fetch(ctx.root_ca)) {
-        if (is_root_ca(*cert)) {
+        if (cert->role() == CertificateRole::RootCa) {
             ctx.cfg.station->set_root_ca(ctx.root_ca);
             std::cout << "Found Root CA certificate in cache.\n";
         } else {

@@ -6,6 +6,8 @@
 
 #include "asn1.hpp"
 #include "certificate.hpp"
+#include "encrypted_data.hpp"
+#include "hashed_id8.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
 #include <vanetza/security/ecies.hpp>
@@ -42,7 +44,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
         throw std::runtime_error("data is not addressed to a single certificate");
     }
     const auto& recipient = recipients.list.array[0]->choice.certRecipInfo;
-    if (!(recipient.recipientId == recipient_certificate.calculate_hashed_id8(crypto).octets)) {
+    if (recipient.recipientId != recipient_certificate.calculate_digest(crypto)) {
         throw std::runtime_error("data is addressed to another certificate");
     }
 
@@ -71,7 +73,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
     const ByteBuffer shared_secret = ecdh_shared_secret(recipient_key, ephemeral);
 
     // encrypting an all-zero key reveals the key encryption mask
-    const Sha256Hash info = calculate_sha256_hash(crypto, recipient_certificate);
+    const Sha256Hash info = calculate_recipient_hash(crypto, recipient_certificate).value();
     const EncryptedSymmetricKey mask =
         security::encrypt_key(crypto, ephemeral, create_byte_view(shared_secret), security::Aes128Key {}, info).value();
     if (encrypted_key->c.size != mask.wrapped_key.size()) {

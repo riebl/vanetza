@@ -194,7 +194,7 @@ TEST_F(CertificateTrustListTest, processor_records_root_ca_from_tlm_ctl)
     // The RCA's HashedId8 is computed from the cert itself (not the issuer).
     // Locate it via the same path the processor uses internally.
     Certificate stub = build_stub_certificate(rca_key);
-    HashedId8 rca_hid = stub.calculate_hashed_id8(*m_crypto);
+    HashedId8 rca_hid = stub.calculate_digest(*m_crypto).value();
 
     EXPECT_TRUE(processor.get_root_ca(rca_hid));
 }
@@ -209,7 +209,7 @@ TEST_F(CertificateTrustListTest, processor_records_tlm_from_tlm_ctl)
     processor.process(ectl);
 
     Certificate stub = build_stub_certificate(tlm_key);
-    HashedId8 tlm_hid = stub.calculate_hashed_id8(*m_crypto);
+    HashedId8 tlm_hid = stub.calculate_digest(*m_crypto).value();
 
     EXPECT_TRUE(processor.get_trust_list_manager(tlm_hid));
 }
@@ -221,7 +221,7 @@ TEST_F(CertificateTrustListTest, full_tlm_ctl_clears_prior_root_cas)
     PublicKey rca_b_key = compress(test_public_key(KeyType::NistP256, 1));
 
     Certificate rca_a_stub = build_stub_certificate(rca_a_key);
-    HashedId8 rca_a_hid = rca_a_stub.calculate_hashed_id8(*m_crypto);
+    HashedId8 rca_a_hid = rca_a_stub.calculate_digest(*m_crypto).value();
 
     auto first = TestTlmCtlBuilder(tlm_issuer, true, 1).add_root_ca(rca_a_key).build();
     auto second = TestTlmCtlBuilder(tlm_issuer, true, 2).add_root_ca(rca_b_key).build();
@@ -240,7 +240,7 @@ TEST_F(CertificateTrustListTest, delta_tlm_ctl_can_delete_root_ca)
     HashedId8 tlm_issuer = make_id(0xCD);
     PublicKey rca_key = compress(test_public_key(KeyType::NistP256, 0));
     Certificate rca_stub = build_stub_certificate(rca_key);
-    HashedId8 rca_hid = rca_stub.calculate_hashed_id8(*m_crypto);
+    HashedId8 rca_hid = rca_stub.calculate_digest(*m_crypto).value();
 
     auto full = TestTlmCtlBuilder(tlm_issuer, true, 1).add_root_ca(rca_key).build();
     auto delta = TestTlmCtlBuilder(tlm_issuer, false, 2).delete_cert(rca_hid).build();

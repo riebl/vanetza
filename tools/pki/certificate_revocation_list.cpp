@@ -57,7 +57,7 @@ boost::optional<HashedId8> CertificateRevocationList::get_hashed_id8(CryptoProvi
             case Vanetza_Security2_SignerIdentifier_PR_certificate: {
                 const Vanetza_Security2_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
                 if (certs.list.count == 1 && certs.list.array[0]) {
-                    return calculate_hashed_id8(crypto, *certs.list.array[0]);
+                    return security::v3::calculate_digest(crypto, *certs.list.array[0]);
                 }
             } break;
             default:

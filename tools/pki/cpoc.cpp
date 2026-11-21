@@ -51,7 +51,7 @@ Certificate fetch_tlm_certificate(const std::string& base_url, const HashedId8* 
         throw HttpException("did not receive bytes from CPOC when fetching TLM certificate");
     } else {
         Certificate cert;
-        if (!cert.decode(response.body())) {
+        if (!cert.decode(response.body().data(), response.body().size())) {
             throw DecodingFailure("decoding received TLM certificate failed");
         } else {
             return cert;
@@ -67,7 +67,7 @@ boost::optional<std::tuple<Certificate, HashedId8>> lookup_default_tlm_certifica
 
     for (const HashedId8& hid8 : storage.list()) {
         boost::optional<Certificate> candidate = storage.fetch(hid8);
-        if (candidate && is_currently_valid(*candidate, now)) {
+        if (candidate && candidate->valid_at_timepoint(now)) {
             if (!match) {
                 match = std::make_tuple(*candidate, hid8);
             } else if (std::get<0>(*match).valid_since() < candidate->valid_since()) {
@@ -89,7 +89,7 @@ void list_tlm(Context& context)
             std::cout << "- " << hexstring(hid8) << "\n";
             continue;
         }
-        const std::string name = cert->get_name();
+        const std::string name = cert->name();
         std::cout << "- " << (name.empty() ? hexstring(hid8) : name + " (" + hexstring(hid8) + ")") << "\n";
         const char* status = "valid";
         if (now < cert->valid_since()) {
@@ -105,11 +105,15 @@ void list_tlm(Context& context)
 void fetch_tlm(Context& context, const HashedId8* id, bool dry_run)
 {
     Certificate tlm = fetch_tlm_certificate(context.cpoc_url, id);
-    const HashedId8 tlm_hid8 = tlm.calculate_hashed_id8(*context.cfg.crypto);
+    const boost::optional<HashedId8> tlm_digest = tlm.calculate_digest(*context.cfg.crypto);
+    if (!tlm_digest) {
+        throw DecodingFailure("cannot calculate digest of fetched TLM certificate");
+    }
+    const HashedId8 tlm_hid8 = *tlm_digest;
     if (id && *id != tlm_hid8) {
         throw VerificationFailure("fetched TLM certificate's HashedId8 does not match requested HashedId8");
     }
-    const std::string name = tlm.get_name();
+    const std::string name = tlm.name();
     const std::string hex_hid8 = hexstring(tlm_hid8);
     if (dry_run) {
         std::cout << "CPOC can provide TLM certificate "
@@ -203,7 +207,9 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
         void add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca) override
         {
             Certificate root_ca { rca.selfsignedRootCa };
-            certificates->store(root_ca);
+            if (!certificates->store(root_ca)) {
+                std::cerr << "warning: cannot store Root CA certificate lacking a digest\n";
+            }
         }
 
         std::shared_ptr<CertificateStorage> certificates;
@@ -224,14 +230,15 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
     } else if (const Vanetza_Security2_SignedData_t* sdata = get_signed_data(tlm_message.raw())) {
         const Vanetza_Security2_EtsiTs103097Certificate_t* ectl_certificate = nullptr;
         if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_digest) {
-            if (sdata->signer.choice.digest != tlm_hid8.octets) {
+            if (sdata->signer.choice.digest != tlm_hid8) {
                 throw VerificationFailure("expected a different HashedId8 digest in response message");
             }
         } else if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_certificate) {
             const Vanetza_Security2_SequenceOfCertificate& certlist = sdata->signer.choice.certificate;
             if (certlist.list.count >= 1) {
                 ectl_certificate = certlist.list.array[0];
-                HashedId8 cert_hid8 = calculate_hashed_id8(*context.cfg.crypto, *ectl_certificate);
+                boost::optional<HashedId8> cert_hid8 =
+                    security::v3::calculate_digest(*context.cfg.crypto, *ectl_certificate);
                 if (cert_hid8 != tlm_hid8) {
                     throw VerificationFailure("signing certificate's digest does not match requested HashedId8");
                 }
@@ -253,7 +260,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
             }
         }
 
-        if (!validate(*context.cfg.crypto, *sdata, stored_tlm->raw())) {
+        if (!validate(*context.cfg.crypto, *sdata, *stored_tlm->content())) {
             throw VerificationFailure("signature verification of ECTL failed");
         }
 

@@ -19,7 +19,6 @@ add_library(pki_library STATIC
     at_request.cpp
     at_response.cpp
     authorization.cpp
-    certificate.cpp
     certificate_filesystem_storage.cpp
     certificate_revocation_list.cpp
     certificate_trust_list.cpp

@@ -100,25 +100,29 @@ ByteBuffer build_signed_enrolment_request(
 EncryptedRequest build_enrolment_request(SecurityModule& security, CryptoProvider& crypto,
     const EnrolmentRequestParameters& params, const Certificate& ea_certificate)
 {
-    boost::optional<PublicKey> ea_enckey = ea_certificate.get_encryption_key();
+    boost::optional<PublicKey> ea_enckey = ea_certificate.get_public_encryption_key();
     if (!ea_enckey) {
         throw DecodingFailure("EnrolmentRequest: EA certificate has no encryption key");
     }
 
     ByteBuffer signed_request = build_signed_enrolment_request(security, crypto, params);
 
-    Sha256Hash ea_cert_sha256 = calculate_sha256_hash(crypto, ea_certificate);
+    boost::optional<Sha256Hash> ea_cert_sha256 = calculate_recipient_hash(crypto, ea_certificate);
+    boost::optional<HashedId8> ea_hid8 = ea_certificate.calculate_digest(crypto);
+    if (!ea_cert_sha256 || !ea_hid8) {
+        throw DecodingFailure("EnrolmentRequest: EA certificate has no canonical encoding");
+    }
     expected<security::Aes128Key> key = security.generate_aes_key();
     if (!key) {
         throw std::runtime_error("AES key generation failed: " + key.error().message());
     }
-    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*ea_enckey, *key, ea_cert_sha256);
+    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*ea_enckey, *key, *ea_cert_sha256);
     if (!encrypted_key) {
         throw std::runtime_error("key encryption failed: " + encrypted_key.error().message());
     }
     EncryptedRequest request { EncryptedData {}, *key };
     request.message.generate_ciphertext(crypto, request.key, signed_request);
-    request.message.add_recipient_info(ea_certificate.calculate_hashed_id8(crypto), *encrypted_key);
+    request.message.add_recipient_info(*ea_hid8, *encrypted_key);
 
     return request;
 }

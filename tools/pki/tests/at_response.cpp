@@ -80,7 +80,7 @@ struct AtResponseBuilder
         sd.hashId = Vanetza_Security2_HashAlgorithm_sha256;
 
         sd.signer.present = Vanetza_Security2_SignerIdentifier_PR_digest;
-        HashedId8 aa_hid8 = signer_digest_override.value_or(aa_cert->calculate_hashed_id8(*crypto));
+        HashedId8 aa_hid8 = signer_digest_override.value_or(aa_cert->calculate_digest(*crypto).value());
         OCTET_STRING_fromBuf(&sd.signer.choice.digest, reinterpret_cast<const char*>(aa_hid8.octets.data()), 8);
 
         sd.tbsData = asn1::allocate<Vanetza_Security2_ToBeSignedData_t>();
@@ -96,7 +96,7 @@ struct AtResponseBuilder
         sdp->data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
         copy(inner_encoded, sdp->data->content->choice.unsecuredData);
 
-        Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, &aa_cert->raw());
+        Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, aa_cert->content()).value();
         auto signature = security->sign(ByteBuffer { digest.octets.begin(), digest.octets.end() }, *aa_signing_key);
         EXPECT_TRUE(static_cast<bool>(signature));
 

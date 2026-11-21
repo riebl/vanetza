@@ -150,5 +150,14 @@ ByteBuffer EncryptedData::decrypt(CryptoProvider& crypto, const security::Aes128
     return std::move(*plaintext);
 }
 
+boost::optional<Sha256Hash> calculate_recipient_hash(CryptoProvider& crypto, const Certificate& recipient)
+{
+    const boost::optional<ByteBuffer> encoded = recipient.encode_canonical();
+    if (!encoded) {
+        return boost::none;
+    }
+    return crypto.calculate_sha256_hash(encoded->data(), encoded->size());
+}
+
 } // namespace pki
 } // namespace vanetza

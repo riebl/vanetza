@@ -179,7 +179,7 @@ boost::optional<HashedId8> CertificateTrustList::get_hashed_id8(CryptoProvider& 
             case Vanetza_Security2_SignerIdentifier_PR_certificate: {
                 const Vanetza_Security2_SequenceOfCertificate_t& certs = signed_data->signer.choice.certificate;
                 if (certs.list.count == 1 && certs.list.array[0]) {
-                    return calculate_hashed_id8(crypto, *certs.list.array[0]);
+                    return security::v3::calculate_digest(crypto, *certs.list.array[0]);
                 }
             } break;
             default:
@@ -288,9 +288,12 @@ void CertificateTrustListProcessor::add_root_ca(const Vanetza_Security2_RootCaEn
     // The RCA's self-signed certificate is the trust anchor; key by its own HashedId8.
     // The optional successorTo backlink (TS 102 941 v1.4.1 §6.3.4) is informational and
     // ignored here — see [[gap-link-certificates]] for the rollover mechanism.
+    // an RCA without digest cannot be referenced, thus it is not trusted
     Certificate cert(rca.selfsignedRootCa);
-    HashedId8 hid = cert.calculate_hashed_id8(*m_crypto);
-    m_root_cas.insert_or_assign(hid, std::move(cert));
+    boost::optional<HashedId8> hid = cert.calculate_digest(*m_crypto);
+    if (hid) {
+        m_root_cas.insert_or_assign(*hid, std::move(cert));
+    }
 }
 
 void CertificateTrustListProcessor::add_authorization_authority(const Vanetza_Security2_AaEntry_t& entry,
@@ -331,8 +334,10 @@ void CertificateTrustListProcessor::add_trust_list_manager(const Vanetza_Securit
 {
     // CPOC access point (tlm.accessPoint) not tracked here; add a parallel map if callers need it.
     Certificate cert(tlm.selfSignedTLMCertificate);
-    HashedId8 hid = cert.calculate_hashed_id8(*m_crypto);
-    m_trust_list_managers.insert_or_assign(hid, std::move(cert));
+    boost::optional<HashedId8> hid = cert.calculate_digest(*m_crypto);
+    if (hid) {
+        m_trust_list_managers.insert_or_assign(*hid, std::move(cert));
+    }
 }
 
 void CertificateTrustListProcessor::remove_certificate(const Vanetza_Security2_HashedId8_t& id)
@@ -411,8 +416,9 @@ namespace
 
 std::string build_ctl_name(CryptoProvider& crypto, const Vanetza_Security2_EtsiTs103097Certificate_t& cert)
 {
-    auto name = get_name(cert);
-    auto hid8 = hexstring(calculate_hashed_id8(crypto, cert));
+    auto name = security::v3::get_name(cert);
+    auto digest = security::v3::calculate_digest(crypto, cert);
+    auto hid8 = digest ? hexstring(*digest) : std::string { "unknown" };
     if (name.empty()) {
         return "<HashedId8:" + hid8 + ">";
     } else {
@@ -425,9 +431,8 @@ std::string build_ctl_name(CryptoProvider& crypto, const Vanetza_Security2_EtsiT
 void CtlListingVisitor::add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca)
 {
     std::cout << "- Root CA: " << build_ctl_name(m_crypto, rca.selfsignedRootCa) << "\n";
-    Certificate root_ca_cert { rca.selfsignedRootCa };
-    std::cout << "|-> valid: from " << Clock::at(root_ca_cert.valid_since()) << " until "
-              << Clock::at(root_ca_cert.valid_until()) << "\n";
+    std::cout << "|-> valid: from " << Clock::at(security::v3::valid_since(rca.selfsignedRootCa)) << " until "
+              << Clock::at(security::v3::valid_until(rca.selfsignedRootCa)) << "\n";
 }
 
 void CtlListingVisitor::add_trust_list_manager(const Vanetza_Security2_TlmEntry_t& tlm)
@@ -497,7 +502,7 @@ EnrolmentAuthority require_enrolment_authority(const CertificateTrustListProcess
     if (!maybe_ea) {
         throw UsageError("no Enrolment Authority is known for the current Root CA", "fetch a fresh CTL");
     }
-    if (!maybe_ea->certificate.get_encryption_key()) {
+    if (!maybe_ea->certificate.get_public_encryption_key()) {
         throw DecodingFailure("missing encryption key in EA certificate");
     }
     return std::move(*maybe_ea);
@@ -510,7 +515,7 @@ AuthorizationAuthority require_authorization_authority(const CertificateTrustLis
     if (!maybe_aa) {
         throw UsageError("no Authorization Authority is known for the current Root CA", "fetch a fresh CTL");
     }
-    if (!maybe_aa->certificate.get_encryption_key()) {
+    if (!maybe_aa->certificate.get_public_encryption_key()) {
         throw DecodingFailure("missing encryption key in AA certificate");
     }
     return std::move(*maybe_aa);

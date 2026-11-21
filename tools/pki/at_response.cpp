@@ -28,11 +28,11 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
     const Vanetza_Security2_SignedData_t& sd = *outer->content->choice.signedData;
 
     // Per TS 102 941 §6.2.3.3.2 the AA signs with signer = digest(AA cert).
-    const HashedId8 aa_hid8 = aa_certificate.calculate_hashed_id8(crypto);
+    const boost::optional<HashedId8> aa_hid8 = aa_certificate.calculate_digest(crypto);
     if (sd.signer.present != Vanetza_Security2_SignerIdentifier_PR_digest) {
         throw DecodingFailure("authorization response must have signer = digest");
     }
-    if (sd.signer.choice.digest != aa_hid8.octets) {
+    if (sd.signer.choice.digest != aa_hid8) {
         throw VerificationFailure("authorization response signer digest does not match AA certificate");
     }
 
@@ -40,7 +40,7 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
         throw DecodingFailure("authorization response PSID is not SCR");
     }
 
-    if (!validate(crypto, sd, aa_certificate.raw())) {
+    if (!validate(crypto, sd, *aa_certificate)) {
         throw VerificationFailure("authorization response signature does not verify against AA certificate");
     }
 
