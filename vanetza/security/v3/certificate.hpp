@@ -186,6 +186,9 @@ public:
      */
     boost::optional<Certificate> canonicalize() const;
 
+    // COER encoding of canonical form, none if it cannot be encoded
+    boost::optional<ByteBuffer> encode_canonical() const;
+
     /**
      * Encode certificate.
      * \return encoded certificate
@@ -267,6 +270,9 @@ bool is_canonical(const asn1::EtsiTs103097Certificate& cert);
  * \return canonical certificate (or none if conversion failed)
  */
 boost::optional<Certificate> canonicalize(const asn1::EtsiTs103097Certificate& cert); 
+
+// COER encoding of certificate's canonical form (IEEE 1609.2 clause 6.4.3), none if it cannot be encoded
+boost::optional<ByteBuffer> encode_canonical(const asn1::EtsiTs103097Certificate& cert);
 
 /**
  * Check if certificate is valid at given time point

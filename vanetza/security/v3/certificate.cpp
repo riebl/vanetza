@@ -425,6 +425,11 @@ boost::optional<Certificate> CertificateView::canonicalize() const
     return m_cert ? v3::canonicalize(*m_cert) : boost::none;
 }
 
+boost::optional<ByteBuffer> CertificateView::encode_canonical() const
+{
+    return m_cert ? v3::encode_canonical(*m_cert) : boost::none;
+}
+
 static boost::optional<Certificate> canonicalize(Certificate&& canonical)
 {
     bool success = true;
@@ -502,7 +507,6 @@ boost::optional<ByteBuffer> encode_for_digest(const asn1::EtsiTs103097Certificat
     }
 }
 
-// encoding of a certificate's canonical form for its digest, none if it cannot be encoded
 boost::optional<ByteBuffer> encode_canonical(const asn1::EtsiTs103097Certificate& cert)
 {
     if (is_canonical(cert)) {
