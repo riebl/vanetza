@@ -47,28 +47,18 @@ HashedId3 truncate(const HashedId8& in)
     return out;
 }
 
-HashedId8 create_hashed_id8(const Sha256Digest& digest)
-{
-    HashedId8 hashed;
-    std::copy(digest.end() - hashed.octets.size(), digest.end(), hashed.octets.data());
-    return hashed;
-}
-
-HashedId8 create_hashed_id8(const Sha384Digest& digest)
-{
-    HashedId8 hashed;
-    std::copy(digest.end() - hashed.octets.size(), digest.end(), hashed.octets.data());
-    return hashed;
-}
-
 HashedId8 create_hashed_id8(const Sha256Hash& hash)
 {
-    return create_hashed_id8(hash.octets);
+    HashedId8 hashed;
+    std::copy(hash.octets.end() - hashed.octets.size(), hash.octets.end(), hashed.octets.data());
+    return hashed;
 }
 
 HashedId8 create_hashed_id8(const Sha384Hash& hash)
 {
-    return create_hashed_id8(hash.octets);
+    HashedId8 hashed;
+    std::copy(hash.octets.end() - hashed.octets.size(), hash.octets.end(), hashed.octets.data());
+    return hashed;
 }
 
 std::string to_string(const vanetza::security::HashedId3& digest)

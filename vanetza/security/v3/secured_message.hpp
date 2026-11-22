@@ -76,7 +76,7 @@ struct SecuredMessage : public asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>
     void set_generation_time(Time64 time);
     void set_generation_location(const asn1::ThreeDLocation& location);
     void set_payload(const ByteBuffer& payload);
-    void set_external_payload_hash(const Sha256Digest& hash);
+    void set_external_payload_hash(const Sha256Hash& hash);
     void set_hash_id(HashAlgorithm);
     void set_signature(const Signature& signature);
     std::list<HashedId3> get_inline_p2pcd_request() const;

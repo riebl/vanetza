@@ -380,13 +380,13 @@ void SecuredMessage::set_payload(const ByteBuffer& payload)
     }
 }
 
-void SecuredMessage::set_external_payload_hash(const Sha256Digest& hash)
+void SecuredMessage::set_external_payload_hash(const Sha256Hash& hash)
 {
     assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData);
     asn1::HashedData* hashed_data = m_struct->content->choice.signedData->tbsData->payload->extDataHash;
     asn1::reset(hashed_data);
     hashed_data->present = Vanetza_Security2_HashedData_PR_sha256HashedData;
-    OCTET_STRING_fromBuf(&hashed_data->choice.sha256HashedData, reinterpret_cast<const char*>(hash.data()), hash.size());
+    OCTET_STRING_fromBuf(&hashed_data->choice.sha256HashedData, reinterpret_cast<const char*>(hash.octets.data()), hash.octets.size());
 }
 
 HashAlgorithm SecuredMessage::hash_id() const
@@ -518,7 +518,7 @@ bool SecuredMessage::check_psk_match(const std::array<uint8_t, 16>& psk) const
 
     // Wrap the given PSK into a PSKRecipientInfo_t to calculate the HashedId8
     ByteBuffer bytes = encode_symmetric_key(psk.data(), psk.size());
-    Sha256Digest psk_digest = calculate_sha256_digest(bytes.data(), bytes.size());
+    Sha256Hash psk_digest = calculate_sha256_digest(bytes.data(), bytes.size());
     HashedId8 psk_id = create_hashed_id8(psk_digest);
 
     // Check every RecipientInfo for a PSKRecipientInfo with matching PSK
