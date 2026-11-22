@@ -10,6 +10,7 @@
 #include "exception.hpp"
 #include "hexstring.hpp"
 #include "http.hpp"
+#include "key_names.hpp"
 #include "prune_command.hpp"
 #include "psid_ssp.hpp"
 #include "response_codes.hpp"

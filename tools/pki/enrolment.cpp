@@ -11,6 +11,7 @@
 #include "hex_string_validator.hpp"
 #include "hexstring.hpp"
 #include "http.hpp"
+#include "key_names.hpp"
 #include "response_codes.hpp"
 #include "time.hpp"
 #include "validation.hpp"

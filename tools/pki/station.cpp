@@ -3,6 +3,7 @@
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "hashed_id8_validator.hpp"
+#include "key_names.hpp"
 #include "keys.hpp"
 #include <vanetza/security/public_key.hpp>
 #include <functional>

@@ -7,8 +7,6 @@
 #include <vanetza/security/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/security/signature.hpp>
-#include <map>
-#include <string>
 
 // forward declarations
 struct Vanetza_Security2_Signature;
@@ -29,13 +27,6 @@ using security::PublicKey;
 using security::Signature;
 
 Signature make_signature(const struct Vanetza_Security2_Signature&);
-
-
-/// Supported key types by their names, e.g. for command line options
-const std::map<std::string, KeyType>& key_types_by_name();
-
-/// Name of key type as in key_types_by_name(), "Unspecified" for others
-std::string key_type_name(KeyType);
 
 /**
  * Populate an ASN.1 PublicVerificationKey CHOICE from a PublicKey.

@@ -63,28 +63,6 @@ public:
 };
 
 /**
- * \brief Prints CTL entries to stdout as a human-readable tree.
- *
- * Works for both RCA CTLs (visit_rca_ctl) and TLM CTLs/ECTLs (visit_tlm_ctl).
- */ 
-class CtlListingVisitor : public CtlVisitor
-{
-public:
-    explicit CtlListingVisitor(CryptoProvider& crypto) : m_crypto(crypto)
-    {
-    }
-
-    void add_root_ca(const Vanetza_Security2_RootCaEntry_t&) override;
-    void add_trust_list_manager(const Vanetza_Security2_TlmEntry_t&) override;
-    void add_distribution_centre(const Vanetza_Security2_DcEntry_t&) override;
-    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&) override;
-    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&) override;
-
-private:
-    CryptoProvider& m_crypto;
-};
-
-/**
  * \brief Exports the AA/EA certificates embedded in an RCA CTL to standalone storage.
  *
  * Run after a CTL has been validated and stored so downstream consumers (e.g. a
@@ -155,8 +133,6 @@ public:
 
     // Same as visit_tlm_ctl but for RCA certificate trust lists.
     std::error_code visit_rca_ctl(CtlVisitor&) const;
-
-    void print() const;
 
     const Vanetza_Security2_EtsiTs103097Data_t& raw() const
     {

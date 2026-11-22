@@ -13,16 +13,6 @@ namespace vanetza
 namespace security
 {
 
-// command line parsing: CLI11 finds lexical_cast by argument-dependent lookup only
-inline bool lexical_cast(const std::string& input, HashedId8& output)
-{
-    const auto parsed = HashedId8::from_hexstring(input);
-    if (parsed) {
-        output = *parsed;
-    }
-    return parsed.has_value();
-}
-
 // ASN.1 HashedId8 equals only a HashedId8 of identical octets, never a missing one
 inline bool operator==(const Vanetza_Security2_HashedId8_t& asn, const HashedId8& id)
 {

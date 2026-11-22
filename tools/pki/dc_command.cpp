@@ -1,5 +1,6 @@
 #include "dc_command.hpp"
 #include "certificate_trust_list.hpp"
+#include "ctl_listing.hpp"
 #include "distribution_centre.hpp"
 #include "exception.hpp"
 #include "hashed_id8_validator.hpp"

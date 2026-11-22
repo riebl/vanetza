@@ -2,6 +2,7 @@
 #include "asn1.hpp"
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
+#include "key_names.hpp"
 #include "test_security.hpp"
 #include "stub_certificate.hpp"
 #include "test_keys.hpp"

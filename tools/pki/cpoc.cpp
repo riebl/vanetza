@@ -3,6 +3,7 @@
 #include "certificate.hpp"
 #include "certificate_storage.hpp"
 #include "certificate_trust_list.hpp"
+#include "ctl_listing.hpp"
 #include "error.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"

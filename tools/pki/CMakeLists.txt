@@ -22,6 +22,7 @@ add_library(pki_library STATIC
     certificate_filesystem_storage.cpp
     certificate_revocation_list.cpp
     certificate_trust_list.cpp
+    ctl_listing.cpp
     config.cpp
     credential_filesystem_storage.cpp
     crl_store.cpp
@@ -35,6 +36,7 @@ add_library(pki_library STATIC
     http.cpp
     canonical_key.cpp
     key_command.cpp
+    key_names.cpp
     keys.cpp
     prune_command.cpp
     psid_ssp.cpp
