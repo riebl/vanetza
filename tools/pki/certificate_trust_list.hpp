@@ -1,13 +1,13 @@
 #pragma once
 
-#include "certificate.hpp"
 #include "hashed_id8.hpp"
-#include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/security_profile.hpp>
-#include <vanetza/common/expected.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(CtlCommand.h)
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_TlmCertificateTrustListMessage.h)
+#include <vanetza/common/expected.hpp>
+#include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/v3/certificate.hpp>
 #include <boost/optional/optional.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -73,7 +73,7 @@ class CertificateExportVisitor : public CtlVisitor
 {
 public:
     // called for each AA or EA certificate that cannot be exported
-    using Failure = std::function<void(CertificateRole, const std::error_code&)>;
+    using Failure = std::function<void(security::CertificateRole, const std::error_code&)>;
 
     CertificateExportVisitor(std::shared_ptr<CertificateStorage> aa, std::shared_ptr<CertificateStorage> ea,
         Failure on_failure = nullptr);
@@ -86,7 +86,7 @@ public:
 
 private:
     // true if certificate has been exported, failures are reported to on_failure
-    bool store(CertificateStorage&, CertificateRole, const Vanetza_Security2_EtsiTs103097Certificate_t&);
+    bool store(CertificateStorage&, security::CertificateRole, const Vanetza_Security2_EtsiTs103097Certificate_t&);
 
     std::shared_ptr<CertificateStorage> m_aa;
     std::shared_ptr<CertificateStorage> m_ea;
@@ -111,7 +111,7 @@ public:
      */
     static expected<CertificateTrustList> from_file(const std::filesystem::path&);
 
-    boost::optional<HashedId8> get_hashed_id8(CryptoProvider&) const;
+    boost::optional<security::HashedId8> get_hashed_id8(security::CryptoProvider&) const;
 
     /**
      * Per TS 102 941 v1.4.1 §6.3.4: full CTL carries the complete trust state
@@ -145,14 +145,14 @@ private:
 
 struct EnrolmentAuthority
 {
-    Certificate certificate;
+    security::v3::Certificate certificate;
     std::string aa_access_point;
     std::string its_access_point;
 };
 
 struct AuthorizationAuthority
 {
-    Certificate certificate;
+    security::v3::Certificate certificate;
     std::string access_point;
 };
 
@@ -168,23 +168,23 @@ struct AuthorizationAuthority
 class CertificateTrustListProcessor
 {
 public:
-    explicit CertificateTrustListProcessor(std::shared_ptr<CryptoProvider>);
+    explicit CertificateTrustListProcessor(std::shared_ptr<security::CryptoProvider>);
     void process(const CertificateTrustList&);
 
-    boost::optional<EnrolmentAuthority> get_enrolment_authority(const HashedId8&) const;
-    boost::optional<AuthorizationAuthority> get_authorization_authority(const HashedId8&) const;
-    boost::optional<Certificate> get_root_ca(const HashedId8&) const;
-    boost::optional<Certificate> get_trust_list_manager(const HashedId8&) const;
-    boost::optional<std::string> get_distribution_centre(const HashedId8&) const;
+    boost::optional<EnrolmentAuthority> get_enrolment_authority(const security::HashedId8&) const;
+    boost::optional<AuthorizationAuthority> get_authorization_authority(const security::HashedId8&) const;
+    boost::optional<security::v3::Certificate> get_root_ca(const security::HashedId8&) const;
+    boost::optional<security::v3::Certificate> get_trust_list_manager(const security::HashedId8&) const;
+    boost::optional<std::string> get_distribution_centre(const security::HashedId8&) const;
 
 protected:
-    void process(const Vanetza_Security2_CtlCommand_t&, const HashedId8& ctl_signer);
-    void add(const Vanetza_Security2_CtlEntry_t&, const HashedId8& ctl_signer);
+    void process(const Vanetza_Security2_CtlCommand_t&, const security::HashedId8& ctl_signer);
+    void add(const Vanetza_Security2_CtlEntry_t&, const security::HashedId8& ctl_signer);
     void remove(const Vanetza_Security2_CtlDelete_t&);
 
     void add_root_ca(const Vanetza_Security2_RootCaEntry_t&);
-    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&, const HashedId8& ctl_signer); // signer = issuing RCA, key for AA map
-    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&, const HashedId8& ctl_signer); // signer = issuing RCA, key for EA map
+    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&, const security::HashedId8& ctl_signer); // signer = issuing RCA, key for AA map
+    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&, const security::HashedId8& ctl_signer); // signer = issuing RCA, key for EA map
     void add_distribution_centre(const Vanetza_Security2_DcEntry_t&);
     void add_trust_list_manager(const Vanetza_Security2_TlmEntry_t&);
 
@@ -192,12 +192,12 @@ protected:
     void remove_dc(const Vanetza_Security2_Url_t&);
 
 private:
-    std::shared_ptr<CryptoProvider> m_crypto;
-    std::map<HashedId8, EnrolmentAuthority> m_enrolment_authorities;
-    std::map<HashedId8, AuthorizationAuthority> m_authorization_authorities;
-    std::map<HashedId8, std::string> m_distribution_centres;
-    std::map<HashedId8, Certificate> m_root_cas;
-    std::map<HashedId8, Certificate> m_trust_list_managers;
+    std::shared_ptr<security::CryptoProvider> m_crypto;
+    std::map<security::HashedId8, EnrolmentAuthority> m_enrolment_authorities;
+    std::map<security::HashedId8, AuthorizationAuthority> m_authorization_authorities;
+    std::map<security::HashedId8, std::string> m_distribution_centres;
+    std::map<security::HashedId8, security::v3::Certificate> m_root_cas;
+    std::map<security::HashedId8, security::v3::Certificate> m_trust_list_managers;
 };
 
 /**
@@ -206,7 +206,7 @@ private:
  * \return processor or error, e.g. Error::NoTrustList if no CTL is stored for `root_ca`
  */
 expected<CertificateTrustListProcessor> process_stored_ctl(const TrustListStorage& trust_lists,
-    std::shared_ptr<CryptoProvider> crypto, const HashedId8& root_ca);
+    std::shared_ptr<security::CryptoProvider> crypto, const security::HashedId8& root_ca);
 
 /**
  * Require the EA/AA for `root_ca` to be listed and carry an encryption key.
@@ -215,9 +215,9 @@ expected<CertificateTrustListProcessor> process_stored_ctl(const TrustListStorag
  *         or Error::MissingEncryptionKey
  */
 expected<EnrolmentAuthority> require_enrolment_authority(const CertificateTrustListProcessor&,
-    const HashedId8& root_ca);
+    const security::HashedId8& root_ca);
 expected<AuthorizationAuthority> require_authorization_authority(const CertificateTrustListProcessor&,
-    const HashedId8& root_ca);
+    const security::HashedId8& root_ca);
 
 } // namespace pki
 } // namespace vanetza

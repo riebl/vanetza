@@ -4,6 +4,7 @@
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
+#include "sha.hpp"
 #include "time.hpp"
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>

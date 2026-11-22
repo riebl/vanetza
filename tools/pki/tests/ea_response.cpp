@@ -3,6 +3,7 @@
 #include "certificate.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
+#include "sha.hpp"
 #include "test_keys.hpp"
 #include "test_security.hpp"
 #include "stub_certificate.hpp"

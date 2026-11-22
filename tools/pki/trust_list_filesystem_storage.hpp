@@ -1,8 +1,8 @@
 #pragma once
 
-#include "security_module.hpp"
 #include "trust_list_storage.hpp"
 #include <vanetza/common/expected.hpp>
+#include <vanetza/security/crypto_provider.hpp>
 #include <filesystem>
 
 namespace vanetza
@@ -14,18 +14,18 @@ class TrustListFilesystemStorage : public TrustListStorage
 {
 public:
     // storage in given directory, which is created if missing
-    static expected<TrustListFilesystemStorage> open(std::shared_ptr<CryptoProvider>, const std::filesystem::path&);
+    static expected<TrustListFilesystemStorage> open(std::shared_ptr<security::CryptoProvider>, const std::filesystem::path&);
 
     std::error_code store(const CertificateTrustList&) override;
-    expected<CertificateTrustList> fetch(const HashedId8&) const override;
+    expected<CertificateTrustList> fetch(const security::HashedId8&) const override;
 
 protected:
-    std::filesystem::path filename(const HashedId8&) const;
+    std::filesystem::path filename(const security::HashedId8&) const;
 
 private:
-    TrustListFilesystemStorage(std::shared_ptr<CryptoProvider>, const std::filesystem::path&);
+    TrustListFilesystemStorage(std::shared_ptr<security::CryptoProvider>, const std::filesystem::path&);
 
-    std::shared_ptr<CryptoProvider> m_crypto;
+    std::shared_ptr<security::CryptoProvider> m_crypto;
     std::filesystem::path m_root;
 };
 

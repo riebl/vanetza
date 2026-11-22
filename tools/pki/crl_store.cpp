@@ -3,7 +3,7 @@
 #include "error.hpp"
 #include "filesystem_storage.hpp"
 #include "hexstring.hpp"
-#include "security_module.hpp"
+#include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <system_error>
 
@@ -11,6 +11,9 @@ namespace vanetza
 {
 namespace pki
 {
+
+using security::CryptoProvider;
+using security::HashedId8;
 
 expected<CrlFilesystemStore> CrlFilesystemStore::open(std::shared_ptr<CryptoProvider> crypto,
     const std::filesystem::path& root)

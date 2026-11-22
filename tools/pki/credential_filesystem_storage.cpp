@@ -9,6 +9,10 @@ namespace vanetza
 namespace pki
 {
 
+using security::EcKeyPair;
+using security::PrivateKey;
+using security::PublicKey;
+
 namespace
 {
 

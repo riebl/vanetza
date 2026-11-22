@@ -26,14 +26,14 @@ using security::PrivateKey;
 using security::PublicKey;
 using security::Signature;
 
-Signature make_signature(const struct Vanetza_Security2_Signature&);
+security::Signature make_signature(const struct Vanetza_Security2_Signature&);
 
 /**
  * Populate an ASN.1 PublicVerificationKey CHOICE from a PublicKey.
  *
  * \return false for an unsupported key type or a malformed key
  */
-bool set_verification_key(struct Vanetza_Security2_PublicVerificationKey&, const PublicKey&);
+bool set_verification_key(struct Vanetza_Security2_PublicVerificationKey&, const security::PublicKey&);
 
 /**
  * Populate an ASN.1 PublicEncryptionKey from a PublicKey.
@@ -41,7 +41,7 @@ bool set_verification_key(struct Vanetza_Security2_PublicVerificationKey&, const
  *
  * \return false for an unsupported key type or a malformed key
  */
-bool set_encryption_key(struct Vanetza_Security2_PublicEncryptionKey&, const PublicKey&);
+bool set_encryption_key(struct Vanetza_Security2_PublicEncryptionKey&, const security::PublicKey&);
 
 } // namespace pki
 } // namespace vanetza

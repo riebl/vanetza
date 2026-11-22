@@ -1,10 +1,11 @@
 #include "validation.hpp"
-#include "certificate.hpp"
+#include "asn1.hpp"
 #include "hashed_id8.hpp"
 #include "keys.hpp"
-#include "security_module.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
+#include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/v3/certificate.hpp>
 #include <algorithm>
 #include <array>
 
@@ -12,6 +13,15 @@ namespace vanetza
 {
 namespace pki
 {
+
+using security::CryptoProvider;
+using security::HashAlgorithm;
+using security::HashedId8;
+using security::PublicKey;
+using security::Sha256Hash;
+using security::Sha384Hash;
+using security::Signature;
+using security::v3::Certificate;
 
 // anything but a valid signature leaves received data unverified, e.g. an unusable public key or a module failure
 static bool is_verified(const expected<bool>& verified)

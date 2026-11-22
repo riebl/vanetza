@@ -1,18 +1,23 @@
 #include "certificate_trust_list.hpp"
 #include "asn1.hpp"
-#include "certificate.hpp"
 #include "certificate_storage.hpp"
 #include "error.hpp"
 #include "filesystem_storage.hpp"
 #include "trust_list_storage.hpp"
 #include "validation.hpp"
 #include <vanetza/security/v3/asn1_conversions.hpp>
+#include <vanetza/security/v3/certificate.hpp>
 #include <system_error>
 
 namespace vanetza
 {
 namespace pki
 {
+
+using security::CertificateRole;
+using security::CryptoProvider;
+using security::HashedId8;
+using security::v3::Certificate;
 
 CertificateTrustList::CertificateTrustList() : m_asn1(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_TlmCertificateTrustListMessage)
 {
@@ -286,7 +291,7 @@ void CertificateTrustListProcessor::add_root_ca(const Vanetza_Security2_RootCaEn
     Certificate cert(rca.selfsignedRootCa);
     boost::optional<HashedId8> hid = cert.calculate_digest(*m_crypto);
     if (hid) {
-        m_root_cas.insert_or_assign(*hid, std::move(cert));
+        m_root_cas[*hid] = std::move(cert);
     }
 }
 
@@ -296,7 +301,7 @@ void CertificateTrustListProcessor::add_authorization_authority(const Vanetza_Se
     AuthorizationAuthority aa;
     aa.access_point.assign(reinterpret_cast<const char*>(entry.accessPoint.buf), entry.accessPoint.size);
     aa.certificate = Certificate(entry.aaCertificate);
-    m_authorization_authorities.insert_or_assign(ctl_signer, std::move(aa));
+    m_authorization_authorities[ctl_signer] = std::move(aa);
 }
 
 void CertificateTrustListProcessor::add_enrolment_authority(const Vanetza_Security2_EaEntry_t& entry,
@@ -309,7 +314,7 @@ void CertificateTrustListProcessor::add_enrolment_authority(const Vanetza_Securi
         ea.its_access_point.assign(buf, entry.itsAccessPoint->size);
     }
     ea.certificate = Certificate(entry.eaCertificate);
-    m_enrolment_authorities.insert_or_assign(ctl_signer, std::move(ea));
+    m_enrolment_authorities[ctl_signer] = std::move(ea);
 }
 
 void CertificateTrustListProcessor::add_distribution_centre(const Vanetza_Security2_DcEntry_t& dc)
@@ -320,7 +325,7 @@ void CertificateTrustListProcessor::add_distribution_centre(const Vanetza_Securi
         if (!cert) {
             continue;
         }
-        m_distribution_centres.insert_or_assign(security::create_hashed_id8(*cert), url);
+        m_distribution_centres[security::create_hashed_id8(*cert)] = url;
     }
 }
 
@@ -330,7 +335,7 @@ void CertificateTrustListProcessor::add_trust_list_manager(const Vanetza_Securit
     Certificate cert(tlm.selfSignedTLMCertificate);
     boost::optional<HashedId8> hid = cert.calculate_digest(*m_crypto);
     if (hid) {
-        m_trust_list_managers.insert_or_assign(*hid, std::move(cert));
+        m_trust_list_managers[*hid] = std::move(cert);
     }
 }
 

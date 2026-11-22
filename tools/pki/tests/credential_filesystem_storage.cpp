@@ -1,4 +1,5 @@
 #include "credential_filesystem_storage.hpp"
+#include "credential_storage.hpp"
 #include "keys.hpp"
 #include "test_keys.hpp"
 #include "unique_test_directory.hpp"

@@ -1,10 +1,11 @@
 #include "asn1.hpp"
 #include "error.hpp"
 #include "keys.hpp"
-#include "sha.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include <vanetza/asn1/support/OCTET_STRING.h>
+#include <vanetza/security/hash_algorithm.hpp>
+#include <vanetza/security/sha.hpp>
 #include <algorithm>
 #include <cassert>
 #include <climits>
@@ -15,6 +16,10 @@ namespace vanetza
 {
 namespace pki
 {
+
+using security::HashAlgorithm;
+using security::KeyCompression;
+using security::PublicKey;
 
 ByteBuffer copy(const OCTET_STRING_t& octets)
 {

@@ -1,11 +1,11 @@
 #pragma once
 
 #include "hashed_id8.hpp"
-#include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/security_profile.hpp>
-#include <vanetza/common/expected.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_CertificateRevocationListMessage.h)
+#include <vanetza/common/expected.hpp>
+#include <vanetza/security/crypto_provider.hpp>
 #include <boost/optional/optional.hpp>
 #include <filesystem>
 #include <string>
@@ -32,14 +32,14 @@ public:
      */
     static expected<CertificateRevocationList> from_file(const std::filesystem::path&);
 
-    boost::optional<HashedId8> get_hashed_id8(CryptoProvider&) const;
+    boost::optional<security::HashedId8> get_hashed_id8(security::CryptoProvider&) const;
 
     /**
      * Decode the signed payload and return the revoked HashedId8 entries.
      * An empty vector is valid: CRLs are reissued periodically even when
      * nothing is revoked. boost::none indicates a decode failure.
      */
-    boost::optional<std::vector<HashedId8>> revoked_entries() const;
+    boost::optional<std::vector<security::HashedId8>> revoked_entries() const;
 
     const Vanetza_Security2_EtsiTs103097Data_t& raw() const
     {

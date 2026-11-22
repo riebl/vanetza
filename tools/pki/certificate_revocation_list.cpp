@@ -1,18 +1,21 @@
 #include "certificate_revocation_list.hpp"
 #include "asn1.hpp"
-#include "certificate.hpp"
 #include "error.hpp"
 #include "filesystem_storage.hpp"
 #include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCrl.h)
 #include <vanetza/security/v3/asn1_conversions.hpp>
+#include <vanetza/security/v3/certificate.hpp>
 #include <system_error>
 
 namespace vanetza
 {
 namespace pki
 {
+
+using security::CryptoProvider;
+using security::HashedId8;
 
 CertificateRevocationList::CertificateRevocationList() :
     m_asn1(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_CertificateRevocationListMessage)

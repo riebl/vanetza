@@ -41,7 +41,7 @@ namespace pki
 
 using security::HashedId8;
 
-inline std::string hexstring(const HashedId8& id)
+inline std::string hexstring(const security::HashedId8& id)
 {
     return hexstring(id.octets);
 }

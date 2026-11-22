@@ -10,6 +10,10 @@ namespace vanetza
 namespace pki
 {
 
+using security::KeyType;
+using security::PublicKey;
+using security::Signature;
+
 static ByteBuffer get_x_coordinate(const Vanetza_Security2_EccP256CurvePoint_t& point)
 {
     switch (point.present) {

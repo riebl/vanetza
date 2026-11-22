@@ -1,14 +1,18 @@
 #include "certificate_filesystem_storage.hpp"
 #include "error.hpp"
 #include "filesystem_storage.hpp"
-#include "security_module.hpp"
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/security/crypto_provider.hpp>
 #include <system_error>
 
 namespace vanetza
 {
 namespace pki
 {
+
+using security::CryptoProvider;
+using security::HashedId8;
+using security::v3::Certificate;
 
 expected<CertificateFilesystemStorage> CertificateFilesystemStorage::open(std::shared_ptr<CryptoProvider> crypto,
     const std::filesystem::path& root, std::string extension)

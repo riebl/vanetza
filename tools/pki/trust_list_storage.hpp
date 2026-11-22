@@ -18,7 +18,7 @@ public:
     // error, e.g. Error::MissingDigest for a CTL without known signer
     virtual std::error_code store(const CertificateTrustList&) = 0;
     // CTL signed by given digest or error, e.g. Error::NotFound if none is stored
-    virtual expected<CertificateTrustList> fetch(const HashedId8&) const = 0;
+    virtual expected<CertificateTrustList> fetch(const security::HashedId8&) const = 0;
 };
 
 } // namespace pki

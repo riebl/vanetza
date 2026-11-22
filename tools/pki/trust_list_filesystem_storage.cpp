@@ -2,13 +2,16 @@
 #include "certificate_trust_list.hpp"
 #include "error.hpp"
 #include "filesystem_storage.hpp"
-#include "security_module.hpp"
+#include <vanetza/security/crypto_provider.hpp>
 #include <system_error>
 
 namespace vanetza
 {
 namespace pki
 {
+
+using security::CryptoProvider;
+using security::HashedId8;
 
 expected<TrustListFilesystemStorage> TrustListFilesystemStorage::open(std::shared_ptr<CryptoProvider> crypto,
     const std::filesystem::path& root)
