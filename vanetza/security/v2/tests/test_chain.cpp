@@ -62,7 +62,7 @@ std::error_code sign(Certificate& certificate, const KeyReference& key, Security
     const ByteBuffer data = convert_for_signing(certificate);
     const Sha256Hash digest = crypto.calculate_sha256_hash(data.data(), data.size());
     const expected<security::Signature> signature =
-        module.sign(ByteBuffer(digest.octets.begin(), digest.octets.end()), key);
+        module.sign(create_byte_view(digest.octets), key);
     if (!signature) {
         return signature.error();
     }

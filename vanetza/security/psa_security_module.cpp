@@ -351,7 +351,7 @@ expected<PublicKey> PsaSecurityModule::public_key(const KeyReference& reference)
     return export_public_key(*id, *type);
 }
 
-expected<Signature> PsaSecurityModule::sign(const ByteBuffer& digest, const KeyReference& reference)
+expected<Signature> PsaSecurityModule::do_sign(const byte_view_range& digest, const KeyReference& reference)
 {
     const expected<psa_key_id_t> id = psa::key_id(reference);
     if (!id) {

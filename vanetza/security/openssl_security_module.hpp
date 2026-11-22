@@ -36,7 +36,6 @@ public:
     expected<KeyReference> create_signing_key(KeyType) override;
     expected<KeyReference> find_signing_key(const PublicKey&) override;
     expected<PublicKey> public_key(const KeyReference&) override;
-    expected<Signature> sign(const ByteBuffer& digest, const KeyReference&) override;
     bool discard_key(const KeyReference&) override;
     std::error_code visit_signing_keys(SigningKeyVisitor&) override;
 
@@ -44,9 +43,10 @@ public:
     expected<PrivateKey> export_signing_key(const KeyReference&) override;
 
 private:
+    expected<Signature> do_sign(const byte_view_range& digest, const KeyReference&) override;
     expected<PrivateKey> generate_private_key(KeyType) override;
     expected<PublicKey> derive_public_key(const PrivateKey&) override;
-    expected<Signature> sign_digest(const ByteBuffer& digest, const PrivateKey&) override;
+    expected<Signature> sign_digest(const byte_view_range& digest, const PrivateKey&) override;
 };
 
 } // namespace security

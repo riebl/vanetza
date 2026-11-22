@@ -47,7 +47,7 @@ TEST_P(SecurityModuleTest, signature_verifies_with_public_key_of_reference)
     ScopedKeyPair key_pair { *security, *key };
     Sha256Hash digest;
     digest.octets.fill(0x5A);
-    expected<Signature> signature = security->sign(ByteBuffer(digest.octets.begin(), digest.octets.end()), *key);
+    expected<Signature> signature = security->sign(create_byte_view(digest.octets), *key);
     ASSERT_TRUE(signature.has_value());
     expected<PublicKey> public_key = security->public_key(*key);
     ASSERT_TRUE(public_key.has_value());

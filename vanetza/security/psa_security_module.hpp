@@ -44,7 +44,6 @@ public:
     expected<KeyReference> create_signing_key(KeyType) override;
     expected<KeyReference> find_signing_key(const PublicKey&) override;
     expected<PublicKey> public_key(const KeyReference&) override;
-    expected<Signature> sign(const ByteBuffer& digest, const KeyReference&) override;
     bool discard_key(const KeyReference&) override;
     std::error_code visit_signing_keys(SigningKeyVisitor&) override;
     expected<KeyReference> import_signing_key(const PrivateKey&) override;
@@ -55,6 +54,8 @@ public:
         const PublicKey& recipient, const Aes128Key& key, const Sha256Hash& info) override;
 
 private:
+    expected<Signature> do_sign(const byte_view_range& digest, const KeyReference&) override;
+
     PsaKeyIdLayout m_layout;
 };
 

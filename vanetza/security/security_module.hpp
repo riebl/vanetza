@@ -66,7 +66,15 @@ public:
      * \param key reference to private key
      * \return signature or error, see SecurityModuleError for conditions
      */
-    virtual expected<Signature> sign(const ByteBuffer& digest, const KeyReference& key) = 0;
+    expected<Signature> sign(const byte_view_range& digest, const KeyReference& key)
+    {
+        return do_sign(digest, key);
+    }
+
+    expected<Signature> sign(const ByteBuffer& digest, const KeyReference& key)
+    {
+        return do_sign(create_byte_view(digest), key);
+    }
 
     /**
      * Release module resources of a referenced private key
@@ -103,6 +111,10 @@ public:
      */
     virtual expected<EncryptedSymmetricKey> encrypt_key(
         const PublicKey& recipient, const Aes128Key& key, const Sha256Hash& info) = 0;
+
+private:
+    // implementation of both sign() facades
+    virtual expected<Signature> do_sign(const byte_view_range& digest, const KeyReference& key) = 0;
 };
 
 /**

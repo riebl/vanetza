@@ -84,7 +84,7 @@ SignConfirm SecurityModuleSignService::sign(SignRequest&& request)
     const ByteBuffer data_buffer = convert_for_signing(secured_message, trailer_fields);
     const Sha256Hash digest = m_crypto.calculate_sha256_hash(data_buffer.data(), data_buffer.size());
     const expected<security::Signature> signature =
-        m_module.sign(ByteBuffer(digest.octets.begin(), digest.octets.end()), credential->key);
+        m_module.sign(create_byte_view(digest.octets), credential->key);
     if (!signature || signature->type != KeyType::NistP256) {
         // v2 messages are signed by NIST P-256 keys only
         return SignConfirm::failure(SignConfirmError::Unspecified);

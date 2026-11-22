@@ -159,7 +159,7 @@ void sign_v2_certificate_or_throw(vanetza::security::v2::Certificate& certificat
     const vanetza::ByteBuffer data = v2::convert_for_signing(certificate);
     const Sha256Hash digest = crypto.calculate_sha256_hash(data.data(), data.size());
     const vanetza::expected<Signature> signature =
-        module.sign(vanetza::ByteBuffer(digest.octets.begin(), digest.octets.end()), key);
+        module.sign(vanetza::create_byte_view(digest.octets), key);
     if (!signature) {
         throw std::runtime_error("cannot sign certificate: " + signature.error().message());
     } else if (signature->type != KeyType::NistP256) {

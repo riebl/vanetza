@@ -74,11 +74,6 @@ public:
         return m_inner->public_key(key);
     }
 
-    expected<Signature> sign(const ByteBuffer& digest, const KeyReference& key) override
-    {
-        return m_inner->sign(digest, key);
-    }
-
     bool discard_key(const KeyReference& key) override
     {
         return m_inner->discard_key(key);
@@ -109,6 +104,11 @@ protected:
     SecurityModule& inner() { return *m_inner; }
 
 private:
+    expected<Signature> do_sign(const byte_view_range& digest, const KeyReference& key) override
+    {
+        return m_inner->sign(digest, key);
+    }
+
     std::unique_ptr<SecurityModule> m_inner;
     std::vector<KeyReference> m_preexisting;
 };

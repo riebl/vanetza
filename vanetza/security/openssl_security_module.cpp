@@ -187,7 +187,7 @@ expected<PublicKey> OpenSslSecurityModule::public_key(const KeyReference& refere
     return public_key_of(reference);
 }
 
-expected<Signature> OpenSslSecurityModule::sign(const ByteBuffer& digest, const KeyReference& reference)
+expected<Signature> OpenSslSecurityModule::do_sign(const byte_view_range& digest, const KeyReference& reference)
 {
     return sign_with(digest, reference);
 }
@@ -237,7 +237,7 @@ expected<PublicKey> OpenSslSecurityModule::derive_public_key(const PrivateKey& p
     return compressed_public_key(ec_key->get());
 }
 
-expected<Signature> OpenSslSecurityModule::sign_digest(const ByteBuffer& digest, const PrivateKey& priv_key)
+expected<Signature> OpenSslSecurityModule::sign_digest(const byte_view_range& digest, const PrivateKey& priv_key)
 {
     expected<openssl::Ptr<EC_KEY>> ec_key = build_ec_key(priv_key);
     if (!ec_key) {

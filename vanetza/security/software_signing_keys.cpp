@@ -169,7 +169,7 @@ expected<PublicKey> SoftwareSigningKeys::public_key_of(const KeyReference& refer
     return derive_public_key(*priv_key);
 }
 
-expected<Signature> SoftwareSigningKeys::sign_with(const ByteBuffer& digest, const KeyReference& reference)
+expected<Signature> SoftwareSigningKeys::sign_with(const byte_view_range& digest, const KeyReference& reference)
 {
     expected<PrivateKey> priv_key = parse_key_reference(reference);
     if (!priv_key) {

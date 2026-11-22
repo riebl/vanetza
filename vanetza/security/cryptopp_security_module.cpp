@@ -138,7 +138,7 @@ expected<PublicKey> CryptoppSecurityModule::public_key(const KeyReference& refer
     return public_key_of(reference);
 }
 
-expected<Signature> CryptoppSecurityModule::sign(const ByteBuffer& digest, const KeyReference& reference)
+expected<Signature> CryptoppSecurityModule::do_sign(const byte_view_range& digest, const KeyReference& reference)
 {
     return sign_with(digest, reference);
 }
@@ -187,7 +187,7 @@ expected<PublicKey> CryptoppSecurityModule::derive_public_key(const PrivateKey& 
     return compressed_public_key(priv_key.type, key->GetGroupParameters().ExponentiateBase(key->GetPrivateExponent()));
 }
 
-expected<Signature> CryptoppSecurityModule::sign_digest(const ByteBuffer& digest, const PrivateKey& priv_key)
+expected<Signature> CryptoppSecurityModule::sign_digest(const byte_view_range& digest, const PrivateKey& priv_key)
 {
     const boost::optional<cryptopp::EcPrivateKey> key = build_private_key(priv_key);
     if (!key) {

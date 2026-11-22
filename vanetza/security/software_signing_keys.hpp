@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/expected.hpp>
 #include <vanetza/security/key_reference.hpp>
 #include <vanetza/security/key_type.hpp>
@@ -35,7 +36,7 @@ protected:
     expected<KeyReference> create_key(KeyType);
     expected<KeyReference> find_key(const PublicKey&);
     expected<PublicKey> public_key_of(const KeyReference&);
-    expected<Signature> sign_with(const ByteBuffer& digest, const KeyReference&);
+    expected<Signature> sign_with(const byte_view_range& digest, const KeyReference&);
     bool discard(const KeyReference&);
 
     // implementation of SigningKeyImport
@@ -70,7 +71,7 @@ private:
      * \param key private key of supported type and length
      * \return signature or error, InvalidKeyReference for a scalar out of range
      */
-    virtual expected<Signature> sign_digest(const ByteBuffer& digest, const PrivateKey& key) = 0;
+    virtual expected<Signature> sign_digest(const byte_view_range& digest, const PrivateKey& key) = 0;
 
     std::unique_ptr<CredentialStorage> m_credential_storage;
 };

@@ -132,7 +132,7 @@ struct ResponseBuilder
         const Vanetza_Security2_Certificate_t* signer_cert_for_hash =
             (variant == Vanetza_Security2_SignerIdentifier_PR_self) ? nullptr : ea_cert->content();
         Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, signer_cert_for_hash).value();
-        auto signature = security->sign(ByteBuffer { digest.octets.begin(), digest.octets.end() }, *ea_signing_key);
+        auto signature = security->sign(create_byte_view(digest.octets), *ea_signing_key);
         EXPECT_TRUE(static_cast<bool>(signature));
 
         sd.signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
