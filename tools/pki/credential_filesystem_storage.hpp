@@ -16,7 +16,7 @@ public:
 
     std::error_code store(const PublicKey&, const PrivateKey&) override;
     expected<PrivateKey> fetch(const PublicKey&) override;
-    expected<bool> discard(const PublicKey&) override;
+    std::error_code discard(const PublicKey&) override;
     std::error_code visit(Visitor&) const override;
 
 private:

@@ -106,15 +106,15 @@ TEST_F(MemoryCredentialStorageTest, malformed_public_key_is_invalid_argument)
     EXPECT_TRUE(is_not_found(storage.fetch(uncompressed_without_y)));
 }
 
-TEST_F(MemoryCredentialStorageTest, discard_reports_whether_key_was_removed)
+TEST_F(MemoryCredentialStorageTest, discard_of_unknown_key_is_not_found)
 {
     ASSERT_FALSE(storage.store(pub_a, priv_a));
     ASSERT_FALSE(storage.store(pub_b, priv_b));
 
-    EXPECT_TRUE(storage.discard(pub_a).value());
+    EXPECT_FALSE(storage.discard(pub_a));
     EXPECT_TRUE(is_not_found(storage.fetch(pub_a)));
     EXPECT_TRUE(storage.fetch(pub_b));
-    EXPECT_FALSE(storage.discard(pub_a).value());
+    EXPECT_EQ(SecurityModuleError::KeyNotFound, storage.discard(pub_a));
 }
 
 TEST_F(MemoryCredentialStorageTest, visit_yields_stored_private_keys)
@@ -134,6 +134,6 @@ TEST_F(MemoryCredentialStorageTest, modifying_while_visiting_is_logic_error)
     ModifyingVisitor storing([this]() { storage.store(pub_b, priv_b); });
     EXPECT_THROW(storage.visit(storing), std::logic_error);
 
-    ModifyingVisitor discarding([this]() { EXPECT_TRUE(storage.discard(pub_b).value()); });
+    ModifyingVisitor discarding([this]() { EXPECT_FALSE(storage.discard(pub_b)); });
     EXPECT_THROW(storage.visit(discarding), std::logic_error);
 }

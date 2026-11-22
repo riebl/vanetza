@@ -81,14 +81,11 @@ expected<PrivateKey> CredentialFilesystemStorage::fetch(const PublicKey& pub)
     return keys->private_key;
 }
 
-expected<bool> CredentialFilesystemStorage::discard(const PublicKey& key)
+std::error_code CredentialFilesystemStorage::discard(const PublicKey& key)
 {
     std::error_code error;
     const bool removed = std::filesystem::remove(build_key_path(key), error);
-    if (error) {
-        return error;
-    }
-    return removed;
+    return error || removed ? error : make_error_code(security::SecurityModuleError::KeyNotFound);
 }
 
 std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const

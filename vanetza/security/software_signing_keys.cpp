@@ -186,8 +186,7 @@ bool SoftwareSigningKeys::discard(const KeyReference& reference)
     } else if (!m_credential_storage) {
         return true; // without credential storage there are no module resources to release
     }
-    const expected<bool> discarded = m_credential_storage->discard(*pub_key);
-    return discarded.has_value() && *discarded;
+    return !m_credential_storage->discard(*pub_key);
 }
 
 } // namespace security

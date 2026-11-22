@@ -133,16 +133,16 @@ TEST_F(CredentialFilesystemStorageTest, visit_on_empty_directory)
     EXPECT_TRUE(collector.scalars.empty());
 }
 
-TEST_F(CredentialFilesystemStorageTest, discard_reports_whether_key_was_removed)
+TEST_F(CredentialFilesystemStorageTest, discard_of_unknown_key_is_not_found)
 {
     CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     const EcKeyPair keys = test_key_pair(KeyType::NistP256);
     const PublicKey& pub = keys.public_key;
     ASSERT_FALSE(storage.store(pub, keys.private_key));
 
-    EXPECT_TRUE(storage.discard(pub).value());
+    EXPECT_FALSE(storage.discard(pub));
     EXPECT_TRUE(is_not_found(storage.fetch(pub)));
-    EXPECT_FALSE(storage.discard(pub).value());
+    EXPECT_EQ(vanetza::security::SecurityModuleError::KeyNotFound, storage.discard(pub));
 }
 
 TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)

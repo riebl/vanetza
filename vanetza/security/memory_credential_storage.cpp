@@ -29,10 +29,11 @@ expected<PrivateKey> MemoryCredentialStorage::fetch(const PublicKey& pub)
     return make_error_code(SecurityModuleError::KeyNotFound);
 }
 
-expected<bool> MemoryCredentialStorage::discard(const PublicKey& pub)
+std::error_code MemoryCredentialStorage::discard(const PublicKey& pub)
 {
     ++m_modifications;
-    return m_credentials.erase(canonical_hexstring(pub)) > 0;
+    const bool removed = m_credentials.erase(canonical_hexstring(pub)) > 0;
+    return removed ? std::error_code() : make_error_code(SecurityModuleError::KeyNotFound);
 }
 
 std::error_code MemoryCredentialStorage::visit(Visitor& visitor) const

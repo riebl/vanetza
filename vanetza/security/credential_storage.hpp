@@ -39,8 +39,8 @@ public:
     virtual expected<PrivateKey> fetch(const PublicKey&) = 0;
 
     /// \brief Discard the private key stored for a public key.
-    /// \return true if a key has been removed, false if none is stored, or error
-    virtual expected<bool> discard(const PublicKey&) = 0;
+    /// \return error, e.g. SecurityModuleError::KeyNotFound if none is stored
+    virtual std::error_code discard(const PublicKey&) = 0;
 
     /// \brief Visit every stored private key; visitor must not modify this storage.
     /// \return error, e.g. of reading a storage medium
