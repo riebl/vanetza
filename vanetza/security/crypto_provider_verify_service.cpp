@@ -11,6 +11,7 @@
 #include <vanetza/security/v2/verification.hpp>
 #include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/asn1_types.hpp>
+#include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/certificate_cache.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
 #include <vanetza/security/v3/hash.hpp>
@@ -20,9 +21,6 @@
 #include <boost/optional.hpp>
 #include <boost/variant/get.hpp>
 #include <algorithm>
-
-// asn1c quirk
-struct Vanetza_Security2_Certificate : public Vanetza_Security2_CertificateBase {};
 
 namespace vanetza
 {

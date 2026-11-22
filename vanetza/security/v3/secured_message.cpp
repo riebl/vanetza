@@ -8,14 +8,12 @@
 #include <vanetza/security/backend.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/v3/asn1_conversions.hpp>
+#include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 
 #include <boost/iostreams/stream.hpp>
 #include <boost/optional/optional.hpp>
 #include <boost/variant/static_visitor.hpp>
-
-// asn1c quirk
-struct Vanetza_Security2_Certificate : public Vanetza_Security2_CertificateBase {};
 
 namespace vanetza
 {

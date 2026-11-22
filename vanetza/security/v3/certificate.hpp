@@ -19,6 +19,19 @@
 #include <list>
 #include <string>
 
+/*
+ * asn1c refers to the alias types Certificate and EtsiTs103097Certificate by struct tags it never defines,
+ * e.g. for elements of SequenceOfCertificate. Their objects are CertificateBase structs, thus these tags
+ * are completed as such once for all C++ code.
+ */
+struct Vanetza_Security2_Certificate : Vanetza_Security2_CertificateBase
+{
+};
+
+struct Vanetza_Security2_EtsiTs103097Certificate : Vanetza_Security2_CertificateBase
+{
+};
+
 namespace vanetza
 {
 namespace security
