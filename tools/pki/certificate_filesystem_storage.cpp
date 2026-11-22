@@ -2,7 +2,6 @@
 #include "error.hpp"
 #include "filesystem_storage.hpp"
 #include "security_module.hpp"
-#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/common/byte_buffer.hpp>
 #include <system_error>
 
@@ -39,7 +38,7 @@ std::error_code CertificateFilesystemStorage::store(const Certificate& cert)
     if (!id) {
         return Error::MissingDigest;
     }
-    return security::persistence::write_file(filename(*id), cert.encode());
+    return write_item(filename(*id), cert);
 }
 
 std::error_code CertificateFilesystemStorage::erase(const HashedId8& id)

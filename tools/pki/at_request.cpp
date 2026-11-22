@@ -106,11 +106,15 @@ ByteBuffer build_signed_authorization_request(
 
     // 1. Public keys carried in the request
     // verificationKey is required and will be the new AT's verification key
-    set_verification_key(iar.publicKeys.verificationKey, params.verification_key);
+    if (!set_verification_key(iar.publicKeys.verificationKey, params.verification_key)) {
+        throw std::invalid_argument("unsupported or malformed verification key");
+    }
     // encryptionKey is optional for future encrypted communication
     if (params.at_encryption_key) {
         iar.publicKeys.encryptionKey = asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
-        set_encryption_key(*iar.publicKeys.encryptionKey, *params.at_encryption_key);
+        if (!set_encryption_key(*iar.publicKeys.encryptionKey, *params.at_encryption_key)) {
+            throw std::invalid_argument("unsupported or malformed encryption key");
+        }
     }
 
     // 2. Random 32-byte hmacKey

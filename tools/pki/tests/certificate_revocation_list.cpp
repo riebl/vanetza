@@ -60,7 +60,9 @@ TEST_F(CertificateRevocationListTest, encode_decode_roundtrip)
     HashedId8 revoked = make_id(0x42);
     CertificateRevocationList original = build_test_crl(issuer, { revoked });
 
-    ByteBuffer bytes = original.encode();
+    asn1::asn1c_error error;
+    ByteBuffer bytes = original.encode(error);
+    ASSERT_FALSE(error);
     CertificateRevocationList decoded;
     ASSERT_TRUE(decoded.decode(bytes));
 

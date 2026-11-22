@@ -135,8 +135,8 @@ struct ResponseBuilder
 
         sd.signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
         sd.signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-        copy_left_padded(signature->r, sd.signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, 32);
-        copy_left_padded(signature->s, sd.signature.choice.ecdsaNistP256Signature.sSig, 32);
+        EXPECT_TRUE(copy_left_padded(signature->r, sd.signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, 32));
+        EXPECT_TRUE(copy_left_padded(signature->s, sd.signature.choice.ecdsaNistP256Signature.sSig, 32));
 
         if (corrupt_signature) {
             // Flip one byte in the encoded signature after we've laid it down.

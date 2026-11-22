@@ -117,7 +117,11 @@ boost::optional<Hash> combine_digest(HashFn hash, const Vanetza_Security2_ToBeSi
         return boost::none;
     }
 
-    const ByteBuffer tbs = asn1::encode_oer(asn_DEF_Vanetza_Security2_ToBeSignedData, &data);
+    asn1::asn1c_error encoding_error;
+    const ByteBuffer tbs = asn1::encode_oer(asn_DEF_Vanetza_Security2_ToBeSignedData, &data, encoding_error);
+    if (encoding_error) {
+        return boost::none;
+    }
     const Hash tbs_hash = hash(tbs);
     const Hash signer_hash = hash(signer_encoding);
     std::array<std::uint8_t, 2 * Hash::length> concat_hash;

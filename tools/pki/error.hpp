@@ -22,6 +22,7 @@ enum class Error
     NoAuthorizationAuthority, // CTL lists no Authorization Authority for the Root CA
     MissingEncryptionKey, // certificate carries no encryption key
     NotFound, // no such item is stored, e.g. a missing file
+    EncodingFailure, // message cannot be encoded
 };
 
 const std::error_category& pki_category() noexcept;

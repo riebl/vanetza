@@ -1,6 +1,7 @@
 #pragma once
 
 #include "error.hpp"
+#include <vanetza/asn1/asn1c_error.hpp>
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/expected.hpp>
 #include <vanetza/security/persistence/file.hpp>
@@ -28,6 +29,18 @@ expected<T> read_item(const std::filesystem::path& path)
         return make_error_code(Error::DecodingFailure);
     }
     return item;
+}
+
+// write item's encoding to file, Error::EncodingFailure if it cannot be encoded
+template<typename T>
+std::error_code write_item(const std::filesystem::path& path, const T& item)
+{
+    asn1::asn1c_error error;
+    const ByteBuffer encoded = item.encode(error);
+    if (error) {
+        return make_error_code(Error::EncodingFailure);
+    }
+    return security::persistence::write_file(path, encoded);
 }
 
 /**

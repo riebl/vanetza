@@ -6,8 +6,10 @@
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include <vanetza/asn1/support/OCTET_STRING.h>
 #include <algorithm>
+#include <cassert>
+#include <climits>
 #include <cstring>
-#include <stdexcept>
+#include <new>
 
 namespace vanetza
 {
@@ -131,8 +133,11 @@ void copy(const OCTET_STRING_t& src, ByteBuffer& dst)
 
 void copy(const std::uint8_t* src, std::size_t size, OCTET_STRING_t& dst)
 {
+    // asn1c reports invalid arguments like a failed allocation, and its length is an int
+    assert(src || size == 0);
+    assert(size <= static_cast<std::size_t>(INT_MAX));
     if (OCTET_STRING_fromBuf(&dst, reinterpret_cast<const char*>(src), size) != 0) {
-        throw std::runtime_error("copying buffer into OCTET_STRING failed");
+        throw std::bad_alloc();
     }
 }
 
@@ -141,78 +146,72 @@ void copy(const ByteBuffer& src, OCTET_STRING_t& dst)
     copy(src.data(), src.size(), dst);
 }
 
-void copy_left_padded(const ByteBuffer& src, OCTET_STRING_t& dst, std::size_t len)
+bool copy_left_padded(const ByteBuffer& src, OCTET_STRING_t& dst, std::size_t len)
 {
     static_assert(sizeof(ByteBuffer::value_type) == sizeof(char), "sizes do not match");
 
     if (src.size() > len) {
-        throw std::runtime_error("source bytes exceed desired length of destination buffer");
+        return false;
     } else if (src.size() == len) {
         copy(src, dst);
         assert(dst.size == len);
     } else {
+        assert(len <= static_cast<std::size_t>(INT_MAX));
         std::string tmp;
         tmp.assign(len, '\0');
         std::copy(src.begin(), src.end(), std::next(tmp.begin(), len - src.size()));
         if (OCTET_STRING_fromBuf(&dst, tmp.data(), tmp.size()) != 0) {
-            throw std::runtime_error("copying buffer into OCTET_STRING failed");
+            throw std::bad_alloc();
         }
     }
+    return true;
 }
 
-void fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP256CurvePoint_t& point)
+bool fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP256CurvePoint_t& point)
 {
     switch (key.compression) {
         case KeyCompression::NoCompression:
             point.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
-            copy_left_padded(key.x, point.choice.uncompressedP256.x, 32);
-            copy_left_padded(key.y, point.choice.uncompressedP256.y, 32);
-            break;
+            return copy_left_padded(key.x, point.choice.uncompressedP256.x, 32) &&
+                   copy_left_padded(key.y, point.choice.uncompressedP256.y, 32);
         case KeyCompression::Y0:
             point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
-            copy_left_padded(key.x, point.choice.compressed_y_0, 32);
-            break;
+            return copy_left_padded(key.x, point.choice.compressed_y_0, 32);
         case KeyCompression::Y1:
             point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
-            copy_left_padded(key.x, point.choice.compressed_y_1, 32);
-            break;
+            return copy_left_padded(key.x, point.choice.compressed_y_1, 32);
         default:
-            throw std::invalid_argument("unknown key compression");
+            return false;
     }
 }
 
-void fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP384CurvePoint_t& point)
+bool fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP384CurvePoint_t& point)
 {
     switch (key.compression) {
         case KeyCompression::NoCompression:
             point.present = Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384;
-            copy_left_padded(key.x, point.choice.uncompressedP384.x, 48);
-            copy_left_padded(key.y, point.choice.uncompressedP384.y, 48);
-            break;
+            return copy_left_padded(key.x, point.choice.uncompressedP384.x, 48) &&
+                   copy_left_padded(key.y, point.choice.uncompressedP384.y, 48);
         case KeyCompression::Y0:
             point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0;
-            copy_left_padded(key.x, point.choice.compressed_y_0, 48);
-            break;
+            return copy_left_padded(key.x, point.choice.compressed_y_0, 48);
         case KeyCompression::Y1:
             point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1;
-            copy_left_padded(key.x, point.choice.compressed_y_1, 48);
-            break;
+            return copy_left_padded(key.x, point.choice.compressed_y_1, 48);
         default:
-            throw std::invalid_argument("unknown key compression");
+            return false;
     }
 }
 
-Vanetza_Security2_HashAlgorithm_t convert(HashAlgorithm from)
+boost::optional<Vanetza_Security2_HashAlgorithm_t> convert(HashAlgorithm from)
 {
     switch (from) {
         case HashAlgorithm::SHA256:
             return Vanetza_Security2_HashAlgorithm_sha256;
-            break;
         case HashAlgorithm::SHA384:
             return Vanetza_Security2_HashAlgorithm_sha384;
-            break;
         default:
-            throw std::invalid_argument("unknown hash algorithm");
+            return boost::none;
     }
 }
 

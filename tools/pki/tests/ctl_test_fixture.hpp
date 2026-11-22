@@ -15,6 +15,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_TlmCertificateTrustListMessage.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
+#include <gtest/gtest.h>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -173,7 +174,7 @@ private:
         tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
         tbs.validityPeriod.duration.choice.hours = 24;
         tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
-        set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, key);
+        EXPECT_TRUE(set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, key));
     }
 
     HashedId8 m_issuer;
@@ -303,7 +304,7 @@ private:
         tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
         tbs.validityPeriod.duration.choice.hours = 24;
         tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
-        set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, key);
+        EXPECT_TRUE(set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, key));
     }
 
     HashedId8 m_issuer;

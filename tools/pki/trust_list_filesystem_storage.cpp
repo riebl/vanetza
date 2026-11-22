@@ -3,7 +3,6 @@
 #include "error.hpp"
 #include "filesystem_storage.hpp"
 #include "security_module.hpp"
-#include <vanetza/security/persistence/file.hpp>
 #include <system_error>
 
 namespace vanetza
@@ -33,7 +32,7 @@ std::error_code TrustListFilesystemStorage::store(const CertificateTrustList& ct
     if (!id) {
         return Error::MissingDigest;
     }
-    return security::persistence::write_file(filename(*id), ctl.encode());
+    return write_item(filename(*id), ctl);
 }
 
 expected<CertificateTrustList> TrustListFilesystemStorage::fetch(const HashedId8& id) const

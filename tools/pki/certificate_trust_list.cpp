@@ -31,9 +31,9 @@ bool CertificateTrustList::decode(const ByteBuffer& buffer)
     return m_asn1.decode(buffer.data(), buffer.size());
 }
 
-ByteBuffer CertificateTrustList::encode() const
+ByteBuffer CertificateTrustList::encode(asn1::asn1c_error& error) const
 {
-    return m_asn1.encode();
+    return m_asn1.encode(error);
 }
 
 expected<CertificateTrustList> CertificateTrustList::from_file(const std::filesystem::path& path)

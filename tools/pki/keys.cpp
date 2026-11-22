@@ -4,7 +4,6 @@
 #include VANETZA_ASN1_SECURITY_HEADER(PublicEncryptionKey.h)
 #include VANETZA_ASN1_SECURITY_HEADER(PublicVerificationKey.h)
 #include VANETZA_ASN1_SECURITY_HEADER(Signature.h)
-#include <stdexcept>
 
 namespace vanetza
 {
@@ -70,40 +69,35 @@ Signature make_signature(const struct Vanetza_Security2_Signature& asn)
     return sig;
 }
 
-void set_verification_key(Vanetza_Security2_PublicVerificationKey& dst, const PublicKey& key)
+bool set_verification_key(Vanetza_Security2_PublicVerificationKey& dst, const PublicKey& key)
 {
     switch (key.type) {
         case KeyType::NistP256:
             dst.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
-            fill_curve_point(key, dst.choice.ecdsaNistP256);
-            break;
+            return fill_curve_point(key, dst.choice.ecdsaNistP256);
         case KeyType::BrainpoolP256r1:
             dst.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1;
-            fill_curve_point(key, dst.choice.ecdsaBrainpoolP256r1);
-            break;
+            return fill_curve_point(key, dst.choice.ecdsaBrainpoolP256r1);
         case KeyType::BrainpoolP384r1:
             dst.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1;
-            fill_curve_point(key, dst.choice.ecdsaBrainpoolP384r1);
-            break;
+            return fill_curve_point(key, dst.choice.ecdsaBrainpoolP384r1);
         default:
-            throw std::invalid_argument("unsupported verification key type");
+            return false;
     }
 }
 
-void set_encryption_key(Vanetza_Security2_PublicEncryptionKey& dst, const PublicKey& key)
+bool set_encryption_key(Vanetza_Security2_PublicEncryptionKey& dst, const PublicKey& key)
 {
     dst.supportedSymmAlg = Vanetza_Security2_SymmAlgorithm_aes128Ccm;
     switch (key.type) {
         case KeyType::NistP256:
             dst.publicKey.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256;
-            fill_curve_point(key, dst.publicKey.choice.eciesNistP256);
-            break;
+            return fill_curve_point(key, dst.publicKey.choice.eciesNistP256);
         case KeyType::BrainpoolP256r1:
             dst.publicKey.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesBrainpoolP256r1;
-            fill_curve_point(key, dst.publicKey.choice.eciesBrainpoolP256r1);
-            break;
+            return fill_curve_point(key, dst.publicKey.choice.eciesBrainpoolP256r1);
         default:
-            throw std::invalid_argument("unsupported encryption key type");
+            return false;
     }
 }
 

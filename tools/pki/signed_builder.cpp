@@ -21,27 +21,31 @@ namespace
 // Map a Signature into the asn1c Vanetza_Security2_Signature_t representation.
 void copy_signature(const Signature& from, Vanetza_Security2_Signature_t& to)
 {
+    bool copied = false;
     switch (from.type) {
         case KeyType::NistP256:
             to.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
             to.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-            copy_left_padded(from.r, to.choice.ecdsaNistP256Signature.rSig.choice.x_only, 32);
-            copy_left_padded(from.s, to.choice.ecdsaNistP256Signature.sSig, 32);
+            copied = copy_left_padded(from.r, to.choice.ecdsaNistP256Signature.rSig.choice.x_only, 32) &&
+                     copy_left_padded(from.s, to.choice.ecdsaNistP256Signature.sSig, 32);
             break;
         case KeyType::BrainpoolP256r1:
             to.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
             to.choice.ecdsaBrainpoolP256r1Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-            copy_left_padded(from.r, to.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only, 32);
-            copy_left_padded(from.s, to.choice.ecdsaBrainpoolP256r1Signature.sSig, 32);
+            copied = copy_left_padded(from.r, to.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only, 32) &&
+                     copy_left_padded(from.s, to.choice.ecdsaBrainpoolP256r1Signature.sSig, 32);
             break;
         case KeyType::BrainpoolP384r1:
             to.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
             to.choice.ecdsaBrainpoolP384r1Signature.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-            copy_left_padded(from.r, to.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only, 48);
-            copy_left_padded(from.s, to.choice.ecdsaBrainpoolP384r1Signature.sSig, 48);
+            copied = copy_left_padded(from.r, to.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only, 48) &&
+                     copy_left_padded(from.s, to.choice.ecdsaBrainpoolP384r1Signature.sSig, 48);
             break;
         default:
             throw std::runtime_error("unknown key type");
+    }
+    if (!copied) {
+        throw std::runtime_error("signature components exceed their length");
     }
 }
 
@@ -55,7 +59,11 @@ SignedData init_signed_envelope(CryptoProvider& crypto, HashAlgorithm hash_algo,
     envelope->content->choice.signedData = asn1::allocate<Vanetza_Security2_SignedData_t>();
 
     Vanetza_Security2_SignedData_t* signed_data = envelope->content->choice.signedData;
-    signed_data->hashId = convert(hash_algo);
+    const boost::optional<Vanetza_Security2_HashAlgorithm_t> hash_id = convert(hash_algo);
+    if (!hash_id) {
+        throw std::runtime_error("unknown hash algorithm");
+    }
+    signed_data->hashId = *hash_id;
 
     if (signer_cert) {
         signed_data->signer.present = Vanetza_Security2_SignerIdentifier_PR_digest;
@@ -153,7 +161,7 @@ void sign_and_finalize(Vanetza_Security2_SignedData_t* signed_data, SecurityModu
             throw std::runtime_error("unknown hash algorithm");
     }
     if (sign_input.empty()) {
-        throw std::runtime_error("signer certificate has no canonical encoding");
+        throw std::runtime_error("cannot calculate digest of signed data");
     }
 
     expected<Signature> signature = security.sign(sign_input, signing_key);

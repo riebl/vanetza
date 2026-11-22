@@ -29,9 +29,9 @@ bool CertificateRevocationList::decode(const ByteBuffer& buffer)
     return m_asn1.decode(buffer.data(), buffer.size());
 }
 
-ByteBuffer CertificateRevocationList::encode() const
+ByteBuffer CertificateRevocationList::encode(asn1::asn1c_error& error) const
 {
-    return m_asn1.encode();
+    return m_asn1.encode(error);
 }
 
 expected<CertificateRevocationList> CertificateRevocationList::from_file(const std::filesystem::path& path)

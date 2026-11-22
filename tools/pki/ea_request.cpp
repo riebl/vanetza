@@ -39,7 +39,9 @@ public:
 
     void set_verification_key(const PublicKey& pubkey)
     {
-        pki::set_verification_key(m_struct->publicKeys.verificationKey, pubkey);
+        if (!pki::set_verification_key(m_struct->publicKeys.verificationKey, pubkey)) {
+            throw std::invalid_argument("unsupported or malformed verification key");
+        }
     }
 
     void add_permission(const PsidSsp& perm)

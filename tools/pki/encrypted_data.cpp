@@ -63,13 +63,17 @@ void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymme
     switch (key.public_key.type) {
         case KeyType::NistP256:
             enckey.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesNistP256;
-            fill_curve_point(key.public_key, enckey.choice.eciesNistP256.v);
+            if (!fill_curve_point(key.public_key, enckey.choice.eciesNistP256.v)) {
+                throw std::runtime_error("malformed ephemeral public key");
+            }
             copy(key.authentication_tag.octets, enckey.choice.eciesNistP256.t);
             copy(key.wrapped_key, enckey.choice.eciesNistP256.c);
             break;
         case KeyType::BrainpoolP256r1:
             enckey.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1;
-            fill_curve_point(key.public_key, enckey.choice.eciesBrainpoolP256r1.v);
+            if (!fill_curve_point(key.public_key, enckey.choice.eciesBrainpoolP256r1.v)) {
+                throw std::runtime_error("malformed ephemeral public key");
+            }
             copy(key.authentication_tag.octets, enckey.choice.eciesBrainpoolP256r1.t);
             copy(key.wrapped_key, enckey.choice.eciesBrainpoolP256r1.c);
             break;

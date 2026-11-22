@@ -116,9 +116,11 @@ private:
     }
 };
 
-void fill_curve_point(const PublicKey&, Vanetza_Security2_EccP256CurvePoint_t&);
-void fill_curve_point(const PublicKey&, Vanetza_Security2_EccP384CurvePoint_t&);
+// false for an unknown key compression or coordinates exceeding the curve point's length
+bool fill_curve_point(const PublicKey&, Vanetza_Security2_EccP256CurvePoint_t&);
+bool fill_curve_point(const PublicKey&, Vanetza_Security2_EccP384CurvePoint_t&);
 
+// copies into OCTET_STRING
 void copy(const OCTET_STRING_t& src, ByteBuffer& dst);
 void copy(const std::uint8_t* src, std::size_t size, OCTET_STRING_t& dst);
 void copy(const ByteBuffer& src, OCTET_STRING_t& dst);
@@ -126,9 +128,11 @@ template<std::size_t N> void copy(const std::array<std::uint8_t, N>& src, OCTET_
 {
     copy(src.data(), src.size(), dst);
 }
-void copy_left_padded(const ByteBuffer& src, OCTET_STRING_t& dst, std::size_t len);
+// false if source exceeds len
+bool copy_left_padded(const ByteBuffer& src, OCTET_STRING_t& dst, std::size_t len);
 
-Vanetza_Security2_HashAlgorithm_t convert(HashAlgorithm);
+// none for a hash algorithm without ASN.1 representation
+boost::optional<Vanetza_Security2_HashAlgorithm_t> convert(HashAlgorithm);
 ByteBuffer to_buffer(const OCTET_STRING_t&);
 
 std::string to_string(const OCTET_STRING_t&);

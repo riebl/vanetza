@@ -22,7 +22,8 @@ public:
     CertificateRevocationList();
     bool decode(const std::string&);
     bool decode(const ByteBuffer&);
-    ByteBuffer encode() const;
+    // encoded message, empty if it cannot be encoded (see error)
+    ByteBuffer encode(asn1::asn1c_error& error) const;
 
     /**
      * Read the OER-encoded CRL message from a file and decode it.

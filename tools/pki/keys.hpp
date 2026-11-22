@@ -40,17 +40,17 @@ std::string key_type_name(KeyType);
 /**
  * Populate an ASN.1 PublicVerificationKey CHOICE from a PublicKey.
  *
- * \throws std::invalid_argument on unsupported key types
+ * \return false for an unsupported key type or a malformed key
  */
-void set_verification_key(struct Vanetza_Security2_PublicVerificationKey&, const PublicKey&);
+bool set_verification_key(struct Vanetza_Security2_PublicVerificationKey&, const PublicKey&);
 
 /**
  * Populate an ASN.1 PublicEncryptionKey from a PublicKey.
  * Sets supportedSymmAlg to AES-128-CCM.
  *
- * \throws std::invalid_argument on unsupported key types
+ * \return false for an unsupported key type or a malformed key
  */
-void set_encryption_key(struct Vanetza_Security2_PublicEncryptionKey&, const PublicKey&);
+bool set_encryption_key(struct Vanetza_Security2_PublicEncryptionKey&, const PublicKey&);
 
 } // namespace pki
 } // namespace vanetza

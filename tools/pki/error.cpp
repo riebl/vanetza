@@ -37,6 +37,8 @@ public:
                 return "certificate carries no encryption key";
             case Error::NotFound:
                 return "not found";
+            case Error::EncodingFailure:
+                return "encoding failed";
             default:
                 return "unknown PKI error";
         }

@@ -51,7 +51,7 @@ std::error_code CrlFilesystemStore::store(const CertificateRevocationList& crl)
     if (!issuer) {
         return issuer.error();
     }
-    return security::persistence::write_file(filename(*issuer), crl.encode());
+    return write_item(filename(*issuer), crl);
 }
 
 bool CrlFilesystemStore::is_revoked(const security::HashedId8& issuer, const security::HashedId8& cert) const
