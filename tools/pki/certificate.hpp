@@ -20,7 +20,7 @@ namespace pki
 {
 
 using security::v3::Certificate;
-using security::v3::CertificateRole;
+using security::CertificateRole;
 
 } // namespace pki
 } // namespace vanetza

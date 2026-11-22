@@ -6,6 +6,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/position_fix.hpp>
 #include <vanetza/net/packet_variant.hpp>
+#include <vanetza/security/certificate_role.hpp>
 #include <vanetza/security/hashed_id.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/public_key.hpp>
@@ -31,18 +32,6 @@ namespace v3
 
 // forward declaration
 class Certificate;
-
-// PKI role inferred from issuer, permissions and CertificateId (TS 103 097 clause 7.2)
-enum class CertificateRole
-{
-    Unknown, // matches none of the below
-    RootCa, // self-issued CA signing CTL and CRL (7.2.3)
-    EnrolmentAuthority, // subordinate CA issuing enrolment credentials (7.2.4)
-    AuthorizationAuthority, // subordinate CA issuing authorization tickets (7.2.4)
-    EnrolmentCredential, // end entity with CertificateId name (7.2.2)
-    AuthorizationTicket, // end entity with CertificateId none (7.2.1)
-    TrustListManager, // self-issued, signs CTL, no certIssuePermissions (7.2.5)
-};
 
 /**
  * Read-only view on a certificate

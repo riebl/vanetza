@@ -347,7 +347,6 @@ void add_issue_permissions(v3::Certificate& cert, std::initializer_list<ItsAid> 
 
 TEST(CertificateV3, role)
 {
-    using v3::CertificateRole;
 
     v3::Certificate root = make_role_certificate(true, { aid::CTL, aid::CRL });
     add_issue_permissions(root, {});
