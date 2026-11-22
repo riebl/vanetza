@@ -163,7 +163,7 @@ TEST_P(SoftwareSigningKeysTest, created_signing_key_is_stored)
     ASSERT_TRUE(key.has_value());
     expected<PublicKey> public_key = security->public_key(*key);
     ASSERT_TRUE(public_key.has_value());
-    boost::optional<PrivateKey> stored = credentials->fetch(*public_key).value();
+    expected<PrivateKey> stored = credentials->fetch(*public_key);
     ASSERT_TRUE(stored);
     EXPECT_EQ(KeyType::NistP256, stored->type);
     EXPECT_EQ(ByteBuffer(key->data.begin() + 1, key->data.end()), stored->key);
@@ -175,9 +175,9 @@ TEST_P(SoftwareSigningKeysTest, discarded_key_is_removed_from_storage)
     ASSERT_TRUE(key.has_value());
     expected<PublicKey> public_key = security->public_key(*key);
     ASSERT_TRUE(public_key.has_value());
-    ASSERT_TRUE(credentials->fetch(*public_key).value());
+    ASSERT_TRUE(credentials->fetch(*public_key));
     EXPECT_TRUE(security->discard_key(*key));
-    EXPECT_FALSE(credentials->fetch(*public_key).value());
+    EXPECT_FALSE(credentials->fetch(*public_key));
 }
 
 TEST_P(SoftwareSigningKeysTest, malformed_key_reference_cannot_be_discarded)
@@ -243,7 +243,7 @@ TEST_P(SoftwareSigningKeysTest, imported_key_is_stored)
     ASSERT_TRUE(reference.has_value()) << reference.error().message();
     expected<PublicKey> public_key = security->public_key(*reference);
     ASSERT_TRUE(public_key.has_value());
-    boost::optional<PrivateKey> stored = credentials->fetch(*public_key).value();
+    expected<PrivateKey> stored = credentials->fetch(*public_key);
     ASSERT_TRUE(stored);
     EXPECT_EQ(KeyType::BrainpoolP384r1, stored->type);
     EXPECT_EQ(bp384_scalar, stored->key);

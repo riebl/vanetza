@@ -55,12 +55,12 @@ std::error_code CredentialFilesystemStorage::store(const PublicKey& pub, const P
     return security::persistence::save_private_key_pem(build_key_path(pub), EcKeyPair { priv, pub });
 }
 
-expected<boost::optional<PrivateKey>> CredentialFilesystemStorage::fetch(const PublicKey& pub)
+expected<PrivateKey> CredentialFilesystemStorage::fetch(const PublicKey& pub)
 {
     const std::filesystem::path path = build_key_path(pub);
     std::error_code error;
     if (!std::filesystem::exists(path, error)) {
-        return error ? expected<boost::optional<PrivateKey>>(error) : boost::optional<PrivateKey>();
+        return error ? error : make_error_code(security::SecurityModuleError::KeyNotFound);
     }
     const expected<EcKeyPair> keys = security::persistence::load_private_key_pem(path);
     if (!keys) {
@@ -68,7 +68,7 @@ expected<boost::optional<PrivateKey>> CredentialFilesystemStorage::fetch(const P
     } else if (keys->private_key.type != pub.type) {
         return make_error_code(security::persistence::PersistenceError::ContentMismatch);
     }
-    return boost::optional<PrivateKey>(keys->private_key);
+    return keys->private_key;
 }
 
 expected<bool> CredentialFilesystemStorage::discard(const PublicKey& key)

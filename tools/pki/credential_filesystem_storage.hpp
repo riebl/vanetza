@@ -14,7 +14,7 @@ public:
     explicit CredentialFilesystemStorage(const std::filesystem::path& root);
 
     std::error_code store(const PublicKey&, const PrivateKey&) override;
-    expected<boost::optional<PrivateKey>> fetch(const PublicKey&) override;
+    expected<PrivateKey> fetch(const PublicKey&) override;
     expected<bool> discard(const PublicKey&) override;
     std::error_code visit(Visitor&) const override;
 

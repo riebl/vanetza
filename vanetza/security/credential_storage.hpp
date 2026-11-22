@@ -3,7 +3,7 @@
 #include <vanetza/common/expected.hpp>
 #include <vanetza/security/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
-#include <boost/optional/optional.hpp>
+#include <vanetza/security/security_module_error.hpp>
 #include <system_error>
 
 namespace vanetza
@@ -35,8 +35,8 @@ public:
     virtual std::error_code store(const PublicKey&, const PrivateKey&) = 0;
 
     /// \brief Fetch the private key stored for a public key.
-    /// \return private key, none if not stored, or error
-    virtual expected<boost::optional<PrivateKey>> fetch(const PublicKey&) = 0;
+    /// \return private key, or error, e.g. SecurityModuleError::KeyNotFound if none is stored
+    virtual expected<PrivateKey> fetch(const PublicKey&) = 0;
 
     /// \brief Discard the private key stored for a public key.
     /// \return true if a key has been removed, false if none is stored, or error

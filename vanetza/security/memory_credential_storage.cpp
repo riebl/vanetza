@@ -20,13 +20,13 @@ std::error_code MemoryCredentialStorage::store(const PublicKey& pub, const Priva
     return std::error_code();
 }
 
-expected<boost::optional<PrivateKey>> MemoryCredentialStorage::fetch(const PublicKey& pub)
+expected<PrivateKey> MemoryCredentialStorage::fetch(const PublicKey& pub)
 {
     auto it = m_credentials.find(canonical_hexstring(pub));
     if (it != m_credentials.end()) {
-        return boost::optional<PrivateKey>(it->second);
+        return it->second;
     }
-    return boost::optional<PrivateKey>();
+    return make_error_code(SecurityModuleError::KeyNotFound);
 }
 
 expected<bool> MemoryCredentialStorage::discard(const PublicKey& pub)

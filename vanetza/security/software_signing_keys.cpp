@@ -146,15 +146,14 @@ expected<KeyReference> SoftwareSigningKeys::find_key(const PublicKey& key)
         return make_error_code(SecurityModuleError::KeyNotFound);
     }
 
-    const expected<boost::optional<PrivateKey>> priv_key = m_credential_storage->fetch(key);
+    const expected<PrivateKey> priv_key = m_credential_storage->fetch(key);
     if (!priv_key) {
-        return make_error_code(SecurityModuleError::ModuleFailure);
-    } else if (!*priv_key) {
-        return make_error_code(SecurityModuleError::KeyNotFound);
+        return make_error_code(priv_key.error() == SecurityModuleError::KeyNotFound ?
+            SecurityModuleError::KeyNotFound : SecurityModuleError::ModuleFailure);
     }
 
     // credential storage holds signing keys only, thus any valid key is usable for signing
-    KeyReference reference = make_key_reference(**priv_key);
+    KeyReference reference = make_key_reference(*priv_key);
     if (!public_key_of(reference)) {
         return make_error_code(SecurityModuleError::ModuleFailure);
     }

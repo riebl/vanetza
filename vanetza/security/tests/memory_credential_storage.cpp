@@ -6,6 +6,7 @@
 #include <string>
 
 using vanetza::ByteBuffer;
+using vanetza::expected;
 using namespace vanetza::security;
 
 namespace
@@ -23,6 +24,12 @@ PublicKey make_public_key(std::uint8_t x, KeyCompression compression)
 PrivateKey make_private_key(std::uint8_t scalar)
 {
     return PrivateKey { KeyType::NistP256, ByteBuffer(32, scalar) };
+}
+
+// storage reports a key not being stored by KeyNotFound
+bool is_not_found(const expected<PrivateKey>& fetched)
+{
+    return !fetched && fetched.error() == SecurityModuleError::KeyNotFound;
 }
 
 class ScalarCollector : public CredentialStorage::Visitor
@@ -61,20 +68,20 @@ TEST_F(MemoryCredentialStorageTest, fetches_stored_private_keys)
     ASSERT_FALSE(storage.store(pub_a, priv_a));
     ASSERT_FALSE(storage.store(pub_b, priv_b));
 
-    boost::optional<PrivateKey> fetched_a = storage.fetch(pub_a).value();
+    expected<PrivateKey> fetched_a = storage.fetch(pub_a);
     ASSERT_TRUE(fetched_a);
     EXPECT_EQ(priv_a.type, fetched_a->type);
     EXPECT_EQ(priv_a.key, fetched_a->key);
 
-    boost::optional<PrivateKey> fetched_b = storage.fetch(pub_b).value();
+    expected<PrivateKey> fetched_b = storage.fetch(pub_b);
     ASSERT_TRUE(fetched_b);
     EXPECT_EQ(priv_b.key, fetched_b->key);
 }
 
-TEST_F(MemoryCredentialStorageTest, fetch_of_unknown_key_is_none)
+TEST_F(MemoryCredentialStorageTest, fetch_of_unknown_key_is_not_found)
 {
     ASSERT_FALSE(storage.store(pub_a, priv_a));
-    EXPECT_FALSE(storage.fetch(pub_b).value());
+    EXPECT_TRUE(is_not_found(storage.fetch(pub_b)));
 }
 
 TEST_F(MemoryCredentialStorageTest, fetch_ignores_compression_form_of_public_key)
@@ -83,7 +90,7 @@ TEST_F(MemoryCredentialStorageTest, fetch_ignores_compression_form_of_public_key
     uncompressed.y.assign(32, 0x44); // even y matches Y0
     ASSERT_FALSE(storage.store(uncompressed, priv_a));
 
-    boost::optional<PrivateKey> fetched = storage.fetch(make_public_key(0x33, KeyCompression::Y0)).value();
+    expected<PrivateKey> fetched = storage.fetch(make_public_key(0x33, KeyCompression::Y0));
     ASSERT_TRUE(fetched);
     EXPECT_EQ(priv_a.key, fetched->key);
 }
@@ -96,7 +103,7 @@ TEST_F(MemoryCredentialStorageTest, malformed_public_key_is_invalid_argument)
 
     // malformed keys must not share a stored credential
     PublicKey uncompressed_without_y = make_public_key(0x22, KeyCompression::NoCompression);
-    EXPECT_FALSE(storage.fetch(uncompressed_without_y).value());
+    EXPECT_TRUE(is_not_found(storage.fetch(uncompressed_without_y)));
 }
 
 TEST_F(MemoryCredentialStorageTest, discard_reports_whether_key_was_removed)
@@ -105,8 +112,8 @@ TEST_F(MemoryCredentialStorageTest, discard_reports_whether_key_was_removed)
     ASSERT_FALSE(storage.store(pub_b, priv_b));
 
     EXPECT_TRUE(storage.discard(pub_a).value());
-    EXPECT_FALSE(storage.fetch(pub_a).value());
-    EXPECT_TRUE(storage.fetch(pub_b).value());
+    EXPECT_TRUE(is_not_found(storage.fetch(pub_a)));
+    EXPECT_TRUE(storage.fetch(pub_b));
     EXPECT_FALSE(storage.discard(pub_a).value());
 }
 

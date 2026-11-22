@@ -4,12 +4,19 @@
 #include "unique_test_directory.hpp"
 #include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
+#include <vanetza/security/security_module_error.hpp>
 #include <gtest/gtest.h>
 #include <fstream>
 #include <set>
 #include <vector>
 
 using namespace vanetza::pki;
+
+// storage reports a key not being stored by KeyNotFound
+static bool is_not_found(const vanetza::expected<PrivateKey>& fetched)
+{
+    return !fetched && fetched.error() == vanetza::security::SecurityModuleError::KeyNotFound;
+}
 
 static const std::string privKeyPem =
     "-----BEGIN EC PRIVATE KEY-----\n"
@@ -71,9 +78,9 @@ TEST_F(CredentialFilesystemStorageTest, store_and_fetch)
     const std::string filename = "025480D4569E504D8E1A14CC0ED7EAD0CF1349B884A9B79BE52F4A4CE162A375E4.pem";
     std::filesystem::remove(root / filename);
     EXPECT_FALSE(std::filesystem::is_regular_file(root / filename));
-    EXPECT_FALSE(storage.fetch(pub).value());
+    EXPECT_TRUE(is_not_found(storage.fetch(pub)));
     ASSERT_FALSE(storage.store(pub, priv));
-    boost::optional<PrivateKey> fetched = storage.fetch(pub).value();
+    vanetza::expected<PrivateKey> fetched = storage.fetch(pub);
     ASSERT_TRUE(fetched);
     EXPECT_EQ(priv.type, fetched->type);
     EXPECT_EQ(priv.key, fetched->key);
@@ -134,7 +141,7 @@ TEST_F(CredentialFilesystemStorageTest, discard_reports_whether_key_was_removed)
     ASSERT_FALSE(storage.store(pub, keys.private_key));
 
     EXPECT_TRUE(storage.discard(pub).value());
-    EXPECT_FALSE(storage.fetch(pub).value());
+    EXPECT_TRUE(is_not_found(storage.fetch(pub)));
     EXPECT_FALSE(storage.discard(pub).value());
 }
 
@@ -144,7 +151,9 @@ TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)
     const PublicKey pub = test_public_key(KeyType::NistP256);
     std::ofstream(root / (vanetza::security::canonical_hexstring(pub) + ".pem")) << "no PEM content";
 
-    EXPECT_TRUE(storage.fetch(pub).has_error());
+    vanetza::expected<PrivateKey> fetched = storage.fetch(pub);
+    ASSERT_TRUE(fetched.has_error());
+    EXPECT_FALSE(is_not_found(fetched));
 }
 
 TEST_F(CredentialFilesystemStorageTest, key_file_of_other_key_type_is_content_mismatch)
@@ -154,7 +163,7 @@ TEST_F(CredentialFilesystemStorageTest, key_file_of_other_key_type_is_content_mi
     ASSERT_FALSE(vanetza::security::persistence::save_private_key_pem(
         root / (vanetza::security::canonical_hexstring(p256) + ".pem"), test_key_pair(KeyType::BrainpoolP256r1)));
 
-    vanetza::expected<boost::optional<PrivateKey>> fetched = storage.fetch(p256);
+    vanetza::expected<PrivateKey> fetched = storage.fetch(p256);
     ASSERT_TRUE(fetched.has_error());
     EXPECT_EQ(vanetza::security::persistence::PersistenceError::ContentMismatch, fetched.error());
 }
@@ -181,7 +190,7 @@ TEST_F(CredentialFilesystemStorageTest, fetch_keeps_leading_zeros)
         const PublicKey pub = test_public_key(type);
         for (const PrivateKey& key : { priv, leading_zero }) {
             ASSERT_FALSE(storage.store(pub, key));
-            boost::optional<PrivateKey> fetched = storage.fetch(pub).value();
+            vanetza::expected<PrivateKey> fetched = storage.fetch(pub);
             ASSERT_TRUE(fetched);
             EXPECT_EQ(key.type, fetched->type);
             EXPECT_EQ(key.key, fetched->key);
