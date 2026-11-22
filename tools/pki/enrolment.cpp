@@ -267,11 +267,9 @@ EnrolmentAuthority build_enrolment_authority(Context& ctx)
     EnrolmentAuthority ea;
     ea.certificate = std::move(cert);
     ea.its_access_point = ctx.ea_url;
-    boost::optional<HashedId8> ea_hid8 = ea.certificate.calculate_digest(*ctx.cfg.crypto);
-    if (!ea_hid8) {
-        throw DecodingFailure("cannot calculate digest of EA certificate");
-    }
-    std::cout << "Manual EA " << hexstring(*ea_hid8) << " at " << ctx.ea_url << "\n";
+    HashedId8 ea_hid8 = value_or_throw<DecodingFailure>(ea.certificate.calculate_digest(*ctx.cfg.crypto),
+        "cannot calculate digest of EA certificate");
+    std::cout << "Manual EA " << hexstring(ea_hid8) << " at " << ctx.ea_url << "\n";
     return ea;
 }
 
@@ -286,11 +284,9 @@ EnrolmentAuthority build_enrolment_authority(Context& ctx)
 void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, const EnrolmentAuthority& ea,
     ScopedKeyPair& scoped_verification_key)
 {
-    boost::optional<HashedId8> ea_cert_hid8 = ea.certificate.calculate_digest(*ctx.cfg.crypto);
-    if (!ea_cert_hid8) {
-        throw DecodingFailure("cannot calculate digest of EA certificate");
-    }
-    std::cout << "Enroling against EA certificate: " << hexstring(*ea_cert_hid8) << "\n";
+    HashedId8 ea_cert_hid8 = value_or_throw<DecodingFailure>(ea.certificate.calculate_digest(*ctx.cfg.crypto),
+        "cannot calculate digest of EA certificate");
+    std::cout << "Enroling against EA certificate: " << hexstring(ea_cert_hid8) << "\n";
 
     EncryptedRequest request = build_enrolment_request(*ctx.cfg.security, *ctx.cfg.crypto, params, ea.certificate);
 
@@ -331,17 +327,12 @@ void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, c
     }
 
     Certificate& ec = *ec_resp.certificate;
-    boost::optional<HashedId8> ec_hid8 = ec.calculate_digest(*ctx.cfg.crypto);
-    if (!ec_hid8) {
-        throw DecodingFailure("cannot calculate digest of received EC");
-    }
+    HashedId8 ec_hid8 = value_or_throw<DecodingFailure>(ec.calculate_digest(*ctx.cfg.crypto),
+        "cannot calculate digest of received EC");
     scoped_verification_key.commit();
-    if (std::error_code error = ctx.cfg.enrolment_credentials->store(ec)) {
-        throw std::system_error(error, "could not store received EC");
-    } else if ((error = ctx.cfg.station->set_ec_identifier(*ec_hid8))) {
-        throw std::system_error(error, "could not set EC identifier");
-    }
-    std::cout << "Stored new EC with HashedId8 = " << hexstring(*ec_hid8) << "\n";
+    throw_if_error(ctx.cfg.enrolment_credentials->store(ec), "could not store received EC");
+    throw_if_error(ctx.cfg.station->set_ec_identifier(ec_hid8), "could not set EC identifier");
+    std::cout << "Stored new EC with HashedId8 = " << hexstring(ec_hid8) << "\n";
 
     // safety check
     const boost::optional<PublicKey> ec_public_key = ec.get_public_key();
@@ -366,9 +357,8 @@ void perform_initial_enrolment(Context& ctx)
     const KeyReference canonical_signer = find_canonical_private_key(ctx.cfg);
 
     // set permanent canonical identifier
-    if (std::error_code error = ctx.cfg.station->set_canonical_identifier(ctx.bootstrap.identifier)) {
-        throw std::system_error(error, "could not set canonical identifier");
-    }
+    throw_if_error(ctx.cfg.station->set_canonical_identifier(ctx.bootstrap.identifier),
+        "could not set canonical identifier");
     std::cout << "Canonical identifier: " << ctx.bootstrap.identifier << "\n";
     std::cout << "Canonical public key: " << security::canonical_hexstring(*canonical_key) << "\n";
 
@@ -397,11 +387,9 @@ void perform_enrolment_renewal(Context& ctx)
     } else if (!ec_cert) {
         throw std::system_error(ec_cert.error(), "could not fetch EC certificate");
     }
-    const boost::optional<PublicKey> ec_public_key = ec_cert->get_public_key();
-    if (!ec_public_key) {
-        throw DecodingFailure("EC certificate has no verification key");
-    }
-    expected<KeyReference> ec_key = ctx.cfg.security->find_signing_key(*ec_public_key);
+    const PublicKey ec_public_key = value_or_throw<DecodingFailure>(ec_cert->get_public_key(),
+        "EC certificate has no verification key");
+    expected<KeyReference> ec_key = ctx.cfg.security->find_signing_key(ec_public_key);
     if (!ec_key) {
         throw UsageError("no EC private key available", "re-run 'enrolment initial'");
     }
@@ -411,7 +399,7 @@ void perform_enrolment_renewal(Context& ctx)
     // Fresh verification key for the new EC
     // TS 102 941 §6.2.3.2.1 mandates a new key pair on every enrolment request).
     ScopedKeyPair scoped_verification_key(*ctx.cfg.security,
-        ctx.cfg.security->create_signing_key(ctx.verification_key_type(*ec_public_key)).value());
+        ctx.cfg.security->create_signing_key(ctx.verification_key_type(ec_public_key)).value());
 
     std::cout << "Renewing EC " << hexstring(*ec_id) << "\n";
 

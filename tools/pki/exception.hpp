@@ -1,7 +1,12 @@
 #pragma once
 
+#include <vanetza/common/expected.hpp>
+#include <boost/optional/optional.hpp>
 #include <stdexcept>
 #include <string>
+#include <system_error>
+#include <type_traits>
+#include <utility>
 
 namespace vanetza
 {
@@ -32,6 +37,38 @@ public:
 private:
     std::string m_remedy;
 };
+
+// value of an optional result, otherwise throws Exception carrying message
+template<typename Exception = std::runtime_error, typename T>
+T value_or_throw(boost::optional<T> result, const std::string& message)
+{
+    if (!result) {
+        throw Exception(message);
+    }
+    return std::move(*result);
+}
+
+// value of an expected result, otherwise throws Exception carrying context and the result's error
+template<typename Exception = std::system_error, typename T>
+T value_or_throw(expected<T> result, const std::string& context)
+{
+    if (!result) {
+        if constexpr (std::is_same<Exception, std::system_error>::value) {
+            throw std::system_error(result.error(), context);
+        } else {
+            throw Exception(context + ": " + result.error().message());
+        }
+    }
+    return std::move(*result);
+}
+
+// throws std::system_error carrying error and context if there is an error
+inline void throw_if_error(const std::error_code& error, const std::string& context)
+{
+    if (error) {
+        throw std::system_error(error, context);
+    }
+}
 
 } // namespace pki
 } // namespace vanetza

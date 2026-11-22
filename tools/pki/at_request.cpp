@@ -51,27 +51,20 @@ void add_app_permissions(Vanetza_Security2_CertificateSubjectAttributes_t& csa, 
 void encrypt_into(DataEncrypted_t& dest, SecurityModule& security,
     CryptoProvider& crypto, const ByteBuffer& plaintext, const Certificate& recipient_certificate)
 {
-    boost::optional<PublicKey> enc_key = recipient_certificate.get_public_encryption_key();
-    if (!enc_key) {
-        throw DecodingFailure("recipient certificate has no encryption key");
-    }
+    PublicKey enc_key = value_or_throw<DecodingFailure>(recipient_certificate.get_public_encryption_key(),
+        "recipient certificate has no encryption key");
     boost::optional<Sha256Hash> recipient_hash = calculate_recipient_hash(crypto, recipient_certificate);
     boost::optional<HashedId8> recipient_digest = recipient_certificate.calculate_digest(crypto);
     if (!recipient_hash || !recipient_digest) {
         throw DecodingFailure("recipient certificate has no canonical encoding");
     }
-    expected<security::Aes128Key> key = security.generate_aes_key();
-    if (!key) {
-        throw std::runtime_error("AES key generation failed: " + key.error().message());
-    }
-    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*enc_key, *key, *recipient_hash);
-    if (!encrypted_key) {
-        throw std::runtime_error("key encryption failed: " + encrypted_key.error().message());
-    }
+    security::Aes128Key key = value_or_throw(security.generate_aes_key(), "AES key generation failed");
+    EncryptedSymmetricKey encrypted_key = value_or_throw(security.encrypt_key(enc_key, key, *recipient_hash),
+        "key encryption failed");
 
     EncryptedData::init(dest);
-    EncryptedData::set_aes_ccm_ciphertext(dest, crypto, *key, plaintext);
-    EncryptedData::append_recipient_info(dest, *encrypted_key, *recipient_digest);
+    EncryptedData::set_aes_ccm_ciphertext(dest, crypto, key, plaintext);
+    EncryptedData::append_recipient_info(dest, encrypted_key, *recipient_digest);
 }
 
 void validate(const AuthorizationRequestParameters& p)
@@ -118,20 +111,15 @@ ByteBuffer build_signed_authorization_request(
     }
 
     // 2. Random 32-byte hmacKey
-    expected<security::HmacKey> hmac_key = security.generate_hmac_key();
-    if (!hmac_key) {
-        throw std::runtime_error("HMAC key generation failed: " + hmac_key.error().message());
-    }
-    auto hmac_key_view = create_byte_view(hmac_key->octets);
+    security::HmacKey hmac_key = value_or_throw(security.generate_hmac_key(), "HMAC key generation failed");
+    auto hmac_key_view = create_byte_view(hmac_key.octets);
     asn1::assign(iar.hmacKey, hmac_key_view);
 
     // 3. SharedAtRequest
     Vanetza_Security2_SharedAtRequest_t& sar = iar.sharedAtRequest;
-    boost::optional<HashedId8> ea_hid8 = params.ea_certificate->calculate_digest(crypto);
-    if (!ea_hid8) {
-        throw DecodingFailure("AuthorizationRequest: EA certificate has no canonical encoding");
-    }
-    OCTET_STRING_fromBuf(&sar.eaId, reinterpret_cast<const char*>(ea_hid8->octets.data()), ea_hid8->octets.size());
+    HashedId8 ea_hid8 = value_or_throw<DecodingFailure>(params.ea_certificate->calculate_digest(crypto),
+        "AuthorizationRequest: EA certificate has no canonical encoding");
+    OCTET_STRING_fromBuf(&sar.eaId, reinterpret_cast<const char*>(ea_hid8.octets.data()), ea_hid8.octets.size());
     sar.certificateFormat = Vanetza_Security2_CertificateFormat_ts103097v131;
     add_app_permissions(sar.requestedSubjectAttributes, params.permissions);
     if (params.validity_period) {
@@ -150,11 +138,10 @@ ByteBuffer build_signed_authorization_request(
             asn1::encode_oer(asn_DEF_Vanetza_Security2_PublicEncryptionKey, iar.publicKeys.encryptionKey);
         hmac_input.insert(hmac_input.end(), enc_oer.begin(), enc_oer.end());
     }
-    expected<security::Sha256Hmac> hmac = crypto.calculate_hmac_sha256(hmac_key_view, create_byte_view(hmac_input));
-    if (!hmac) {
-        throw std::runtime_error("HMAC calculation failed: " + hmac.error().message());
-    }
-    const security::KeyTag key_tag(*hmac);
+    security::Sha256Hmac hmac =
+        value_or_throw(crypto.calculate_hmac_sha256(hmac_key_view, create_byte_view(hmac_input)),
+            "HMAC calculation failed");
+    const security::KeyTag key_tag(hmac);
     asn1::assign(sar.keyTag, create_byte_view(key_tag.octets));
 
     // 5. EC proof: external-payload signed data over SharedAtRequest, signed by EC.
@@ -190,27 +177,20 @@ EncryptedRequest build_authorization_request(
 
     ByteBuffer plaintext = build_signed_authorization_request(security, crypto, params);
 
-    boost::optional<PublicKey> aa_enc_key = params.aa_certificate->get_public_encryption_key();
-    if (!aa_enc_key) {
-        throw DecodingFailure("AuthorizationRequest: AA certificate has no encryption key");
-    }
+    PublicKey aa_enc_key = value_or_throw<DecodingFailure>(params.aa_certificate->get_public_encryption_key(),
+        "AuthorizationRequest: AA certificate has no encryption key");
     boost::optional<Sha256Hash> aa_hash = calculate_recipient_hash(crypto, *params.aa_certificate);
     boost::optional<HashedId8> aa_hid8 = params.aa_certificate->calculate_digest(crypto);
     if (!aa_hash || !aa_hid8) {
         throw DecodingFailure("AuthorizationRequest: AA certificate has no canonical encoding");
     }
-    expected<security::Aes128Key> key = security.generate_aes_key();
-    if (!key) {
-        throw std::runtime_error("AES key generation failed: " + key.error().message());
-    }
-    expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*aa_enc_key, *key, *aa_hash);
-    if (!encrypted_key) {
-        throw std::runtime_error("key encryption failed: " + encrypted_key.error().message());
-    }
+    security::Aes128Key key = value_or_throw(security.generate_aes_key(), "AES key generation failed");
+    EncryptedSymmetricKey encrypted_key = value_or_throw(security.encrypt_key(aa_enc_key, key, *aa_hash),
+        "key encryption failed");
 
-    EncryptedRequest request { EncryptedData {}, *key };
+    EncryptedRequest request { EncryptedData {}, key };
     request.message.generate_ciphertext(crypto, request.key, plaintext);
-    request.message.add_recipient_info(*aa_hid8, *encrypted_key);
+    request.message.add_recipient_info(*aa_hid8, encrypted_key);
     return request;
 }
 

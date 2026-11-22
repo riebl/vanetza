@@ -57,9 +57,7 @@ void check_keyfile_writable(const Context& ctx)
 void write_keyfile(const Context& ctx)
 {
     const EcKeyPair keys { export_canonical_private_key(ctx.cfg), *ctx.cfg.station->get_canonical_key() };
-    if (std::error_code error = security::persistence::save_private_key_pem(ctx.path, keys)) {
-        throw std::system_error(error, "writing " + ctx.path.string());
-    }
+    throw_if_error(security::persistence::save_private_key_pem(ctx.path, keys), "writing " + ctx.path.string());
     std::cout << "Wrote " << ctx.path.string() << "\n";
 }
 

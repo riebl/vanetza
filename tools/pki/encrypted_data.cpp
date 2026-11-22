@@ -41,14 +41,11 @@ void EncryptedData::init(asn1c_type& dest)
 void EncryptedData::set_aes_ccm_ciphertext(asn1c_type& dest, CryptoProvider& crypto,
     const security::Aes128Key& key, const ByteBuffer& plaintext)
 {
-    expected<AesCcmCiphertext> encrypted = crypto.encrypt_aes_ccm(key, plaintext);
-    if (!encrypted) {
-        throw std::runtime_error("encryption failed: " + encrypted.error().message());
-    }
+    AesCcmCiphertext encrypted = value_or_throw(crypto.encrypt_aes_ccm(key, plaintext), "encryption failed");
     auto& aes = dest.content->choice.encryptedData.ciphertext;
     aes.present = Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm;
-    copy(encrypted->nonce, aes.choice.aes128ccm.nonce);
-    copy(encrypted->ciphertext, aes.choice.aes128ccm.ccmCiphertext);
+    copy(encrypted.nonce, aes.choice.aes128ccm.nonce);
+    copy(encrypted.ciphertext, aes.choice.aes128ccm.ccmCiphertext);
 }
 
 void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymmetricKey& key, const HashedId8& cert)
@@ -147,11 +144,9 @@ ByteBuffer EncryptedData::decrypt(CryptoProvider& crypto, const security::Aes128
     std::copy_n(aes_ccm->nonce.buf, ciphertext.nonce.size(), ciphertext.nonce.begin());
     ciphertext.ciphertext = copy(aes_ccm->ccmCiphertext);
 
-    expected<ByteBuffer> plaintext = crypto.decrypt_aes_ccm(key, ciphertext);
-    if (!plaintext) {
-        throw DecodingFailure("encrypted PKI response: " + plaintext.error().message());
-    }
-    return std::move(*plaintext);
+    ByteBuffer plaintext = value_or_throw<DecodingFailure>(crypto.decrypt_aes_ccm(key, ciphertext),
+        "encrypted PKI response");
+    return plaintext;
 }
 
 boost::optional<Sha256Hash> calculate_recipient_hash(CryptoProvider& crypto, const Certificate& recipient)

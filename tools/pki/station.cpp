@@ -1,5 +1,6 @@
 #include "station.hpp"
 #include "certificate.hpp"
+#include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "hashed_id8_validator.hpp"
 #include "keys.hpp"
@@ -66,9 +67,7 @@ void set_root_ca(Context& ctx)
 {
     if (auto cert = ctx.cfg.root_ca->fetch(ctx.root_ca)) {
         if (cert->role() == CertificateRole::RootCa) {
-            if (std::error_code error = ctx.cfg.station->set_root_ca(ctx.root_ca)) {
-                throw std::system_error(error, "could not set Root CA");
-            }
+            throw_if_error(ctx.cfg.station->set_root_ca(ctx.root_ca), "could not set Root CA");
             std::cout << "Found Root CA certificate in cache.\n";
         } else {
             std::cout << "Found certificate matching " << hexstring(ctx.root_ca)
@@ -90,9 +89,7 @@ std::shared_ptr<CLI::App> build_station_command(const MainConfig& cfg)
     set_canonical->add_option("id", ctx->canonical, "canonical identifier")->required();
     set_canonical->callback([ctx]() {
         ctx->action = [ctx]() {
-            if (std::error_code error = ctx->cfg.station->set_canonical_identifier(ctx->canonical)) {
-                throw std::system_error(error, "could not set canonical identifier");
-            }
+            throw_if_error(ctx->cfg.station->set_canonical_identifier(ctx->canonical), "could not set canonical identifier");
         };
     });
 

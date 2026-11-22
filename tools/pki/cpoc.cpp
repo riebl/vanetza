@@ -79,9 +79,7 @@ boost::optional<std::tuple<Certificate, HashedId8>> lookup_default_tlm_certifica
         }
         return true;
     });
-    if (std::error_code error = storage.visit(latest_valid)) {
-        throw std::system_error(error, "could not list TLM certificates");
-    }
+    throw_if_error(storage.visit(latest_valid), "could not list TLM certificates");
     return match;
 }
 
@@ -109,19 +107,14 @@ void list_tlm(Context& context)
     });
 
     std::cout << "Trusted TLM certificates are:\n";
-    if (std::error_code error = storage.visit(printer)) {
-        throw std::system_error(error, "could not list TLM certificates");
-    }
+    throw_if_error(storage.visit(printer), "could not list TLM certificates");
 }
 
 void fetch_tlm(Context& context, const HashedId8* id, bool dry_run)
 {
     Certificate tlm = fetch_tlm_certificate(context.cpoc_url, id);
-    const boost::optional<HashedId8> tlm_digest = tlm.calculate_digest(*context.cfg.crypto);
-    if (!tlm_digest) {
-        throw DecodingFailure("cannot calculate digest of fetched TLM certificate");
-    }
-    const HashedId8 tlm_hid8 = *tlm_digest;
+    const HashedId8 tlm_hid8 = value_or_throw<DecodingFailure>(tlm.calculate_digest(*context.cfg.crypto),
+        "cannot calculate digest of fetched TLM certificate");
     if (id && *id != tlm_hid8) {
         throw VerificationFailure("fetched TLM certificate's HashedId8 does not match requested HashedId8");
     }
@@ -133,9 +126,7 @@ void fetch_tlm(Context& context, const HashedId8* id, bool dry_run)
                   << ". Storage unchanged in this dry run.\n";
         return;
     }
-    if (std::error_code error = context.cfg.tlm->store(tlm)) {
-        throw std::system_error(error, "could not store TLM certificate");
-    }
+    throw_if_error(context.cfg.tlm->store(tlm), "could not store TLM certificate");
     if (name.empty()) {
         std::cout << "Added TLM certificate (" << hex_hid8 << ")\n";
     } else {
@@ -199,9 +190,7 @@ void list_ectl(Context& context)
     }
     std::cout << "ECTL contains:\n";
     CtlListingVisitor visitor(*context.cfg.crypto);
-    if (std::error_code error = ctl->visit_tlm_ctl(visitor)) {
-        throw std::system_error(error, "could not list ECTL");
-    }
+    throw_if_error(ctl->visit_tlm_ctl(visitor), "could not list ECTL");
 }
 
 // tlm_id == nullptr -> use the locally known latest TLM certificate.
@@ -280,9 +269,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
             }
             stored_tlm = Certificate(*ectl_certificate);
             if (!dry_run) {
-                if (std::error_code error = storage.store(*stored_tlm)) {
-                    throw std::system_error(error, "could not store TLM certificate");
-                }
+                throw_if_error(storage.store(*stored_tlm), "could not store TLM certificate");
             }
         }
 
@@ -296,15 +283,12 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
         }
 
         const ByteBuffer ectl { response.body().begin(), response.body().end() };
-        if (std::error_code error = security::persistence::write_file(context.ectl_file(), ectl)) {
-            throw std::system_error(error, "could not store ECTL in " + context.ectl_file().string());
-        }
+        throw_if_error(security::persistence::write_file(context.ectl_file(), ectl),
+            "could not store ECTL in " + context.ectl_file().string());
         std::cout << "Stored ECTL\n";
 
         UpdateVisitor visitor(context.cfg.root_ca);
-        if (std::error_code error = tlm_message.visit_tlm_ctl(visitor)) {
-            throw std::system_error(error, "could not process ECTL");
-        }
+        throw_if_error(tlm_message.visit_tlm_ctl(visitor), "could not process ECTL");
     } else {
         throw DecodingFailure("message contains no signed data");
     }

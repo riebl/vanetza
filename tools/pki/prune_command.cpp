@@ -71,9 +71,7 @@ void scan_store_for_expired(CertificateStorage& store, CertificateRole role, Clo
         return true;
     });
 
-    if (std::error_code error = store.visit(scan)) {
-        throw std::system_error(error, std::string("could not scan ") + role_label(role) + " certificates");
-    }
+    throw_if_error(store.visit(scan), std::string("could not scan ") + role_label(role) + " certificates");
 }
 
 // canonical hex string of certificate's verification key, empty if it has none
@@ -101,9 +99,7 @@ void collect_pubkey_hexes_from_store(const CertificateStorage& store, const char
         return true;
     });
 
-    if (std::error_code error = store.visit(collector)) {
-        throw std::system_error(error, std::string("could not list ") + label + " certificates");
-    }
+    throw_if_error(store.visit(collector), std::string("could not list ") + label + " certificates");
 }
 
 // Format a cert entry for printing in expired-related output.
@@ -311,11 +307,9 @@ private:
     // an issuer without digest would be pruned from storage, thus abort
     HashedId8 digest(const Vanetza_Security2_EtsiTs103097Certificate_t& cert) const
     {
-        const boost::optional<HashedId8> id = security::v3::calculate_digest(m_crypto, cert);
-        if (!id) {
-            throw DecodingFailure("cannot calculate digest of CA certificate listed in CTL");
-        }
-        return *id;
+        const HashedId8 id = value_or_throw<DecodingFailure>(security::v3::calculate_digest(m_crypto, cert),
+            "cannot calculate digest of CA certificate listed in CTL");
+        return id;
     }
 
     CryptoProvider& m_crypto;
@@ -363,9 +357,7 @@ std::size_t reconcile_issuer_store(CertificateStorage& store, const std::set<Has
         return true;
     });
 
-    if (std::error_code error = store.visit(collector)) {
-        throw std::system_error(error, std::string("could not list ") + label + " certificates");
-    }
+    throw_if_error(store.visit(collector), std::string("could not list ") + label + " certificates");
     std::size_t count = 0;
     for (const auto& id : superfluous) {
         if (dry_run) {
@@ -401,10 +393,8 @@ void prune_ctl(const MainConfig& cfg, bool dry_run)
         }
         return true;
     });
-    if (std::error_code error = cfg.root_ca->visit(ctls)) {
-        // issuers of unlisted Root CAs would be pruned, thus abort
-        throw std::system_error(error, "could not list Root CA certificates");
-    }
+    // issuers of unlisted Root CAs would be pruned, thus abort
+    throw_if_error(cfg.root_ca->visit(ctls), "could not list Root CA certificates");
 
     std::size_t count = 0;
     count += reconcile_issuer_store(*cfg.authorization_authorities, collector.authorization_authorities(), "AA", dry_run);

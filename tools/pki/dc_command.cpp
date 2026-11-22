@@ -28,11 +28,9 @@ struct Context
     void lookup_root_ca(CLI::Option* hid8_opt)
     {
         if (hid8_opt->count() == 0) {
-            auto root_ca = cfg.station->get_root_ca();
-            if (!root_ca) {
-                throw UsageError("hid8 is required (station has no Root CA configured)");
-            }
-            hid8 = *root_ca;
+            auto root_ca = value_or_throw<UsageError>(cfg.station->get_root_ca(),
+                "hid8 is required (station has no Root CA configured)");
+            hid8 = root_ca;
         }
     }
 
@@ -62,9 +60,7 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
     if (ctl) {
         if (ctx.print) {
             CtlListingVisitor visitor(*ctx.cfg.crypto);
-            if (std::error_code error = ctl->visit_rca_ctl(visitor)) {
-                throw std::system_error(error, "could not list CTL");
-            }
+            throw_if_error(ctl->visit_rca_ctl(visitor), "could not list CTL");
         }
 
         auto ctl_digest = ctl->get_hashed_id8(*ctx.cfg.crypto);
@@ -82,9 +78,7 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
                 if (dry_flag->as<bool>()) {
                     std::cout << "CTL is valid. Storage unchanged in this dry run.\n";
                 } else {
-                    if (std::error_code error = ctx.cfg.trust_lists->store(*ctl)) {
-                        throw std::system_error(error, "could not store CTL");
-                    }
+                    throw_if_error(ctx.cfg.trust_lists->store(*ctl), "could not store CTL");
                     std::cout << "CTL is valid. Added to local trust list storage.\n";
                     // Materialize the AA/EA certs embedded in the validated CTL
                     CertificateExportVisitor exporter(ctx.cfg.authorization_authorities, ctx.cfg.enrolment_authorities,
@@ -93,9 +87,7 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
                                       << (role == CertificateRole::AuthorizationAuthority ? "AA" : "EA")
                                       << " certificate could not be exported: " << error.message() << "\n";
                         });
-                    if (std::error_code error = ctl->visit_rca_ctl(exporter)) {
-                        throw std::system_error(error, "could not export AA and EA certificates of CTL");
-                    }
+                    throw_if_error(ctl->visit_rca_ctl(exporter), "could not export AA and EA certificates of CTL");
                     std::cout << "Exported " << exporter.exported_aa_certificates() << " AA and "
                         << exporter.exported_ea_certificates() << " EA certificate(s).\n";
                 }
@@ -115,12 +107,10 @@ void fetch_crl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
     ctx.lookup_root_ca(hid8_opt);
     DistributionCentre dc;
     dc.set_url(ctx.url());
-    auto crl = dc.fetch_revocation_list(ctx.hid8);
-    if (!crl) {
-        throw std::runtime_error("DC has no revocation list matching HashedId8 " + hexstring(ctx.hid8));
-    }
+    auto crl = value_or_throw(dc.fetch_revocation_list(ctx.hid8),
+        "DC has no revocation list matching HashedId8 " + hexstring(ctx.hid8));
 
-    auto crl_digest = crl->get_hashed_id8(*ctx.cfg.crypto);
+    auto crl_digest = crl.get_hashed_id8(*ctx.cfg.crypto);
     if (crl_digest == ctx.hid8) {
         std::cout << "Fetched CRL matches Root CA digest\n";
     } else if (crl_digest) {
@@ -133,7 +123,7 @@ void fetch_crl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
         if (crl_digest) {
             std::cout << "Issuer: " << hexstring(*crl_digest) << "\n";
         }
-        if (auto entries = crl->revoked_entries()) {
+        if (auto entries = crl.revoked_entries()) {
             std::cout << "Revoked certificates (" << entries->size() << "):\n";
             for (const auto& id : *entries) {
                 std::cout << "- " << hexstring(id) << "\n";
@@ -148,14 +138,14 @@ void fetch_crl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
         std::cout << "Cannot validate CRL because of missing Root CA certificate.\n";
         return;
     }
-    if (!validate(*ctx.cfg.crypto, crl->raw(), *root_cert)) {
+    if (!validate(*ctx.cfg.crypto, crl.raw(), *root_cert)) {
         std::cout << "CRL cannot be trusted.\n";
         return;
     }
 
     if (dry_flag->as<bool>()) {
         std::cout << "CRL is valid. Storage unchanged in this dry run.\n";
-    } else if (std::error_code error = ctx.cfg.crl_store->store(*crl)) {
+    } else if (std::error_code error = ctx.cfg.crl_store->store(crl)) {
         std::cout << "CRL is valid but could not be stored: " << error.message() << "\n";
     } else {
         std::cout << "CRL is valid. Added to local revocation list storage.\n";

@@ -1,6 +1,7 @@
 #include "signed_builder.hpp"
 #include "asn1.hpp"
 #include "certificate.hpp"
+#include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "time.hpp"
@@ -59,11 +60,8 @@ SignedData init_signed_envelope(CryptoProvider& crypto, HashAlgorithm hash_algo,
     envelope->content->choice.signedData = asn1::allocate<Vanetza_Security2_SignedData_t>();
 
     Vanetza_Security2_SignedData_t* signed_data = envelope->content->choice.signedData;
-    const boost::optional<Vanetza_Security2_HashAlgorithm_t> hash_id = convert(hash_algo);
-    if (!hash_id) {
-        throw std::runtime_error("unknown hash algorithm");
-    }
-    signed_data->hashId = *hash_id;
+    const Vanetza_Security2_HashAlgorithm_t hash_id = value_or_throw(convert(hash_algo), "unknown hash algorithm");
+    signed_data->hashId = hash_id;
 
     if (signer_cert) {
         signed_data->signer.present = Vanetza_Security2_SignerIdentifier_PR_digest;
@@ -96,11 +94,8 @@ HashAlgorithm select_hash_algorithm(SecurityModule& security, const KeyReference
     if (requested != HashAlgorithm::Unspecified) {
         return requested;
     }
-    expected<PublicKey> public_key = security.public_key(signing_key);
-    if (!public_key) {
-        throw std::runtime_error("public key of signing key unavailable: " + public_key.error().message());
-    }
-    HashAlgorithm hash_algo = security::v3::specified_hash_algorithm(public_key->type);
+    PublicKey public_key = value_or_throw(security.public_key(signing_key), "public key of signing key unavailable");
+    HashAlgorithm hash_algo = security::v3::specified_hash_algorithm(public_key.type);
     if (hash_algo == HashAlgorithm::Unspecified) {
         throw std::runtime_error("no hash algorithm specified for curve of signing key");
     }
@@ -164,11 +159,8 @@ void sign_and_finalize(Vanetza_Security2_SignedData_t* signed_data, SecurityModu
         throw std::runtime_error("cannot calculate digest of signed data");
     }
 
-    expected<Signature> signature = security.sign(sign_input, signing_key);
-    if (!signature) {
-        throw std::runtime_error("signing failed: " + signature.error().message());
-    }
-    copy_signature(*signature, signed_data->signature);
+    Signature signature = value_or_throw(security.sign(sign_input, signing_key), "signing failed");
+    copy_signature(signature, signed_data->signature);
 }
 
 } // namespace

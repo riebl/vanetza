@@ -33,9 +33,7 @@ void check_replaceable(const MainConfig& cfg, const PublicKey& key, bool force)
 void adopt(const MainConfig& cfg, const PublicKey& key)
 {
     const boost::optional<PublicKey> previous = cfg.station->get_canonical_key();
-    if (std::error_code error = cfg.station->set_canonical_key(key)) {
-        throw std::system_error(error, "could not set canonical key");
-    }
+    throw_if_error(cfg.station->set_canonical_key(key), "could not set canonical key");
     if (previous && !same_key(*previous, key)) {
         std::cout << "Replaced canonical key " << security::canonical_hexstring(*previous)
                   << ", its private key stays in the security module\n";
