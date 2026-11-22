@@ -21,6 +21,7 @@ enum class Error
     NoEnrolmentAuthority, // CTL lists no Enrolment Authority for the Root CA
     NoAuthorizationAuthority, // CTL lists no Authorization Authority for the Root CA
     MissingEncryptionKey, // certificate carries no encryption key
+    NotFound, // storage holds no such item
 };
 
 const std::error_category& pki_category() noexcept;

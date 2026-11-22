@@ -1,5 +1,7 @@
 #include "crl_store.hpp"
 #include "certificate_revocation_list.hpp"
+#include "error.hpp"
+#include "filesystem_storage.hpp"
 #include "hexstring.hpp"
 #include "security_module.hpp"
 #include <vanetza/security/persistence/file.hpp>
@@ -10,37 +12,46 @@ namespace vanetza
 namespace pki
 {
 
+expected<CrlFilesystemStore> CrlFilesystemStore::open(std::shared_ptr<CryptoProvider> crypto,
+    const std::filesystem::path& root)
+{
+    std::error_code error;
+    std::filesystem::create_directories(root, error);
+    if (error) {
+        return error;
+    }
+
+    CrlFilesystemStore store(std::move(crypto), root);
+    error = visit_files(root, ".crl", [&store](const std::filesystem::path& path) -> std::error_code {
+        const expected<ByteBuffer> buf = security::persistence::read_file(path);
+        if (!buf) {
+            return buf.error();
+        }
+        CertificateRevocationList crl;
+        // an empty file is no CRL, see CertificateRevocationList::from_file, nor is one lacking issuer or payload
+        if (!buf->empty() && crl.decode(*buf)) {
+            static_cast<void>(store.index(crl));
+        }
+        return {};
+    });
+    if (error) {
+        return error;
+    }
+    return store;
+}
+
 CrlFilesystemStore::CrlFilesystemStore(std::shared_ptr<CryptoProvider> crypto, const std::filesystem::path& root) :
     m_crypto(crypto), m_root(root)
 {
-    std::filesystem::create_directories(m_root);
-    for (const auto& entry : std::filesystem::directory_iterator(m_root)) {
-        if (!entry.is_regular_file() || entry.path().extension() != ".crl") {
-            continue;
-        }
-        expected<ByteBuffer> buf = security::persistence::read_file(entry.path());
-        if (!buf) {
-            throw std::system_error(buf.error(), "could not read " + entry.path().string());
-        }
-        CertificateRevocationList crl;
-        // an empty file is no CRL, see CertificateRevocationList::from_file
-        if (!buf->empty() && crl.decode(*buf)) {
-            index(crl);
-        }
-    }
 }
 
-bool CrlFilesystemStore::store(const CertificateRevocationList& crl)
+std::error_code CrlFilesystemStore::store(const CertificateRevocationList& crl)
 {
-    auto issuer = index(crl);
+    const expected<HashedId8> issuer = index(crl);
     if (!issuer) {
-        return false;
+        return issuer.error();
     }
-    const std::filesystem::path path = filename(*issuer);
-    if (std::error_code error = security::persistence::write_file(path, crl.encode())) {
-        throw std::system_error(error, "could not write " + path.string());
-    }
-    return true;
+    return security::persistence::write_file(filename(*issuer), crl.encode());
 }
 
 bool CrlFilesystemStore::is_revoked(const security::HashedId8& issuer, const security::HashedId8& cert) const
@@ -57,15 +68,15 @@ std::filesystem::path CrlFilesystemStore::filename(const HashedId8& id) const
     return m_root / (hexstring(id.octets) + ".crl");
 }
 
-boost::optional<HashedId8> CrlFilesystemStore::index(const CertificateRevocationList& crl)
+expected<HashedId8> CrlFilesystemStore::index(const CertificateRevocationList& crl)
 {
     auto issuer = crl.get_hashed_id8(*m_crypto);
     if (!issuer) {
-        return boost::none;
+        return make_error_code(Error::MissingDigest);
     }
     auto entries = crl.revoked_entries();
     if (!entries) {
-        return boost::none;
+        return make_error_code(Error::MissingPayload);
     }
 
     // Empty CRL is valid: it withdraws any prior revocations from this issuer.
@@ -77,7 +88,7 @@ boost::optional<HashedId8> CrlFilesystemStore::index(const CertificateRevocation
             bucket.insert(cert);
         }
     }
-    return issuer;
+    return *issuer;
 }
 
 } // namespace pki

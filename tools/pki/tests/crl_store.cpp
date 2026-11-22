@@ -39,17 +39,17 @@ TEST_F(CrlFilesystemStoreTest, store_and_lookup_roundtrip)
     HashedId8 revoked = make_id(0x42);
     CertificateRevocationList crl = build_test_crl(issuer, { revoked });
 
-    CrlFilesystemStore store(m_crypto, m_root);
-    ASSERT_TRUE(store.store(crl));
+    CrlFilesystemStore store = CrlFilesystemStore::open(m_crypto, m_root).value();
+    ASSERT_FALSE(store.store(crl));
     EXPECT_TRUE(store.is_revoked(issuer, revoked));
 }
 
 TEST_F(CrlFilesystemStoreTest, is_revoked_returns_false_for_unknown_issuer)
 {
-    CrlFilesystemStore store(m_crypto, m_root);
+    CrlFilesystemStore store = CrlFilesystemStore::open(m_crypto, m_root).value();
     HashedId8 known_issuer = make_id(0xAB);
     HashedId8 revoked = make_id(0x42);
-    ASSERT_TRUE(store.store(build_test_crl(known_issuer, { revoked })));
+    ASSERT_FALSE(store.store(build_test_crl(known_issuer, { revoked })));
 
     HashedId8 other_issuer = make_id(0xCD);
     EXPECT_FALSE(store.is_revoked(other_issuer, revoked));
@@ -57,9 +57,9 @@ TEST_F(CrlFilesystemStoreTest, is_revoked_returns_false_for_unknown_issuer)
 
 TEST_F(CrlFilesystemStoreTest, is_revoked_returns_false_for_unlisted_cert)
 {
-    CrlFilesystemStore store(m_crypto, m_root);
+    CrlFilesystemStore store = CrlFilesystemStore::open(m_crypto, m_root).value();
     HashedId8 issuer = make_id(0xAB);
-    ASSERT_TRUE(store.store(build_test_crl(issuer, { make_id(0x42) })));
+    ASSERT_FALSE(store.store(build_test_crl(issuer, { make_id(0x42) })));
 
     HashedId8 other_cert = make_id(0x99);
     EXPECT_FALSE(store.is_revoked(issuer, other_cert));
@@ -70,29 +70,29 @@ TEST_F(CrlFilesystemStoreTest, empty_crl_clears_prior_entries)
     HashedId8 issuer = make_id(0xAB);
     HashedId8 revoked = make_id(0x42);
 
-    CrlFilesystemStore store(m_crypto, m_root);
-    ASSERT_TRUE(store.store(build_test_crl(issuer, { revoked })));
+    CrlFilesystemStore store = CrlFilesystemStore::open(m_crypto, m_root).value();
+    ASSERT_FALSE(store.store(build_test_crl(issuer, { revoked })));
     ASSERT_TRUE(store.is_revoked(issuer, revoked));
 
-    ASSERT_TRUE(store.store(build_test_crl(issuer, {})));
+    ASSERT_FALSE(store.store(build_test_crl(issuer, {})));
     EXPECT_FALSE(store.is_revoked(issuer, revoked));
 }
 
-TEST_F(CrlFilesystemStoreTest, constructor_loads_existing_crl_files)
+TEST_F(CrlFilesystemStoreTest, open_loads_existing_crl_files)
 {
     HashedId8 issuer = make_id(0xAB);
     HashedId8 revoked = make_id(0x42);
 
     {
-        CrlFilesystemStore writer(m_crypto, m_root);
-        ASSERT_TRUE(writer.store(build_test_crl(issuer, { revoked })));
+        CrlFilesystemStore writer = CrlFilesystemStore::open(m_crypto, m_root).value();
+        ASSERT_FALSE(writer.store(build_test_crl(issuer, { revoked })));
     }
 
-    CrlFilesystemStore reader(m_crypto, m_root);
+    CrlFilesystemStore reader = CrlFilesystemStore::open(m_crypto, m_root).value();
     EXPECT_TRUE(reader.is_revoked(issuer, revoked));
 }
 
-TEST_F(CrlFilesystemStoreTest, constructor_ignores_non_crl_files_and_garbage)
+TEST_F(CrlFilesystemStoreTest, open_ignores_non_crl_files_and_garbage)
 {
     std::filesystem::create_directories(m_root);
     std::ofstream(m_root / "not_a_crl.txt") << "ignored";
@@ -103,11 +103,11 @@ TEST_F(CrlFilesystemStoreTest, constructor_ignores_non_crl_files_and_garbage)
     HashedId8 issuer = make_id(0xAB);
     HashedId8 revoked = make_id(0x42);
     {
-        CrlFilesystemStore writer(m_crypto, m_root);
-        ASSERT_TRUE(writer.store(build_test_crl(issuer, { revoked })));
+        CrlFilesystemStore writer = CrlFilesystemStore::open(m_crypto, m_root).value();
+        ASSERT_FALSE(writer.store(build_test_crl(issuer, { revoked })));
     }
 
-    CrlFilesystemStore reader(m_crypto, m_root);
+    CrlFilesystemStore reader = CrlFilesystemStore::open(m_crypto, m_root).value();
     EXPECT_TRUE(reader.is_revoked(issuer, revoked));
 }
 

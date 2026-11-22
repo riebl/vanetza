@@ -6,6 +6,7 @@
 #include <vanetza/security/public_key.hpp>
 #include <functional>
 #include <iostream>
+#include <system_error>
 
 namespace vanetza
 {
@@ -44,7 +45,7 @@ void print_station_summary(Context& ctx)
     std::cout << "Enrolled: " << (ec_id ? "yes" : "no") << "\n";
     if (ec_id) {
         std::cout << "EC digest: " << hexstring(*ec_id) << "\n";
-        boost::optional<Certificate> ec_cert = ctx.cfg.enrolment_credentials->fetch(*ec_id);
+        const expected<Certificate> ec_cert = ctx.cfg.enrolment_credentials->fetch(*ec_id);
         std::cout << "EC certificate: " << (ec_cert ? "[available]" : "[missing]") << "\n";
     }
 
@@ -65,7 +66,9 @@ void set_root_ca(Context& ctx)
 {
     if (auto cert = ctx.cfg.root_ca->fetch(ctx.root_ca)) {
         if (cert->role() == CertificateRole::RootCa) {
-            ctx.cfg.station->set_root_ca(ctx.root_ca);
+            if (std::error_code error = ctx.cfg.station->set_root_ca(ctx.root_ca)) {
+                throw std::system_error(error, "could not set Root CA");
+            }
             std::cout << "Found Root CA certificate in cache.\n";
         } else {
             std::cout << "Found certificate matching " << hexstring(ctx.root_ca)
@@ -86,7 +89,11 @@ std::shared_ptr<CLI::App> build_station_command(const MainConfig& cfg)
     auto set_canonical = app->add_subcommand("set-canonical-id", "set the canonical identifier");
     set_canonical->add_option("id", ctx->canonical, "canonical identifier")->required();
     set_canonical->callback([ctx]() {
-        ctx->action = [ctx]() { ctx->cfg.station->set_canonical_identifier(ctx->canonical); };
+        ctx->action = [ctx]() {
+            if (std::error_code error = ctx->cfg.station->set_canonical_identifier(ctx->canonical)) {
+                throw std::system_error(error, "could not set canonical identifier");
+            }
+        };
     });
 
     auto set_root = app->add_subcommand("set-root-ca", "set the station's Root CA");

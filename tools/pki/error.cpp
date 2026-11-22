@@ -35,6 +35,8 @@ public:
                 return "no Authorization Authority is known for the Root CA";
             case Error::MissingEncryptionKey:
                 return "certificate carries no encryption key";
+            case Error::NotFound:
+                return "not found in storage";
             default:
                 return "unknown PKI error";
         }

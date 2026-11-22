@@ -1,4 +1,5 @@
 #include "credential_filesystem_storage.hpp"
+#include "filesystem_storage.hpp"
 #include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
 #include <system_error>
@@ -35,9 +36,18 @@ bool is_valid_canonical_hex_stem(const std::string& stem)
 
 } // namespace
 
+expected<CredentialFilesystemStorage> CredentialFilesystemStorage::open(const std::filesystem::path& root)
+{
+    std::error_code error;
+    std::filesystem::create_directories(root, error);
+    if (error) {
+        return error;
+    }
+    return CredentialFilesystemStorage(root);
+}
+
 CredentialFilesystemStorage::CredentialFilesystemStorage(const std::filesystem::path& root) : m_root(root)
 {
-    std::filesystem::create_directories(m_root);
 }
 
 std::filesystem::path CredentialFilesystemStorage::build_key_path(const PublicKey& key) const
@@ -83,18 +93,9 @@ expected<bool> CredentialFilesystemStorage::discard(const PublicKey& key)
 
 std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const
 {
-    std::error_code error;
-    for (std::filesystem::directory_iterator it(m_root, error), end; !error && it != end; it.increment(error)) {
-        const std::filesystem::path& path = it->path();
-        if (path.extension() != ".pem" || !is_valid_canonical_hex_stem(path.stem().string())) {
-            continue;
-        }
-        std::error_code status_error;
-        if (!std::filesystem::is_regular_file(path, status_error)) {
-            if (status_error) {
-                return status_error;
-            }
-            continue;
+    return visit_files(m_root, ".pem", [&visitor](const std::filesystem::path& path) -> std::error_code {
+        if (!is_valid_canonical_hex_stem(path.stem().string())) {
+            return {};
         }
         const expected<EcKeyPair> keys = security::persistence::load_private_key_pem(path);
         if (keys) {
@@ -102,8 +103,8 @@ std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const
         } else if (keys.error() != security::persistence::PersistenceError::MalformedContent) {
             return keys.error(); // files not holding a key pair are skipped like unknown files
         }
-    }
-    return error;
+        return {};
+    });
 }
 
 } // namespace pki

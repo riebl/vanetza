@@ -2,16 +2,17 @@
 #include "certificate.hpp"
 #include "certificate_storage.hpp"
 #include "certificate_trust_list.hpp"
+#include "error.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "station_config.hpp"
 #include "time.hpp"
 #include "trust_list_storage.hpp"
+#include <vanetza/common/visitor.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <boost/optional/optional.hpp>
-#include <boost/range/algorithm_ext/push_back.hpp>
 #include <iostream>
 #include <set>
 #include <sstream>
@@ -49,26 +50,29 @@ const char* role_label(CertificateRole role)
 
 void scan_store_for_expired(CertificateStorage& store, CertificateRole role, Clock::time_point now, const StationConfiguration& station, bool force, PruneExpiredVisitor& visitor)
 {
-    auto station_ec = station.get_ec_identifier();
-    auto station_root_ca = station.get_root_ca();
-
-    for (const auto& id : store.list()) {
+    const auto station_ec = station.get_ec_identifier();
+    const auto station_root_ca = station.get_root_ca();
+    auto scan = make_visitor<CertificateStorage::Visitor>([&](const HashedId8& id) {
         auto cert = store.fetch(id);
         if (!cert) {
-            std::cerr << "warning: " << role_label(role) << " " << hexstring(id)
-                      << " could not be decoded; ignoring for prune\n";
-            continue;
+            std::cerr << "warning: " << role_label(role) << " " << hexstring(id) << " could not be fetched ("
+                      << cert.error().message() << "); ignoring for prune\n";
+            return true;
         } else if (cert->valid_until() >= now) {
-            continue;
+            return true;
         }
 
         const bool station_ref = (station_ec && *station_ec == id) || (station_root_ca && *station_root_ca == id);
-
         if (station_ref && !force) {
             visitor.on_skipped(role, id, *cert);
         } else {
             visitor.on_deletable(store, role, id, *cert);
         }
+        return true;
+    });
+
+    if (std::error_code error = store.visit(scan)) {
+        throw std::system_error(error, std::string("could not scan ") + role_label(role) + " certificates");
     }
 }
 
@@ -83,16 +87,22 @@ std::string public_key_hexstring(const Certificate& cert)
 void collect_pubkey_hexes_from_store(const CertificateStorage& store, const char* label,
     std::unordered_set<std::string>& out)
 {
-    for (const auto& id : store.list()) {
+    auto collector = make_visitor<CertificateStorage::Visitor>([&](const HashedId8& id) {
         auto cert = store.fetch(id);
         if (!cert) {
-            std::cerr << "warning: " << label << " " << hexstring(id) << " could not be decoded; ignoring for prune\n";
-            continue;
+            std::cerr << "warning: " << label << " " << hexstring(id) << " could not be fetched ("
+                      << cert.error().message() << "); ignoring for prune\n";
+            return true;
         }
         std::string hex = public_key_hexstring(*cert);
         if (!hex.empty()) {
             out.insert(std::move(hex));
         }
+        return true;
+    });
+
+    if (std::error_code error = store.visit(collector)) {
+        throw std::system_error(error, std::string("could not list ") + label + " certificates");
     }
 }
 
@@ -176,14 +186,15 @@ public:
 
     void on_deletable(CertificateStorage& store, CertificateRole role, const HashedId8& id, const Certificate& cert) override
     {
-        if (store.erase(id)) {
+        if (const std::error_code error = store.erase(id)) {
+            std::cerr << "warning: failed to erase " << role_label(role) << " " << hexstring(id) << ": "
+                      << error.message() << "\n";
+        } else {
             std::cout << "Removed " << role_label(role) << " " << hexstring(id) << "\n";
             ++m_removed;
             if (m_security) {
                 discard_key(cert);
             }
-        } else {
-            std::cerr << "warning: failed to erase " << role_label(role) << " " << hexstring(id) << "\n";
         }
     }
 
@@ -343,21 +354,29 @@ private:
 std::size_t reconcile_issuer_store(CertificateStorage& store, const std::set<HashedId8>& keep, const char* label,
     bool dry_run)
 {
-    std::vector<HashedId8> ids;
-    boost::push_back(ids, store.list());
-    std::size_t count = 0;
-    for (const auto& id : ids) {
-        if (keep.find(id) != keep.end()) {
-            continue;
+    // collect superfluous certificates first as erasing them while visiting the storage is unspecified
+    std::vector<HashedId8> superfluous;
+    auto collector = make_visitor<CertificateStorage::Visitor>([&](const HashedId8& id) {
+        if (keep.find(id) == keep.end()) {
+            superfluous.push_back(id);
         }
+        return true;
+    });
+
+    if (std::error_code error = store.visit(collector)) {
+        throw std::system_error(error, std::string("could not list ") + label + " certificates");
+    }
+    std::size_t count = 0;
+    for (const auto& id : superfluous) {
         if (dry_run) {
             std::cout << "  would remove " << label << " " << hexstring(id) << "\n";
             ++count;
-        } else if (store.erase(id)) {
+        } else if (const std::error_code error = store.erase(id)) {
+            std::cerr << "warning: failed to erase " << label << " " << hexstring(id) << ": "
+                      << error.message() << "\n";
+        } else {
             std::cout << "Removed " << label << " " << hexstring(id) << "\n";
             ++count;
-        } else {
-            std::cerr << "warning: failed to erase " << label << " " << hexstring(id) << "\n";
         }
     }
     return count;
@@ -369,16 +388,23 @@ void prune_ctl(const MainConfig& cfg, bool dry_run)
 {
     // Build the current set of trusted issuer certs from the CTLs stored per Root CA.
     IssuerCollector collector(*cfg.crypto);
-    for (const auto& rca : cfg.root_ca->list()) {
+    auto ctls = make_visitor<CertificateStorage::Visitor>([&](const HashedId8& rca) {
         auto ctl = cfg.trust_lists->fetch(rca);
-        if (!ctl) {
-            continue;
+        if (!ctl && ctl.error() != Error::NotFound && ctl.error() != Error::DecodingFailure) {
+            // issuers of an unreadable CTL would be pruned, thus abort
+            throw std::system_error(ctl.error(), "could not fetch CTL for " + hexstring(rca));
+        } else if (ctl) {
+            try {
+                ctl->visit_rca_ctl(collector);
+            } catch (const std::exception& e) {
+                std::cerr << "warning: CTL for " << hexstring(rca) << " could not be parsed: " << e.what() << "\n";
+            }
         }
-        try {
-            ctl->visit_rca_ctl(collector);
-        } catch (const std::exception& e) {
-            std::cerr << "warning: CTL for " << hexstring(rca) << " could not be parsed: " << e.what() << "\n";
-        }
+        return true;
+    });
+    if (std::error_code error = cfg.root_ca->visit(ctls)) {
+        // issuers of unlisted Root CAs would be pruned, thus abort
+        throw std::system_error(error, "could not list Root CA certificates");
     }
 
     std::size_t count = 0;

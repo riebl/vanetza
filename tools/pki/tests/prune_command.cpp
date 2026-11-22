@@ -27,6 +27,23 @@ namespace pki
 namespace
 {
 
+// storage holds no certificate, visiting stops at the first one
+bool is_empty(const CertificateStorage& storage)
+{
+    struct AnyCertificate : CertificateStorage::Visitor
+    {
+        bool visit(const HashedId8&) override
+        {
+            found = true;
+            return false;
+        }
+
+        bool found = false;
+    } any;
+    EXPECT_FALSE(storage.visit(any));
+    return !any.found;
+}
+
 // distinct public keys of consecutive calls, cycling through the fixed test keys
 PublicKey next_test_pubkey()
 {
@@ -44,10 +61,14 @@ protected:
         cfg.security = create_test_security_module();
         cfg.crypto = create_test_crypto_provider();
         const auto certs_dir = root / "certs";
-        cfg.root_ca = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".rca");
-        cfg.enrolment_credentials = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".ec");
-        cfg.tlm = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".tlm");
-        cfg.tickets = std::make_shared<CertificateFilesystemStorage>(cfg.crypto, certs_dir, ".at");
+        auto certificates = [this, &certs_dir](const char* extension) {
+            return std::make_shared<CertificateFilesystemStorage>(
+                CertificateFilesystemStorage::open(cfg.crypto, certs_dir, extension).value());
+        };
+        cfg.root_ca = certificates(".rca");
+        cfg.enrolment_credentials = certificates(".ec");
+        cfg.tlm = certificates(".tlm");
+        cfg.tickets = certificates(".at");
         cfg.station = std::make_shared<StubStationConfiguration>();
     }
 
@@ -267,8 +288,8 @@ TEST_F(PruneTestFixture, expired_command_discards_private_keys_by_security_modul
 
     run_prune("expired");
 
-    EXPECT_TRUE(cfg.enrolment_credentials->list().empty());
-    EXPECT_TRUE(cfg.tickets->list().empty());
+    EXPECT_TRUE(is_empty(*cfg.enrolment_credentials));
+    EXPECT_TRUE(is_empty(*cfg.tickets));
     EXPECT_FALSE(cfg.security->find_signing_key(ec_key).has_value());
     EXPECT_FALSE(cfg.security->find_signing_key(at_key).has_value());
 }
@@ -280,7 +301,7 @@ TEST_F(PruneTestFixture, expired_command_keep_credentials_keeps_private_keys)
 
     run_prune("expired --keep-credentials");
 
-    EXPECT_TRUE(cfg.enrolment_credentials->list().empty());
+    EXPECT_TRUE(is_empty(*cfg.enrolment_credentials));
     EXPECT_TRUE(cfg.security->find_signing_key(ec_key).has_value());
 }
 
@@ -291,7 +312,7 @@ TEST_F(PruneTestFixture, expired_command_dry_run_keeps_certificates_and_keys)
 
     run_prune("expired --dry-run");
 
-    EXPECT_FALSE(cfg.enrolment_credentials->list().empty());
+    EXPECT_FALSE(is_empty(*cfg.enrolment_credentials));
     EXPECT_TRUE(cfg.security->find_signing_key(ec_key).has_value());
 }
 

@@ -6,6 +6,7 @@
 #include "certificate_trust_list.hpp"
 #include "ea_request.hpp"
 #include "encrypted_data.hpp"
+#include "error.hpp"
 #include "exception.hpp"
 #include "hexstring.hpp"
 #include "http.hpp"
@@ -15,6 +16,7 @@
 #include "time.hpp"
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/common/visitor.hpp>
 #include <CLI/CLI.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
@@ -23,6 +25,7 @@
 #include <list>
 #include <map>
 #include <stdexcept>
+#include <system_error>
 
 namespace vanetza
 {
@@ -220,7 +223,7 @@ void describe_ticket(Context& ctx, const HashedId8& at_id, const Certificate& at
 void list_tickets(Context& ctx)
 {
     std::size_t count = 0;
-    for (const auto& id : ctx.cfg.tickets->list()) {
+    auto printer = make_visitor<CertificateStorage::Visitor>([&](const HashedId8& id) {
         if (count == 0) {
             std::cout << "Stored authorization ticket(s):\n";
         }
@@ -228,9 +231,14 @@ void list_tickets(Context& ctx)
         auto at = ctx.cfg.tickets->fetch(id);
         if (!at) {
             std::cout << hexstring(id) << " [unreadable]\n";
-            continue;
+        } else {
+            describe_ticket(ctx, id, *at);
         }
-        describe_ticket(ctx, id, *at);
+        return true;
+    });
+
+    if (std::error_code error = ctx.cfg.tickets->visit(printer)) {
+        throw std::system_error(error, "could not list authorization tickets");
     }
     if (count == 0) {
         std::cout << "No authorization tickets stored.\n";
@@ -298,7 +306,9 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
         throw DecodingFailure("cannot calculate digest of received AT");
     }
     scoped_at_key.commit();
-    ctx.cfg.tickets->store(at);
+    if (std::error_code error = ctx.cfg.tickets->store(at)) {
+        throw std::system_error(error, "could not store received AT");
+    }
     std::cout << "Stored new AT " << hexstring(*at_id) << "\n";
     describe_ticket(ctx, *at_id, at);
 }
@@ -316,8 +326,10 @@ void request_ticket(Context& ctx)
         throw UsageError("no EC available", "run 'enrolment initial' first");
     }
     auto ec = ctx.cfg.enrolment_credentials->fetch(*ec_id);
-    if (!ec) {
+    if (!ec && ec.error() == Error::NotFound) {
         throw UsageError("EC certificate missing from storage", "re-run 'enrolment initial'");
+    } else if (!ec) {
+        throw std::system_error(ec.error(), "could not fetch EC certificate");
     }
     const boost::optional<PublicKey> ec_public_key = ec->get_public_key();
     if (!ec_public_key) {

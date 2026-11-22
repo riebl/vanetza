@@ -21,6 +21,7 @@
 #include <iostream>
 #include <locale>
 #include <string>
+#include <system_error>
 #include <vector>
 
 using namespace vanetza::pki;
@@ -35,6 +36,16 @@ std::vector<std::string> implementation_names(const Factory& factory)
     std::vector<std::string> names = factory.names();
     names.push_back("default");
     return names;
+}
+
+// storage opened in the data directory, failing to open it is fatal for the tool
+template<typename Storage>
+Storage opened(vanetza::expected<Storage> storage, const std::filesystem::path& directory)
+{
+    if (!storage) {
+        throw std::system_error(storage.error(), "could not open " + directory.string());
+    }
+    return std::move(*storage);
 }
 
 } // namespace
@@ -53,7 +64,10 @@ int main(int argc, char** argv)
         // software security modules keep their keys in the data directory, others persist keys on their own
         vanetza::security::SecurityModuleDependencies dependencies;
         const std::filesystem::path keys_dir = config.data_path / "keys";
-        dependencies.credential_storage = [keys_dir]() { return std::make_unique<CredentialFilesystemStorage>(keys_dir); };
+        dependencies.credential_storage = [keys_dir]() {
+            return std::make_unique<CredentialFilesystemStorage>(
+                opened(CredentialFilesystemStorage::open(keys_dir), keys_dir));
+        };
         config.security = vanetza::security::create_security_module(security_module, dependencies);
         if (!config.security) {
             throw UsageError("security module " + security_module + " is not available");
@@ -64,18 +78,24 @@ int main(int argc, char** argv)
             throw UsageError("crypto provider " + crypto_name + " is not available", "pass --crypto-provider");
         }
         const std::filesystem::path certs_dir = config.data_path / "certificates";
-        config.root_ca = std::make_shared<CertificateFilesystemStorage>(config.crypto, certs_dir, ".rca");
-        config.enrolment_credentials =
-            std::make_shared<CertificateFilesystemStorage>(config.crypto, certs_dir, ".ec");
-        config.tickets = std::make_shared<CertificateFilesystemStorage>(config.crypto, certs_dir, ".at");
-        config.tlm = std::make_shared<CertificateFilesystemStorage>(config.crypto, certs_dir, ".tlm");
-        config.authorization_authorities =
-            std::make_shared<CertificateFilesystemStorage>(config.crypto, certs_dir, ".aa");
-        config.enrolment_authorities =
-            std::make_shared<CertificateFilesystemStorage>(config.crypto, certs_dir, ".ea");
-        config.trust_lists = std::make_shared<TrustListFilesystemStorage>(config.crypto, config.data_path / "ctls");
-        config.crl_store = std::make_shared<CrlFilesystemStore>(config.crypto, config.data_path / "crls");
-        config.station = std::make_shared<StationConfigurationFilesystem>(config.data_path);
+        auto certificates = [&config, &certs_dir](const char* extension) {
+            return std::make_shared<CertificateFilesystemStorage>(
+                opened(CertificateFilesystemStorage::open(config.crypto, certs_dir, extension), certs_dir));
+        };
+        config.root_ca = certificates(".rca");
+        config.enrolment_credentials = certificates(".ec");
+        config.tickets = certificates(".at");
+        config.tlm = certificates(".tlm");
+        config.authorization_authorities = certificates(".aa");
+        config.enrolment_authorities = certificates(".ea");
+        const std::filesystem::path ctls_dir = config.data_path / "ctls";
+        config.trust_lists = std::make_shared<TrustListFilesystemStorage>(
+            opened(TrustListFilesystemStorage::open(config.crypto, ctls_dir), ctls_dir));
+        const std::filesystem::path crls_dir = config.data_path / "crls";
+        config.crl_store =
+            std::make_shared<CrlFilesystemStore>(opened(CrlFilesystemStore::open(config.crypto, crls_dir), crls_dir));
+        config.station = std::make_shared<StationConfigurationFilesystem>(
+            opened(StationConfigurationFilesystem::open(config.data_path), config.data_path));
         if (auto root_ca = config.station->get_root_ca()) {
             config.root_ca_hid8 = *root_ca;
             config.dc_url = lookup_dc_url(config.data_path / "ectl.ctl", *root_ca).value_or("");

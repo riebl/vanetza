@@ -1,10 +1,9 @@
 #include "certificate_filesystem_storage.hpp"
+#include "error.hpp"
+#include "filesystem_storage.hpp"
 #include "security_module.hpp"
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/common/byte_buffer.hpp>
-#include <boost/range/adaptor/filtered.hpp>
-#include <boost/range/adaptor/transformed.hpp>
-#include <boost/range/iterator_range.hpp>
 #include <system_error>
 
 namespace vanetza
@@ -12,45 +11,42 @@ namespace vanetza
 namespace pki
 {
 
+expected<CertificateFilesystemStorage> CertificateFilesystemStorage::open(std::shared_ptr<CryptoProvider> crypto,
+    const std::filesystem::path& root, std::string extension)
+{
+    std::error_code error;
+    std::filesystem::create_directories(root, error);
+    if (error) {
+        return error;
+    }
+    return CertificateFilesystemStorage(std::move(crypto), root, std::move(extension));
+}
+
 CertificateFilesystemStorage::CertificateFilesystemStorage(std::shared_ptr<CryptoProvider> sec,
     const std::filesystem::path& root, std::string extension) :
     m_crypto(sec), m_root(root), m_extension(std::move(extension))
 {
-    std::filesystem::create_directories(m_root);
 }
 
-boost::optional<Certificate> CertificateFilesystemStorage::fetch(const HashedId8& id) const
+expected<Certificate> CertificateFilesystemStorage::fetch(const HashedId8& id) const
 {
-    const std::filesystem::path path = filename(id);
-    if (std::filesystem::is_regular_file(path)) {
-        expected<ByteBuffer> buffer = security::persistence::read_file(path);
-        if (!buffer) {
-            throw std::system_error(buffer.error(), "could not read " + path.string());
-        }
-        Certificate cert;
-        if (cert.decode(*buffer)) {
-            return cert;
-        }
+    return read_item<Certificate>(filename(id));
+}
+
+std::error_code CertificateFilesystemStorage::store(const Certificate& cert)
+{
+    const boost::optional<HashedId8> id = cert.calculate_digest(*m_crypto);
+    if (!id) {
+        return Error::MissingDigest;
     }
-
-    return boost::none;
+    return security::persistence::write_file(filename(*id), cert.encode());
 }
 
-bool CertificateFilesystemStorage::store(const Certificate& cert)
+std::error_code CertificateFilesystemStorage::erase(const HashedId8& id)
 {
-    boost::optional<HashedId8> id = cert.calculate_digest(*m_crypto);
-    if (id) {
-        const std::filesystem::path path = filename(*id);
-        if (std::error_code error = security::persistence::write_file(path, cert.encode())) {
-            throw std::system_error(error, "could not write " + path.string());
-        }
-    }
-    return id.has_value();
-}
-
-bool CertificateFilesystemStorage::erase(const HashedId8& id)
-{
-    return std::filesystem::remove(filename(id));
+    std::error_code error;
+    const bool removed = std::filesystem::remove(filename(id), error);
+    return error || removed ? error : make_error_code(Error::NotFound);
 }
 
 std::filesystem::path CertificateFilesystemStorage::filename(const HashedId8& id) const
@@ -60,18 +56,12 @@ std::filesystem::path CertificateFilesystemStorage::filename(const HashedId8& id
     return path;
 }
 
-HashedId8Range CertificateFilesystemStorage::list() const
+std::error_code CertificateFilesystemStorage::visit(Visitor& visitor) const
 {
-    auto rng =
-        boost::make_iterator_range(std::filesystem::directory_iterator(m_root), std::filesystem::directory_iterator()) |
-        boost::adaptors::filtered([this](const std::filesystem::directory_entry& e) {
-            return e.path().extension() == m_extension && std::filesystem::is_regular_file(e.path()) &&
-                   HashedId8::from_hexstring(e.path().stem().string()).has_value();
-        }) |
-        boost::adaptors::transformed([](const std::filesystem::directory_entry& e) {
-            return *HashedId8::from_hexstring(e.path().stem().string());
-        });
-    return HashedId8Range(rng);
+    return visit_files(m_root, m_extension, [&visitor](const std::filesystem::path& path) {
+        const boost::optional<HashedId8> id = HashedId8::from_hexstring(path.stem().string());
+        return !id || visitor.visit(*id);
+    });
 }
 
 } // namespace pki

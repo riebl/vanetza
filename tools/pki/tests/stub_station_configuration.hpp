@@ -16,9 +16,10 @@ public:
         return m_id;
     }
 
-    void set_canonical_identifier(const std::string& s) override
+    std::error_code set_canonical_identifier(const std::string& s) override
     {
         m_id = s;
+        return {};
     }
 
     boost::optional<PublicKey> get_canonical_key() const override
@@ -26,9 +27,10 @@ public:
         return m_canonical_key;
     }
 
-    void set_canonical_key(const PublicKey& key) override
+    std::error_code set_canonical_key(const PublicKey& key) override
     {
         m_canonical_key = key;
+        return {};
     }
 
     boost::optional<HashedId8> get_ec_identifier() const override
@@ -36,9 +38,10 @@ public:
         return m_ec;
     }
 
-    void set_ec_identifier(const HashedId8& id) override
+    std::error_code set_ec_identifier(const HashedId8& id) override
     {
         m_ec = id;
+        return {};
     }
 
     boost::optional<HashedId8> get_root_ca() const override
@@ -46,9 +49,10 @@ public:
         return m_root_ca;
     }
 
-    void set_root_ca(const HashedId8& id) override
+    std::error_code set_root_ca(const HashedId8& id) override
     {
         m_root_ca = id;
+        return {};
     }
 
 private:

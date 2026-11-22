@@ -6,6 +6,7 @@
 #include "ea_request.hpp"
 #include "ea_response.hpp"
 #include "encrypted_data.hpp"
+#include "error.hpp"
 #include "exception.hpp"
 #include "hex_string_validator.hpp"
 #include "hexstring.hpp"
@@ -187,7 +188,9 @@ void check_enrolment_status(Context& ctx)
     // has EC certificate stored?
     boost::optional<Certificate> ec_cert;
     if (ec_id) {
-        ec_cert = ctx.cfg.enrolment_credentials->fetch(*ec_id);
+        if (expected<Certificate> fetched = ctx.cfg.enrolment_credentials->fetch(*ec_id)) {
+            ec_cert = std::move(*fetched);
+        }
     }
 
     // can station sign with EC certificate (i.e., is the private key available)?
@@ -320,8 +323,11 @@ void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, c
         throw DecodingFailure("cannot calculate digest of received EC");
     }
     scoped_verification_key.commit();
-    ctx.cfg.enrolment_credentials->store(ec);
-    ctx.cfg.station->set_ec_identifier(*ec_hid8);
+    if (std::error_code error = ctx.cfg.enrolment_credentials->store(ec)) {
+        throw std::system_error(error, "could not store received EC");
+    } else if ((error = ctx.cfg.station->set_ec_identifier(*ec_hid8))) {
+        throw std::system_error(error, "could not set EC identifier");
+    }
     std::cout << "Stored new EC with HashedId8 = " << hexstring(*ec_hid8) << "\n";
 
     // safety check
@@ -347,7 +353,9 @@ void perform_initial_enrolment(Context& ctx)
     const KeyReference canonical_signer = find_canonical_private_key(ctx.cfg);
 
     // set permanent canonical identifier
-    ctx.cfg.station->set_canonical_identifier(ctx.bootstrap.identifier);
+    if (std::error_code error = ctx.cfg.station->set_canonical_identifier(ctx.bootstrap.identifier)) {
+        throw std::system_error(error, "could not set canonical identifier");
+    }
     std::cout << "Canonical identifier: " << ctx.bootstrap.identifier << "\n";
     std::cout << "Canonical public key: " << security::canonical_hexstring(*canonical_key) << "\n";
 
@@ -371,8 +379,10 @@ void perform_enrolment_renewal(Context& ctx)
         throw UsageError("no EC to renew", "run 'enrolment initial' first");
     }
     auto ec_cert = ctx.cfg.enrolment_credentials->fetch(*ec_id);
-    if (!ec_cert) {
+    if (!ec_cert && ec_cert.error() == Error::NotFound) {
         throw UsageError("EC certificate missing from storage", "re-run 'enrolment initial'");
+    } else if (!ec_cert) {
+        throw std::system_error(ec_cert.error(), "could not fetch EC certificate");
     }
     const boost::optional<PublicKey> ec_public_key = ec_cert->get_public_key();
     if (!ec_public_key) {

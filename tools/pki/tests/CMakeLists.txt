@@ -11,6 +11,7 @@ configure_gtest_directory(
     COMPILE_DEFINITIONS OPENSSL_API_COMPAT=0x10101000L WORK_DIR="${CMAKE_CURRENT_BINARY_DIR}"
     LINK_LIBRARIES ${_pki_test_libraries})
 add_gtest(CanonicalKey canonical_key.cpp)
+add_gtest(CertificateFilesystemStorage certificate_filesystem_storage.cpp)
 add_gtest(CertificateRevocationList certificate_revocation_list.cpp)
 add_gtest(CertificateTrustList certificate_trust_list.cpp)
 add_gtest(CredentialFilesystemStorage credential_filesystem_storage.cpp)

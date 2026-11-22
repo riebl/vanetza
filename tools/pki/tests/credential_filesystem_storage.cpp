@@ -64,7 +64,7 @@ protected:
 
 TEST_F(CredentialFilesystemStorageTest, store_and_fetch)
 {
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     PublicKey pub;
     pub.type = KeyType::BrainpoolP256r1;
     pub.compression = KeyCompression::NoCompression;
@@ -105,7 +105,7 @@ public:
 
 TEST_F(CredentialFilesystemStorageTest, visit_yields_stored_private_keys_only)
 {
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     const EcKeyPair p256 = test_key_pair(KeyType::NistP256);
     const EcKeyPair bp384 = test_key_pair(KeyType::BrainpoolP384r1);
     ASSERT_FALSE(storage.store(p256.public_key, p256.private_key));
@@ -127,7 +127,7 @@ TEST_F(CredentialFilesystemStorageTest, visit_yields_stored_private_keys_only)
 TEST_F(CredentialFilesystemStorageTest, visit_on_empty_directory)
 {
     std::filesystem::create_directories(root);
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     ScalarCollector collector;
     ASSERT_EQ(std::error_code(), storage.visit(collector));
     EXPECT_TRUE(collector.scalars.empty());
@@ -135,7 +135,7 @@ TEST_F(CredentialFilesystemStorageTest, visit_on_empty_directory)
 
 TEST_F(CredentialFilesystemStorageTest, discard_reports_whether_key_was_removed)
 {
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     const EcKeyPair keys = test_key_pair(KeyType::NistP256);
     const PublicKey& pub = keys.public_key;
     ASSERT_FALSE(storage.store(pub, keys.private_key));
@@ -147,7 +147,7 @@ TEST_F(CredentialFilesystemStorageTest, discard_reports_whether_key_was_removed)
 
 TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)
 {
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     const PublicKey pub = test_public_key(KeyType::NistP256);
     std::ofstream(root / (vanetza::security::canonical_hexstring(pub) + ".pem")) << "no PEM content";
 
@@ -158,7 +158,7 @@ TEST_F(CredentialFilesystemStorageTest, unreadable_key_file_is_error)
 
 TEST_F(CredentialFilesystemStorageTest, key_file_of_other_key_type_is_content_mismatch)
 {
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     const PublicKey p256 = test_public_key(KeyType::NistP256);
     ASSERT_FALSE(vanetza::security::persistence::save_private_key_pem(
         root / (vanetza::security::canonical_hexstring(p256) + ".pem"), test_key_pair(KeyType::BrainpoolP256r1)));
@@ -170,7 +170,7 @@ TEST_F(CredentialFilesystemStorageTest, key_file_of_other_key_type_is_content_mi
 
 TEST_F(CredentialFilesystemStorageTest, malformed_public_key_is_invalid_argument)
 {
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     PublicKey truncated = test_public_key(KeyType::NistP256);
     truncated.x.pop_back();
     EXPECT_EQ(std::errc::invalid_argument, storage.store(truncated, test_key_pair(KeyType::NistP256).private_key));
@@ -178,7 +178,7 @@ TEST_F(CredentialFilesystemStorageTest, malformed_public_key_is_invalid_argument
 
 TEST_F(CredentialFilesystemStorageTest, fetch_keeps_leading_zeros)
 {
-    CredentialFilesystemStorage storage(root);
+    CredentialFilesystemStorage storage = CredentialFilesystemStorage::open(root).value();
     for (KeyType type : { KeyType::NistP256, KeyType::BrainpoolP256r1, KeyType::BrainpoolP384r1 }) {
         const std::size_t width = vanetza::security::key_length(type);
         PrivateKey priv { type, vanetza::ByteBuffer(width, 0x00) };

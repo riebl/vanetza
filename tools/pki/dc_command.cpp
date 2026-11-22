@@ -7,6 +7,7 @@
 #include "validation.hpp"
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <functional>
+#include <system_error>
 
 namespace vanetza
 {
@@ -79,10 +80,17 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
                 if (dry_flag->as<bool>()) {
                     std::cout << "CTL is valid. Storage unchanged in this dry run.\n";
                 } else {
-                    ctx.cfg.trust_lists->store(*ctl);
+                    if (std::error_code error = ctx.cfg.trust_lists->store(*ctl)) {
+                        throw std::system_error(error, "could not store CTL");
+                    }
                     std::cout << "CTL is valid. Added to local trust list storage.\n";
                     // Materialize the AA/EA certs embedded in the validated CTL
-                    CertificateExportVisitor exporter(ctx.cfg.authorization_authorities, ctx.cfg.enrolment_authorities);
+                    CertificateExportVisitor exporter(ctx.cfg.authorization_authorities, ctx.cfg.enrolment_authorities,
+                        [](CertificateRole role, const std::error_code& error) {
+                            std::cerr << "warning: "
+                                      << (role == CertificateRole::AuthorizationAuthority ? "AA" : "EA")
+                                      << " certificate could not be exported: " << error.message() << "\n";
+                        });
                     ctl->visit_rca_ctl(exporter);
                     std::cout << "Exported " << exporter.exported_aa_certificates() << " AA and "
                         << exporter.exported_ea_certificates() << " EA certificate(s).\n";
@@ -143,10 +151,10 @@ void fetch_crl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
 
     if (dry_flag->as<bool>()) {
         std::cout << "CRL is valid. Storage unchanged in this dry run.\n";
-    } else if (ctx.cfg.crl_store->store(*crl)) {
-        std::cout << "CRL is valid. Added to local revocation list storage.\n";
+    } else if (std::error_code error = ctx.cfg.crl_store->store(*crl)) {
+        std::cout << "CRL is valid but could not be stored: " << error.message() << "\n";
     } else {
-        std::cout << "CRL is valid but could not be indexed.\n";
+        std::cout << "CRL is valid. Added to local revocation list storage.\n";
     }
 }
 

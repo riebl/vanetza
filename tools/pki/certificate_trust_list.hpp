@@ -10,8 +10,10 @@
 #include <boost/optional/optional.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
+#include <system_error>
 
 namespace vanetza
 {
@@ -91,7 +93,11 @@ private:
 class CertificateExportVisitor : public CtlVisitor
 {
 public:
-    CertificateExportVisitor(std::shared_ptr<CertificateStorage> aa, std::shared_ptr<CertificateStorage> ea);
+    // called for each AA or EA certificate that cannot be exported
+    using Failure = std::function<void(CertificateRole, const std::error_code&)>;
+
+    CertificateExportVisitor(std::shared_ptr<CertificateStorage> aa, std::shared_ptr<CertificateStorage> ea,
+        Failure on_failure = nullptr);
 
     void add_authorization_authority(const Vanetza_Security2_AaEntry_t&) override;
     void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&) override;
@@ -100,8 +106,12 @@ public:
     std::size_t exported_ea_certificates() const { return m_exported_ea; }
 
 private:
+    // true if certificate has been exported, failures are reported to on_failure
+    bool store(CertificateStorage&, CertificateRole, const Vanetza_Security2_EtsiTs103097Certificate_t&);
+
     std::shared_ptr<CertificateStorage> m_aa;
     std::shared_ptr<CertificateStorage> m_ea;
+    Failure m_on_failure;
     std::size_t m_exported_aa = 0;
     std::size_t m_exported_ea = 0;
 };

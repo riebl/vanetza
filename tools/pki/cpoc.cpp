@@ -3,12 +3,14 @@
 #include "certificate.hpp"
 #include "certificate_storage.hpp"
 #include "certificate_trust_list.hpp"
+#include "error.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "hashed_id8_validator.hpp"
 #include "http.hpp"
 #include "time.hpp"
 #include "validation.hpp"
+#include <vanetza/common/visitor.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <boost/beast/http/field.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
@@ -64,32 +66,34 @@ Certificate fetch_tlm_certificate(const std::string& base_url, const HashedId8* 
 boost::optional<std::tuple<Certificate, HashedId8>> lookup_default_tlm_certificate(const Context& context)
 {
     const CertificateStorage& storage = *context.cfg.tlm;
+    const Clock::time_point now = current_time();
     boost::optional<std::tuple<Certificate, HashedId8>> match;
-    Clock::time_point now = current_time();
 
-    for (const HashedId8& hid8 : storage.list()) {
-        boost::optional<Certificate> candidate = storage.fetch(hid8);
+    // picks the currently valid TLM certificate whose validity started last
+    auto latest_valid = make_visitor<CertificateStorage::Visitor>([&](const HashedId8& hid8) {
+        expected<Certificate> candidate = storage.fetch(hid8);
         if (candidate && candidate->valid_at_timepoint(now)) {
-            if (!match) {
-                match = std::make_tuple(*candidate, hid8);
-            } else if (std::get<0>(*match).valid_since() < candidate->valid_since()) {
+            if (!match || std::get<0>(*match).valid_since() < candidate->valid_since()) {
                 match = std::make_tuple(*candidate, hid8);
             }
         }
+        return true;
+    });
+    if (std::error_code error = storage.visit(latest_valid)) {
+        throw std::system_error(error, "could not list TLM certificates");
     }
-
     return match;
 }
 
 void list_tlm(Context& context)
 {
+    const CertificateStorage& storage = *context.cfg.tlm;
     const Clock::time_point now = current_time();
-    std::cout << "Trusted TLM certificates are:\n";
-    for (const HashedId8& hid8 : context.cfg.tlm->list()) {
-        boost::optional<Certificate> cert = context.cfg.tlm->fetch(hid8);
+    auto printer = make_visitor<CertificateStorage::Visitor>([&](const HashedId8& hid8) {
+        expected<Certificate> cert = storage.fetch(hid8);
         if (!cert) {
             std::cout << "- " << hexstring(hid8) << "\n";
-            continue;
+            return true;
         }
         const std::string name = cert->name();
         std::cout << "- " << (name.empty() ? hexstring(hid8) : name + " (" + hexstring(hid8) + ")") << "\n";
@@ -101,6 +105,12 @@ void list_tlm(Context& context)
         }
         std::cout << "  |-> valid from " << Clock::at(cert->valid_since()) << " until "
                   << Clock::at(cert->valid_until()) << " [" << status << "]\n";
+        return true;
+    });
+
+    std::cout << "Trusted TLM certificates are:\n";
+    if (std::error_code error = storage.visit(printer)) {
+        throw std::system_error(error, "could not list TLM certificates");
     }
 }
 
@@ -123,7 +133,9 @@ void fetch_tlm(Context& context, const HashedId8* id, bool dry_run)
                   << ". Storage unchanged in this dry run.\n";
         return;
     }
-    context.cfg.tlm->store(tlm);
+    if (std::error_code error = context.cfg.tlm->store(tlm)) {
+        throw std::system_error(error, "could not store TLM certificate");
+    }
     if (name.empty()) {
         std::cout << "Added TLM certificate (" << hex_hid8 << ")\n";
     } else {
@@ -133,7 +145,10 @@ void fetch_tlm(Context& context, const HashedId8* id, bool dry_run)
 
 void discard_tlm(Context& context, const HashedId8& id)
 {
-    if (context.cfg.tlm->erase(id)) {
+    const std::error_code error = context.cfg.tlm->erase(id);
+    if (error && error != Error::NotFound) {
+        throw std::system_error(error, "could not remove TLM certificate");
+    } else if (!error) {
         std::cout << "Removed " << hexstring(id) << " from trusted TLM certificates\n";
     } else {
         std::cout << "No TLM certificate with " << hexstring(id) << " found in local storage\n";
@@ -209,8 +224,8 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
         void add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca) override
         {
             Certificate root_ca { rca.selfsignedRootCa };
-            if (!certificates->store(root_ca)) {
-                std::cerr << "warning: cannot store Root CA certificate lacking a digest\n";
+            if (std::error_code error = certificates->store(root_ca)) {
+                std::cerr << "warning: cannot store Root CA certificate: " << error.message() << "\n";
             }
         }
 
@@ -251,14 +266,18 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
             throw VerificationFailure("received ECTL message is not signed by expected TLM HashedId8");
         }
 
-        boost::optional<Certificate> stored_tlm = storage.fetch(tlm_hid8);
+        expected<Certificate> stored_tlm = storage.fetch(tlm_hid8);
         if (!stored_tlm) {
-            if (!ectl_certificate) {
+            if (stored_tlm.error() != Error::NotFound) {
+                throw std::system_error(stored_tlm.error(), "could not fetch TLM certificate");
+            } else if (!ectl_certificate) {
                 throw UsageError("missing TLM certificate to verify ECTL", "run 'cpoc tlm fetch' first");
             }
             stored_tlm = Certificate(*ectl_certificate);
             if (!dry_run) {
-                storage.store(*stored_tlm);
+                if (std::error_code error = storage.store(*stored_tlm)) {
+                    throw std::system_error(error, "could not store TLM certificate");
+                }
             }
         }
 

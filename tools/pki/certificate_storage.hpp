@@ -2,26 +2,34 @@
 
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
-#include <boost/optional/optional.hpp>
-#include <boost/range/any_range.hpp>
+#include <vanetza/common/expected.hpp>
+#include <system_error>
 
 namespace vanetza
 {
 namespace pki
 {
 
-/// \brief Lazy, single-pass view over stored HashedId8s.
-using HashedId8Range = boost::any_range<HashedId8, boost::single_pass_traversal_tag, HashedId8, std::ptrdiff_t>;
-
 class CertificateStorage
 {
 public:
+    class Visitor
+    {
+    public:
+        virtual ~Visitor() = default;
+        // visit a stored certificate's digest, false stops visiting
+        virtual bool visit(const HashedId8&) = 0;
+    };
+
     virtual ~CertificateStorage() = default;
-    virtual boost::optional<Certificate> fetch(const HashedId8&) const = 0;
-    // false if certificate cannot be stored, e.g. lacking a digest
-    virtual bool store(const Certificate&) = 0;
-    virtual bool erase(const HashedId8&) = 0;
-    virtual HashedId8Range list() const = 0;
+    // certificate or error, e.g. Error::NotFound if none is stored
+    virtual expected<Certificate> fetch(const HashedId8&) const = 0;
+    // error, e.g. Error::MissingDigest for a certificate lacking a digest
+    virtual std::error_code store(const Certificate&) = 0;
+    // error, e.g. Error::NotFound if no certificate is stored
+    virtual std::error_code erase(const HashedId8&) = 0;
+    // visit digests of stored certificates until visitor stops, error of the storage medium
+    virtual std::error_code visit(Visitor&) const = 0;
 };
 
 } // namespace pki

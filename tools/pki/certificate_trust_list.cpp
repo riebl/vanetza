@@ -466,25 +466,33 @@ void CtlListingVisitor::add_enrolment_authority(const Vanetza_Security2_EaEntry_
 }
 
 CertificateExportVisitor::CertificateExportVisitor(
-    std::shared_ptr<CertificateStorage> aa, std::shared_ptr<CertificateStorage> ea)
-    : m_aa(std::move(aa)), m_ea(std::move(ea))
+    std::shared_ptr<CertificateStorage> aa, std::shared_ptr<CertificateStorage> ea, Failure on_failure)
+    : m_aa(std::move(aa)), m_ea(std::move(ea)), m_on_failure(std::move(on_failure))
 {
 }
 
 void CertificateExportVisitor::add_authorization_authority(const Vanetza_Security2_AaEntry_t& entry)
 {
-    if (m_aa) {
-        m_aa->store(Certificate(entry.aaCertificate));
+    if (m_aa && store(*m_aa, CertificateRole::AuthorizationAuthority, entry.aaCertificate)) {
         ++m_exported_aa;
     }
 }
 
 void CertificateExportVisitor::add_enrolment_authority(const Vanetza_Security2_EaEntry_t& entry)
 {
-    if (m_ea) {
-        m_ea->store(Certificate(entry.eaCertificate));
+    if (m_ea && store(*m_ea, CertificateRole::EnrolmentAuthority, entry.eaCertificate)) {
         ++m_exported_ea;
     }
+}
+
+bool CertificateExportVisitor::store(CertificateStorage& storage, CertificateRole role,
+    const Vanetza_Security2_EtsiTs103097Certificate_t& cert)
+{
+    const std::error_code error = storage.store(Certificate(cert));
+    if (error && m_on_failure) {
+        m_on_failure(role, error);
+    }
+    return !error;
 }
 
 CertificateTrustListProcessor process_stored_ctl(const TrustListStorage& trust_lists,
