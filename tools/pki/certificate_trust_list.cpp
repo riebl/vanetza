@@ -2,11 +2,11 @@
 #include "asn1.hpp"
 #include "certificate.hpp"
 #include "certificate_storage.hpp"
-#include "exception.hpp"
+#include "error.hpp"
+#include "filesystem_storage.hpp"
 #include "hexstring.hpp"
 #include "trust_list_storage.hpp"
 #include "validation.hpp"
-#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/v3/asn1_conversions.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <iostream>
@@ -36,32 +36,23 @@ ByteBuffer CertificateTrustList::encode() const
     return m_asn1.encode();
 }
 
-CertificateTrustList CertificateTrustList::from_file(const std::filesystem::path& path)
+expected<CertificateTrustList> CertificateTrustList::from_file(const std::filesystem::path& path)
 {
-    expected<ByteBuffer> buffer = security::persistence::read_file(path);
-    if (!buffer) {
-        throw std::system_error(buffer.error(), "could not read " + path.string());
-    } else if (buffer->empty()) {
-        throw DecodingFailure("trust list file is empty");
-    }
-
-    CertificateTrustList ctl;
-    if (!ctl.decode(*buffer)) {
-        throw DecodingFailure("trust list message could not be decoded");
-    }
-    return ctl;
+    return read_item<CertificateTrustList>(path);
 }
 
 namespace
 {
 
-const OCTET_STRING_t& require_signed_payload(const Vanetza_Security2_EtsiTs103097Data_t& msg)
+// management data of a trust list message's signed payload
+template<typename Data>
+expected<Data> signed_management_data(const Vanetza_Security2_EtsiTs103097Data_t& message)
 {
-    const OCTET_STRING_t* opaque = get_signed_payload(msg.content);
-    if (!opaque) {
-        throw DecodingFailure("cannot access signed payload of trust list message");
+    const OCTET_STRING_t* payload = get_signed_payload(message.content);
+    if (!payload) {
+        return make_error_code(Error::MissingPayload);
     }
-    return *opaque;
+    return Data::from_opaque(*payload);
 }
 
 template<class Commands> void dispatch_ctl_commands(const Commands& commands, CtlVisitor& visitor)
@@ -121,16 +112,24 @@ const Vanetza_Security2_CtlFormat_t* find_ctl_format(const Vanetza_Security2_Ets
 
 } // namespace
 
-void CertificateTrustList::visit_tlm_ctl(CtlVisitor& visitor) const
+std::error_code CertificateTrustList::visit_tlm_ctl(CtlVisitor& visitor) const
 {
-    auto mgmt = TlmCtlData::from_opaque(require_signed_payload(*m_asn1));
-    dispatch_ctl_commands(mgmt->content.choice.certificateTrustListTlm.ctlCommands, visitor);
+    const expected<TlmCtlData> mgmt = signed_management_data<TlmCtlData>(*m_asn1);
+    if (!mgmt) {
+        return mgmt.error();
+    }
+    dispatch_ctl_commands((*mgmt)->content.choice.certificateTrustListTlm.ctlCommands, visitor);
+    return {};
 }
 
-void CertificateTrustList::visit_rca_ctl(CtlVisitor& visitor) const
+std::error_code CertificateTrustList::visit_rca_ctl(CtlVisitor& visitor) const
 {
-    auto mgmt = RcaCtlData::from_opaque(require_signed_payload(*m_asn1));
-    dispatch_ctl_commands(mgmt->content.choice.certificateTrustListRca.ctlCommands, visitor);
+    const expected<RcaCtlData> mgmt = signed_management_data<RcaCtlData>(*m_asn1);
+    if (!mgmt) {
+        return mgmt.error();
+    }
+    dispatch_ctl_commands((*mgmt)->content.choice.certificateTrustListRca.ctlCommands, visitor);
+    return {};
 }
 
 boost::optional<bool> CertificateTrustList::is_full_ctl() const
@@ -495,41 +494,40 @@ bool CertificateExportVisitor::store(CertificateStorage& storage, CertificateRol
     return !error;
 }
 
-CertificateTrustListProcessor process_stored_ctl(const TrustListStorage& trust_lists,
+expected<CertificateTrustListProcessor> process_stored_ctl(const TrustListStorage& trust_lists,
     std::shared_ptr<CryptoProvider> crypto, const HashedId8& root_ca)
 {
-    auto maybe_ctl = trust_lists.fetch(root_ca);
-    if (!maybe_ctl) {
-        throw UsageError("no CTL is in store for the current Root CA", "fetch a CTL via 'dc fetch ctl'");
+    const expected<CertificateTrustList> ctl = trust_lists.fetch(root_ca);
+    if (!ctl) {
+        return ctl.error() == Error::NotFound ? make_error_code(Error::NoTrustList) : ctl.error();
     }
     CertificateTrustListProcessor processor(std::move(crypto));
-    processor.process(*maybe_ctl);
+    processor.process(*ctl);
     return processor;
 }
 
-EnrolmentAuthority require_enrolment_authority(const CertificateTrustListProcessor& processor, const HashedId8& root_ca)
-{
-    auto maybe_ea = processor.get_enrolment_authority(root_ca);
-    if (!maybe_ea) {
-        throw UsageError("no Enrolment Authority is known for the current Root CA", "fetch a fresh CTL");
-    }
-    if (!maybe_ea->certificate.get_public_encryption_key()) {
-        throw DecodingFailure("missing encryption key in EA certificate");
-    }
-    return std::move(*maybe_ea);
-}
-
-AuthorizationAuthority require_authorization_authority(const CertificateTrustListProcessor& processor,
+expected<EnrolmentAuthority> require_enrolment_authority(const CertificateTrustListProcessor& processor,
     const HashedId8& root_ca)
 {
-    auto maybe_aa = processor.get_authorization_authority(root_ca);
-    if (!maybe_aa) {
-        throw UsageError("no Authorization Authority is known for the current Root CA", "fetch a fresh CTL");
+    boost::optional<EnrolmentAuthority> ea = processor.get_enrolment_authority(root_ca);
+    if (!ea) {
+        return make_error_code(Error::NoEnrolmentAuthority);
+    } else if (!ea->certificate.get_public_encryption_key()) {
+        return make_error_code(Error::MissingEncryptionKey);
     }
-    if (!maybe_aa->certificate.get_public_encryption_key()) {
-        throw DecodingFailure("missing encryption key in AA certificate");
+    return std::move(*ea);
+}
+
+expected<AuthorizationAuthority> require_authorization_authority(const CertificateTrustListProcessor& processor,
+    const HashedId8& root_ca)
+{
+    boost::optional<AuthorizationAuthority> aa = processor.get_authorization_authority(root_ca);
+    if (!aa) {
+        return make_error_code(Error::NoAuthorizationAuthority);
+    } else if (!aa->certificate.get_public_encryption_key()) {
+        return make_error_code(Error::MissingEncryptionKey);
     }
-    return std::move(*maybe_aa);
+    return std::move(*aa);
 }
 
 } // namespace pki

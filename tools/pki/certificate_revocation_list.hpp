@@ -4,6 +4,7 @@
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/security_profile.hpp>
+#include <vanetza/common/expected.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_CertificateRevocationListMessage.h)
 #include <boost/optional/optional.hpp>
 #include <filesystem>
@@ -26,9 +27,9 @@ public:
     /**
      * Read the OER-encoded CRL message from a file and decode it.
      *
-     * \throws DecodingFailure if the file is empty or decoding fails
+     * \return CRL or error, e.g. Error::NotFound or Error::DecodingFailure
      */
-    static CertificateRevocationList from_file(const std::filesystem::path&);
+    static expected<CertificateRevocationList> from_file(const std::filesystem::path&);
 
     boost::optional<HashedId8> get_hashed_id8(CryptoProvider&) const;
 

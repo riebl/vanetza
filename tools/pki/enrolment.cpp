@@ -227,8 +227,21 @@ void check_enrolment_status(Context& ctx)
 EnrolmentAuthority lookup_enrolment_authority(Context& ctx)
 {
     std::cout << "Root CA " << hexstring(ctx.cfg.root_ca_hid8) << "\n";
-    auto processor = process_stored_ctl(*ctx.cfg.trust_lists, ctx.cfg.crypto, ctx.cfg.root_ca_hid8);
-    return require_enrolment_authority(processor, ctx.cfg.root_ca_hid8);
+    const expected<CertificateTrustListProcessor> processor =
+        process_stored_ctl(*ctx.cfg.trust_lists, ctx.cfg.crypto, ctx.cfg.root_ca_hid8);
+    if (!processor && processor.error() == Error::NoTrustList) {
+        throw UsageError(processor.error().message(), "fetch a CTL via 'dc fetch ctl'");
+    } else if (!processor) {
+        throw std::system_error(processor.error(), "could not process CTL");
+    }
+
+    expected<EnrolmentAuthority> ea = require_enrolment_authority(*processor, ctx.cfg.root_ca_hid8);
+    if (!ea && ea.error() == Error::NoEnrolmentAuthority) {
+        throw UsageError(ea.error().message(), "fetch a fresh CTL");
+    } else if (!ea) {
+        throw std::system_error(ea.error(), "EA certificate");
+    }
+    return std::move(*ea);
 }
 
 /**

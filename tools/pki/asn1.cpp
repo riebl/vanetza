@@ -1,5 +1,5 @@
 #include "asn1.hpp"
-#include "exception.hpp"
+#include "error.hpp"
 #include "keys.hpp"
 #include "sha.hpp"
 #include <vanetza/asn1/security_profile.hpp>
@@ -43,65 +43,80 @@ bool MgmtData::decode(const Vanetza_Security2_Opaque_t& opaque)
     return wrapper::decode(opaque.buf, opaque.size);
 }
 
-MgmtData MgmtData::decode_expecting(const void* buffer, std::size_t size,
+expected<MgmtData> MgmtData::decode_expecting(const void* buffer, std::size_t size,
     Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected)
 {
     MgmtData mgmt;
     if (!mgmt.decode(buffer, size)) {
-        throw DecodingFailure("decoding management data failed");
-    }
-    if (mgmt->content.present != expected) {
-        throw DecodingFailure("management data contains unexpected content");
+        return make_error_code(Error::DecodingFailure);
+    } else if (mgmt->content.present != expected) {
+        return make_error_code(Error::UnexpectedContent);
     }
     return mgmt;
 }
 
-MgmtData MgmtData::decode_expecting(const Vanetza_Security2_Opaque_t& opaque,
+expected<MgmtData> MgmtData::decode_expecting(const Vanetza_Security2_Opaque_t& opaque,
     Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected)
 {
     return decode_expecting(opaque.buf, opaque.size, expected);
 }
 
-TlmCtlData TlmCtlData::from_buffer(const void* buffer, std::size_t size)
+expected<TlmCtlData> TlmCtlData::from_buffer(const void* buffer, std::size_t size)
 {
-    return TlmCtlData { decode_expecting(buffer, size,
-        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListTlm) };
+    expected<MgmtData> mgmt = decode_expecting(buffer, size,
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListTlm);
+    if (!mgmt) {
+        return mgmt.error();
+    }
+    return TlmCtlData { std::move(*mgmt) };
 }
 
-TlmCtlData TlmCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
-{
-    return from_buffer(opaque.buf, opaque.size);
-}
-
-RcaCtlData RcaCtlData::from_buffer(const void* buffer, std::size_t size)
-{
-    return RcaCtlData { decode_expecting(buffer, size,
-        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListRca) };
-}
-
-RcaCtlData RcaCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+expected<TlmCtlData> TlmCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
 
-EnrolmentResponseData EnrolmentResponseData::from_buffer(const void* buffer, std::size_t size)
+expected<RcaCtlData> RcaCtlData::from_buffer(const void* buffer, std::size_t size)
 {
-    return EnrolmentResponseData { decode_expecting(buffer, size,
-        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_enrolmentResponse) };
+    expected<MgmtData> mgmt = decode_expecting(buffer, size,
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateTrustListRca);
+    if (!mgmt) {
+        return mgmt.error();
+    }
+    return RcaCtlData { std::move(*mgmt) };
 }
 
-EnrolmentResponseData EnrolmentResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+expected<RcaCtlData> RcaCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
 
-AuthorizationResponseData AuthorizationResponseData::from_buffer(const void* buffer, std::size_t size)
+expected<EnrolmentResponseData> EnrolmentResponseData::from_buffer(const void* buffer, std::size_t size)
 {
-    return AuthorizationResponseData { decode_expecting(buffer, size,
-        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_authorizationResponse) };
+    expected<MgmtData> mgmt = decode_expecting(buffer, size,
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_enrolmentResponse);
+    if (!mgmt) {
+        return mgmt.error();
+    }
+    return EnrolmentResponseData { std::move(*mgmt) };
 }
 
-AuthorizationResponseData AuthorizationResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+expected<EnrolmentResponseData> EnrolmentResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+{
+    return from_buffer(opaque.buf, opaque.size);
+}
+
+expected<AuthorizationResponseData> AuthorizationResponseData::from_buffer(const void* buffer, std::size_t size)
+{
+    expected<MgmtData> mgmt = decode_expecting(buffer, size,
+        Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_authorizationResponse);
+    if (!mgmt) {
+        return mgmt.error();
+    }
+    return AuthorizationResponseData { std::move(*mgmt) };
+}
+
+expected<AuthorizationResponseData> AuthorizationResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }

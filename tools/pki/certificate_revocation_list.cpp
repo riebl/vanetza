@@ -1,11 +1,11 @@
 #include "certificate_revocation_list.hpp"
 #include "asn1.hpp"
 #include "certificate.hpp"
-#include "exception.hpp"
+#include "error.hpp"
+#include "filesystem_storage.hpp"
 #include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCrl.h)
-#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/v3/asn1_conversions.hpp>
 #include <system_error>
 
@@ -34,20 +34,9 @@ ByteBuffer CertificateRevocationList::encode() const
     return m_asn1.encode();
 }
 
-CertificateRevocationList CertificateRevocationList::from_file(const std::filesystem::path& path)
+expected<CertificateRevocationList> CertificateRevocationList::from_file(const std::filesystem::path& path)
 {
-    expected<ByteBuffer> buffer = security::persistence::read_file(path);
-    if (!buffer) {
-        throw std::system_error(buffer.error(), "could not read " + path.string());
-    } else if (buffer->empty()) {
-        throw DecodingFailure("CRL file is empty");
-    }
-
-    CertificateRevocationList crl;
-    if (!crl.decode(*buffer)) {
-        throw DecodingFailure("CRL message could not be decoded");
-    }
-    return crl;
+    return read_item<CertificateRevocationList>(path);
 }
 
 boost::optional<HashedId8> CertificateRevocationList::get_hashed_id8(CryptoProvider& crypto) const

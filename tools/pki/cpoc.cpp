@@ -193,10 +193,15 @@ std::shared_ptr<CLI::App> build_tlm_command(std::shared_ptr<Context> context)
 
 void list_ectl(Context& context)
 {
-    CertificateTrustList ctl = CertificateTrustList::from_file(context.ectl_file());
+    const expected<CertificateTrustList> ctl = CertificateTrustList::from_file(context.ectl_file());
+    if (!ctl) {
+        throw std::system_error(ctl.error(), "could not load ECTL from " + context.ectl_file().string());
+    }
     std::cout << "ECTL contains:\n";
     CtlListingVisitor visitor(*context.cfg.crypto);
-    ctl.visit_tlm_ctl(visitor);
+    if (std::error_code error = ctl->visit_tlm_ctl(visitor)) {
+        throw std::system_error(error, "could not list ECTL");
+    }
 }
 
 // tlm_id == nullptr -> use the locally known latest TLM certificate.
@@ -297,7 +302,9 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
         std::cout << "Stored ECTL\n";
 
         UpdateVisitor visitor(context.cfg.root_ca);
-        tlm_message.visit_tlm_ctl(visitor);
+        if (std::error_code error = tlm_message.visit_tlm_ctl(visitor)) {
+            throw std::system_error(error, "could not process ECTL");
+        }
     } else {
         throw DecodingFailure("message contains no signed data");
     }

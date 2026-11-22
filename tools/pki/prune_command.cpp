@@ -394,10 +394,9 @@ void prune_ctl(const MainConfig& cfg, bool dry_run)
             // issuers of an unreadable CTL would be pruned, thus abort
             throw std::system_error(ctl.error(), "could not fetch CTL for " + hexstring(rca));
         } else if (ctl) {
-            try {
-                ctl->visit_rca_ctl(collector);
-            } catch (const std::exception& e) {
-                std::cerr << "warning: CTL for " << hexstring(rca) << " could not be parsed: " << e.what() << "\n";
+            if (std::error_code error = ctl->visit_rca_ctl(collector)) {
+                std::cerr << "warning: CTL for " << hexstring(rca) << " could not be parsed: "
+                          << error.message() << "\n";
             }
         }
         return true;

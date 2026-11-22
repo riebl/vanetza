@@ -49,12 +49,14 @@ EnrolmentResponse parse_enrolment_response(CryptoProvider& crypto, const ByteBuf
         throw DecodingFailure("enrolment response carries no unsecured signed payload");
     }
 
-    EnrolmentResponseData inner = EnrolmentResponseData::from_opaque(*inner_opaque);
-    if (inner->version != Vanetza_Security2_Version_v1) {
+    const expected<EnrolmentResponseData> inner = EnrolmentResponseData::from_opaque(*inner_opaque);
+    if (!inner) {
+        throw DecodingFailure("inner enrolment response: " + inner.error().message());
+    } else if ((*inner)->version != Vanetza_Security2_Version_v1) {
         throw DecodingFailure("inner EtsiTs102941Data version is not v1");
     }
 
-    const Vanetza_Security2_InnerEcResponse_t& ec_resp = inner->content.choice.enrolmentResponse;
+    const Vanetza_Security2_InnerEcResponse_t& ec_resp = (*inner)->content.choice.enrolmentResponse;
 
     EnrolmentResponse result;
     result.code = EnrolmentResponseCode { ec_resp.responseCode };

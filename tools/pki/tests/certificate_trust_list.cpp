@@ -1,9 +1,11 @@
 #include "certificate_trust_list.hpp"
 #include "ctl_test_fixture.hpp"
+#include "error.hpp"
 #include "hashed_id8.hpp"
 #include "test_keys.hpp"
 #include "test_security.hpp"
 #include "stub_certificate.hpp"
+#include "trust_list_storage.hpp"
 #include <gtest/gtest.h>
 #include <memory>
 
@@ -251,6 +253,97 @@ TEST_F(CertificateTrustListTest, delta_tlm_ctl_can_delete_root_ca)
 
     processor.process(delta);
     EXPECT_FALSE(processor.get_root_ca(rca_hid));
+}
+
+namespace
+{
+
+// counts AA entries of a visited CTL
+struct AaCounter : CtlVisitor
+{
+    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&) override
+    {
+        ++count;
+    }
+
+    unsigned count = 0;
+};
+
+// trust list storage holding no CTL at all
+class EmptyTrustListStorage : public TrustListStorage
+{
+public:
+    std::error_code store(const CertificateTrustList&) override
+    {
+        return {};
+    }
+
+    expected<CertificateTrustList> fetch(const HashedId8&) const override
+    {
+        return make_error_code(Error::NotFound);
+    }
+};
+
+} // namespace
+
+TEST_F(CertificateTrustListTest, visit_dispatches_ctl_commands)
+{
+    PublicKey aa_key = compress(test_public_key(KeyType::NistP256, 0));
+    auto ctl = TestRcaCtlBuilder(make_id(0xAB), true, 1).add_aa(aa_key, "https://aa.example/v1").build();
+
+    AaCounter counter;
+    EXPECT_FALSE(ctl.visit_rca_ctl(counter));
+    EXPECT_EQ(1u, counter.count);
+}
+
+TEST_F(CertificateTrustListTest, visit_of_other_ctl_kind_is_unexpected_content)
+{
+    AaCounter counter;
+    EXPECT_EQ(Error::UnexpectedContent, TestRcaCtlBuilder(make_id(0xAB), true, 1).build().visit_tlm_ctl(counter));
+    EXPECT_EQ(Error::UnexpectedContent, TestTlmCtlBuilder(make_id(0xAB), true, 1).build().visit_rca_ctl(counter));
+}
+
+TEST_F(CertificateTrustListTest, visit_without_payload_is_missing_payload)
+{
+    AaCounter counter;
+    EXPECT_EQ(Error::MissingPayload, CertificateTrustList().visit_rca_ctl(counter));
+}
+
+TEST_F(CertificateTrustListTest, missing_file_is_not_found)
+{
+    expected<CertificateTrustList> ctl = CertificateTrustList::from_file("/nonexistent/vanetza/ctl.oer");
+    ASSERT_FALSE(ctl);
+    EXPECT_EQ(Error::NotFound, ctl.error());
+}
+
+TEST_F(CertificateTrustListTest, missing_stored_ctl_is_no_trust_list)
+{
+    expected<CertificateTrustListProcessor> processor =
+        process_stored_ctl(EmptyTrustListStorage(), m_crypto, make_id(0xAB));
+    ASSERT_FALSE(processor);
+    EXPECT_EQ(Error::NoTrustList, processor.error());
+}
+
+TEST_F(CertificateTrustListTest, required_authorities_must_be_listed_with_encryption_key)
+{
+    HashedId8 issuer = make_id(0xAB);
+    CertificateTrustListProcessor processor(m_crypto);
+    processor.process(TestRcaCtlBuilder(issuer, true, 1)
+            .add_ea(compress(test_public_key(KeyType::NistP256, 0)), "https://ea.example/aa")
+            .build());
+
+    // stub certificates of the test CTL carry no encryption key
+    expected<EnrolmentAuthority> ea = require_enrolment_authority(processor, issuer);
+    ASSERT_FALSE(ea);
+    EXPECT_EQ(Error::MissingEncryptionKey, ea.error());
+
+    expected<AuthorizationAuthority> aa = require_authorization_authority(processor, issuer);
+    ASSERT_FALSE(aa);
+    EXPECT_EQ(Error::NoAuthorizationAuthority, aa.error());
+
+    ea = require_enrolment_authority(processor, make_id(0xCD));
+    ASSERT_FALSE(ea);
+    EXPECT_EQ(Error::NoEnrolmentAuthority, ea.error());
 }
 
 } // namespace pki

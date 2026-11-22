@@ -5,6 +5,7 @@
 #include "security_module.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/security_profile.hpp>
+#include <vanetza/common/expected.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(CtlCommand.h)
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_TlmCertificateTrustListMessage.h)
 #include <boost/optional/optional.hpp>
@@ -127,9 +128,9 @@ public:
     /**
      * Read the OER-encoded trust list message from a file and decode it.
      *
-     * \throws DecodingFailure if the file is empty or decoding fails
+     * \return trust list or error, e.g. Error::NotFound or Error::DecodingFailure
      */
-    static CertificateTrustList from_file(const std::filesystem::path&);
+    static expected<CertificateTrustList> from_file(const std::filesystem::path&);
 
     boost::optional<HashedId8> get_hashed_id8(CryptoProvider&) const;
 
@@ -146,13 +147,13 @@ public:
     /**
      * Iterate the TLM certificate trust list entries through `visitor`.
      *
-     * \throws DecodingFailure on missing payload, malformed management data,
-     *         or content that is not a TLM certificate trust list
+     * \return error, Error::MissingPayload, Error::DecodingFailure for malformed management data,
+     *         or Error::UnexpectedContent for content that is not a TLM certificate trust list
      */
-    void visit_tlm_ctl(CtlVisitor&) const;
+    std::error_code visit_tlm_ctl(CtlVisitor&) const;
 
     // Same as visit_tlm_ctl but for RCA certificate trust lists.
-    void visit_rca_ctl(CtlVisitor&) const;
+    std::error_code visit_rca_ctl(CtlVisitor&) const;
 
     void print() const;
 
@@ -225,14 +226,21 @@ private:
 /**
  * Fetch and process the stored CTL for `root_ca`.
  *
- * \throws UsageError if no CTL is stored for `root_ca`
+ * \return processor or error, e.g. Error::NoTrustList if no CTL is stored for `root_ca`
  */
-CertificateTrustListProcessor process_stored_ctl(const TrustListStorage& trust_lists,
+expected<CertificateTrustListProcessor> process_stored_ctl(const TrustListStorage& trust_lists,
     std::shared_ptr<CryptoProvider> crypto, const HashedId8& root_ca);
 
-// Require the EA/AA for `root_ca` to be listed and carry an encryption key.
-EnrolmentAuthority require_enrolment_authority(const CertificateTrustListProcessor&, const HashedId8& root_ca);
-AuthorizationAuthority require_authorization_authority(const CertificateTrustListProcessor&, const HashedId8& root_ca);
+/**
+ * Require the EA/AA for `root_ca` to be listed and carry an encryption key.
+ *
+ * \return authority or error, Error::NoEnrolmentAuthority, Error::NoAuthorizationAuthority
+ *         or Error::MissingEncryptionKey
+ */
+expected<EnrolmentAuthority> require_enrolment_authority(const CertificateTrustListProcessor&,
+    const HashedId8& root_ca);
+expected<AuthorizationAuthority> require_authorization_authority(const CertificateTrustListProcessor&,
+    const HashedId8& root_ca);
 
 } // namespace pki
 } // namespace vanetza

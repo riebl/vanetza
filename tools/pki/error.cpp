@@ -36,7 +36,7 @@ public:
             case Error::MissingEncryptionKey:
                 return "certificate carries no encryption key";
             case Error::NotFound:
-                return "not found in storage";
+                return "not found";
             default:
                 return "unknown PKI error";
         }

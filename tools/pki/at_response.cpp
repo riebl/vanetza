@@ -49,12 +49,14 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
         throw DecodingFailure("authorization response carries no unsecured signed payload");
     }
 
-    AuthorizationResponseData inner = AuthorizationResponseData::from_opaque(*inner_opaque);
-    if (inner->version != Vanetza_Security2_Version_v1) {
+    const expected<AuthorizationResponseData> inner = AuthorizationResponseData::from_opaque(*inner_opaque);
+    if (!inner) {
+        throw DecodingFailure("inner authorization response: " + inner.error().message());
+    } else if ((*inner)->version != Vanetza_Security2_Version_v1) {
         throw DecodingFailure("inner EtsiTs102941Data version is not v1");
     }
 
-    const Vanetza_Security2_InnerAtResponse_t& at_resp = inner->content.choice.authorizationResponse;
+    const Vanetza_Security2_InnerAtResponse_t& at_resp = (*inner)->content.choice.authorizationResponse;
 
     AuthorizationResponse result;
     result.code = AuthorizationResponseCode { at_resp.responseCode };

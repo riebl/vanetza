@@ -32,15 +32,13 @@ boost::optional<std::string> lookup_dc_url(const std::filesystem::path& ectl_fil
         }
     };
 
-    try {
-        CertificateTrustList ctl = CertificateTrustList::from_file(ectl_file);
-        DcUrlFinder finder { root_ca };
-        ctl.visit_tlm_ctl(finder);
-        return finder.url;
-    } catch (const std::exception&) {
+    const expected<CertificateTrustList> ctl = CertificateTrustList::from_file(ectl_file);
+    DcUrlFinder finder { root_ca };
+    if (!ctl || ctl->visit_tlm_ctl(finder)) {
         // ECTL missing or malformed: treat as "no DC URL available"
         return boost::none;
     }
+    return finder.url;
 }
 
 } // namespace pki

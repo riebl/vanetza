@@ -164,9 +164,27 @@ struct AuthoritiesFromCtl
  */
 AuthoritiesFromCtl lookup_authorities(Context& ctx)
 {
-    auto processor = process_stored_ctl(*ctx.cfg.trust_lists, ctx.cfg.crypto, ctx.cfg.root_ca_hid8);
-    return AuthoritiesFromCtl { require_enrolment_authority(processor, ctx.cfg.root_ca_hid8),
-        require_authorization_authority(processor, ctx.cfg.root_ca_hid8) };
+    const expected<CertificateTrustListProcessor> processor =
+        process_stored_ctl(*ctx.cfg.trust_lists, ctx.cfg.crypto, ctx.cfg.root_ca_hid8);
+    if (!processor && processor.error() == Error::NoTrustList) {
+        throw UsageError(processor.error().message(), "fetch a CTL via 'dc fetch ctl'");
+    } else if (!processor) {
+        throw std::system_error(processor.error(), "could not process CTL");
+    }
+
+    expected<EnrolmentAuthority> ea = require_enrolment_authority(*processor, ctx.cfg.root_ca_hid8);
+    if (!ea && ea.error() == Error::NoEnrolmentAuthority) {
+        throw UsageError(ea.error().message(), "fetch a fresh CTL");
+    } else if (!ea) {
+        throw std::system_error(ea.error(), "EA certificate");
+    }
+    expected<AuthorizationAuthority> aa = require_authorization_authority(*processor, ctx.cfg.root_ca_hid8);
+    if (!aa && aa.error() == Error::NoAuthorizationAuthority) {
+        throw UsageError(aa.error().message(), "fetch a fresh CTL");
+    } else if (!aa) {
+        throw std::system_error(aa.error(), "AA certificate");
+    }
+    return AuthoritiesFromCtl { std::move(*ea), std::move(*aa) };
 }
 
 /// \brief Format one appPermissions entry as 'PSID[:HEX_SSP]', mirroring --permission.

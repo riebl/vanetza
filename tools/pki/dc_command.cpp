@@ -62,7 +62,9 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
     if (ctl) {
         if (ctx.print) {
             CtlListingVisitor visitor(*ctx.cfg.crypto);
-            ctl->visit_rca_ctl(visitor);
+            if (std::error_code error = ctl->visit_rca_ctl(visitor)) {
+                throw std::system_error(error, "could not list CTL");
+            }
         }
 
         auto ctl_digest = ctl->get_hashed_id8(*ctx.cfg.crypto);
@@ -91,7 +93,9 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
                                       << (role == CertificateRole::AuthorizationAuthority ? "AA" : "EA")
                                       << " certificate could not be exported: " << error.message() << "\n";
                         });
-                    ctl->visit_rca_ctl(exporter);
+                    if (std::error_code error = ctl->visit_rca_ctl(exporter)) {
+                        throw std::system_error(error, "could not export AA and EA certificates of CTL");
+                    }
                     std::cout << "Exported " << exporter.exported_aa_certificates() << " AA and "
                         << exporter.exported_ea_certificates() << " EA certificate(s).\n";
                 }
