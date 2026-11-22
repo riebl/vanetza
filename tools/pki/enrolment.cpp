@@ -11,11 +11,11 @@
 #include "hex_string_validator.hpp"
 #include "hexstring.hpp"
 #include "http.hpp"
-#include "key_names.hpp"
 #include "response_codes.hpp"
 #include "time.hpp"
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/security/key_type.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
@@ -137,7 +137,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
                "import canonical key (PEM encoded file) first, see 'pki key import'")
         ->check(CLI::ExistingFile);
     initial->add_option("--key-type", ctx->key_type, "type of generated verification key (default: canonical key's type)")
-        ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
+        ->transform(CLI::CheckedTransformer(security::key_types_by_name(), CLI::ignore_case));
     initial->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     add_manual_options(initial);
@@ -158,7 +158,7 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
     renewal->alias("renew");
     renewal->fallthrough();
     renewal->add_option("--key-type", ctx->key_type, "type of generated verification key (default: current EC's type)")
-        ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
+        ->transform(CLI::CheckedTransformer(security::key_types_by_name(), CLI::ignore_case));
     renewal->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     add_manual_options(renewal);

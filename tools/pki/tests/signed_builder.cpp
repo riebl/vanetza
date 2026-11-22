@@ -2,7 +2,6 @@
 #include "asn1.hpp"
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
-#include "key_names.hpp"
 #include "sha.hpp"
 #include "test_security.hpp"
 #include "stub_certificate.hpp"
@@ -11,6 +10,7 @@
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(SignedData.h)
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/security/key_type.hpp>
 #include <gtest/gtest.h>
 #include <cstring>
 #include <memory>

@@ -1,8 +1,8 @@
 #include "key_command.hpp"
 #include "canonical_key.hpp"
 #include "exception.hpp"
-#include "key_names.hpp"
 #include "keys.hpp"
+#include <vanetza/security/key_type.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <filesystem>
@@ -112,7 +112,7 @@ std::shared_ptr<CLI::App> build_key_command(const MainConfig& cfg)
     generate->add_option("--key-type", ctx->type, "type of generated key")
         ->default_val(KeyType::BrainpoolP256r1)
         ->capture_default_str()
-        ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
+        ->transform(CLI::CheckedTransformer(security::key_types_by_name(), CLI::ignore_case));
     generate->add_option("--out,-o", ctx->path, "also export private key to PEM file");
     generate->add_flag("--force", ctx->force, "replace an existing canonical key and overwrite an existing PEM file");
     generate->callback([ctx]() { ctx->action = [ctx]() { generate_key(*ctx); }; });

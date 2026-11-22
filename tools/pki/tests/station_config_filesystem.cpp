@@ -1,8 +1,8 @@
 #include "station_config_filesystem.hpp"
-#include "key_names.hpp"
 #include "keys.hpp"
 #include "test_keys.hpp"
 #include "unique_test_directory.hpp"
+#include <vanetza/security/key_type.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <gtest/gtest.h>
 #include <fstream>

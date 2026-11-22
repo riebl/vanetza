@@ -10,7 +10,6 @@
 #include "exception.hpp"
 #include "hexstring.hpp"
 #include "http.hpp"
-#include "key_names.hpp"
 #include "prune_command.hpp"
 #include "psid_ssp.hpp"
 #include "response_codes.hpp"
@@ -18,6 +17,7 @@
 #include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/visitor.hpp>
+#include <vanetza/security/key_type.hpp>
 #include <CLI/CLI.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
@@ -90,7 +90,7 @@ std::shared_ptr<CLI::App> build_authorization_command(const MainConfig& cfg)
     auto request = app->add_subcommand("request", "request a new authorization ticket");
     request->fallthrough();
     request->add_option("--key-type", ctx->key_type, "type of generated verification key (default: EC's type)")
-        ->transform(CLI::CheckedTransformer(key_types_by_name(), CLI::ignore_case));
+        ->transform(CLI::CheckedTransformer(security::key_types_by_name(), CLI::ignore_case));
     request->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
         ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     request->add_option("--permission", ctx->permissions, "requested AT permission (PSID[:HEX_SSP]); repeatable")

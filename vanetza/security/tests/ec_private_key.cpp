@@ -148,7 +148,8 @@ TEST(EcPrivateKey, key_without_public_key_is_rejected)
 {
     // SEC 1 ECPrivateKey of NIST P-256 vector without its optional public key
     ByteBuffer without_public_key { 0x30, 0x31, 0x02, 0x01, 0x01, 0x04, 0x20 };
-    without_public_key.insert(without_public_key.end(), 32, 0x11);
+    const ByteBuffer private_key(32, 0x11);
+    without_public_key.insert(without_public_key.end(), private_key.begin(), private_key.end());
     const ByteBuffer parameters { 0xA0, 0x0A, 0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07 };
     without_public_key.insert(without_public_key.end(), parameters.begin(), parameters.end());
 

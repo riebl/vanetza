@@ -36,7 +36,6 @@ add_library(pki_library STATIC
     http.cpp
     canonical_key.cpp
     key_command.cpp
-    key_names.cpp
     keys.cpp
     prune_command.cpp
     psid_ssp.cpp
