@@ -6,6 +6,7 @@ set(CXX_SOURCES
     byte_sequence.cpp
     byte_view.cpp
     clock.cpp
+    hexstring.cpp
     manual_runtime.cpp
     position_fix.cpp
     unit_interval.cpp
