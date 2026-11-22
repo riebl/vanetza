@@ -1,11 +1,11 @@
 #pragma once
 
-#include "certificate_storage.hpp"
-#include "crl_store.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
-#include "station_config.hpp"
-#include "trust_list_storage.hpp"
+#include <vanetza/pki/certificate_storage.hpp>
+#include <vanetza/pki/crl_store.hpp>
+#include <vanetza/pki/station_config.hpp>
+#include <vanetza/pki/trust_list_storage.hpp>
 #include <filesystem>
 #include <memory>
 

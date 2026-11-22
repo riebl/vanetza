@@ -4,12 +4,12 @@
 
 #if defined VANETZA_WITH_OPENSSL
 
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "encrypted_data.hpp"
 #include "hashed_id8.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
+#include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/ecies.hpp>
 #include <algorithm>
 #include <stdexcept>

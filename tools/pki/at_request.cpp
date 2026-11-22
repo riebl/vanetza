@@ -1,5 +1,4 @@
 #include "at_request.hpp"
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "encrypted_data.hpp"
 #include "exception.hpp"
@@ -15,6 +14,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(SharedAtRequest.h)
 #include VANETZA_ASN1_SECURITY_HEADER(ValidityPeriod.h)
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <memory>

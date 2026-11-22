@@ -1,6 +1,5 @@
 #pragma once
 
-#include "asn1.hpp"
 #include <vanetza/security/v3/certificate.hpp>
 
 namespace vanetza

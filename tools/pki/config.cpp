@@ -1,6 +1,6 @@
-#include "asn1.hpp"
-#include "certificate_trust_list.hpp"
 #include "hashed_id8.hpp"
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/certificate_trust_list.hpp>
 
 namespace vanetza
 {

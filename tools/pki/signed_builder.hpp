@@ -3,8 +3,8 @@
 #include "certificate.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
-#include "signed_data.hpp"
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/pki/signed_data.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <cstdint>
 

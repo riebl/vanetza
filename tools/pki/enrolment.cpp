@@ -1,20 +1,20 @@
 #include "enrolment.hpp"
-#include "asn1.hpp"
 #include "canonical_key.hpp"
 #include "certificate.hpp"
-#include "certificate_trust_list.hpp"
 #include "ea_request.hpp"
 #include "ea_response.hpp"
 #include "encrypted_data.hpp"
-#include "error.hpp"
 #include "exception.hpp"
 #include "hex_string_validator.hpp"
-#include "hexstring.hpp"
 #include "http.hpp"
 #include "response_codes.hpp"
 #include "time.hpp"
-#include "validation.hpp"
+#include <vanetza/common/hexstring.hpp>
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/certificate_trust_list.hpp>
+#include <vanetza/pki/error.hpp>
+#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
@@ -76,7 +76,12 @@ struct Context
         // itsId bytes for the enrolment request: raw text, or hex decoded to bytes
         std::string its_id() const
         {
-            return identifier_hex ? parse_hexstring(identifier) : identifier;
+            if (identifier_hex) {
+                const ByteBuffer octets = value_or_throw<UsageError>(parse_hexstring(identifier),
+                    "canonical identifier is no hex string");
+                return std::string(octets.begin(), octets.end());
+            }
+            return identifier;
         }
     };
     Bootstrap bootstrap;

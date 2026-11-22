@@ -15,43 +15,30 @@ if(NOT CLI11_FOUND)
 endif()
 
 add_library(pki_library STATIC
-    asn1.cpp
     at_request.cpp
     at_response.cpp
     authorization.cpp
-    certificate_filesystem_storage.cpp
-    certificate_revocation_list.cpp
-    certificate_trust_list.cpp
     ctl_listing.cpp
     config.cpp
-    credential_filesystem_storage.cpp
-    crl_store.cpp
     dc_command.cpp
     distribution_centre.cpp
     ea_request.cpp
     ea_response.cpp
     encrypted_data.cpp
-    error.cpp
-    hexstring.cpp
     http.cpp
     canonical_key.cpp
     key_command.cpp
-    keys.cpp
     prune_command.cpp
     psid_ssp.cpp
     response_codes.cpp
     signed_builder.cpp
-    signed_data.cpp
-    station_config_filesystem.cpp
     time.cpp
-    trust_list_filesystem_storage.cpp
-    validation.cpp
     xdg.cpp
 )
 target_link_libraries(pki_library PUBLIC
     Boost::headers
     CLI11::CLI11
-    asn1 asn1_security_r2 common security)
+    asn1 asn1_security_r2 common pki security)
 if(TARGET OpenSSL::SSL)
     target_link_libraries(pki_library PRIVATE OpenSSL::SSL)
     target_compile_definitions(pki_library PRIVATE VANETZA_PKI_WITH_TLS=1)
@@ -60,15 +47,15 @@ else()
 endif()
 target_compile_features(pki_library PUBLIC cxx_std_17)
 
-add_executable(pki
+add_executable(pki_cli
     cpoc.cpp
     enrolment.cpp
     main.cpp
     printing.cpp
     station.cpp
 )
-target_link_libraries(pki PUBLIC pki_library)
-set_target_properties(pki PROPERTIES INSTALL_RPATH $ORIGIN/../${CMAKE_INSTALL_LIBDIR})
-install(TARGETS pki DESTINATION ${CMAKE_INSTALL_BINDIR})
+target_link_libraries(pki_cli PUBLIC pki_library)
+set_target_properties(pki_cli PROPERTIES OUTPUT_NAME pki INSTALL_RPATH $ORIGIN/../${CMAKE_INSTALL_LIBDIR})
+install(TARGETS pki_cli DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 add_test_subdirectory(tests)

@@ -1,14 +1,14 @@
 #include "at_response.hpp"
-#include "asn1.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
-#include "signed_data.hpp"
-#include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
 #include VANETZA_ASN1_SECURITY_HEADER(InnerAtResponse.h)
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/signed_data.hpp>
+#include <vanetza/pki/validation.hpp>
 
 namespace vanetza
 {

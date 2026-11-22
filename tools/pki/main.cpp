@@ -1,8 +1,6 @@
 #include "main.hpp"
 #include "authorization.hpp"
-#include "certificate_filesystem_storage.hpp"
 #include "cpoc.hpp"
-#include "credential_filesystem_storage.hpp"
 #include "dc_command.hpp"
 #include "enrolment.hpp"
 #include "exception.hpp"
@@ -11,9 +9,11 @@
 #include "printing.hpp"
 #include "prune_command.hpp"
 #include "station.hpp"
-#include "station_config_filesystem.hpp"
-#include "trust_list_filesystem_storage.hpp"
 #include "xdg.hpp"
+#include <vanetza/pki/certificate_filesystem_storage.hpp>
+#include <vanetza/pki/credential_filesystem_storage.hpp>
+#include <vanetza/pki/station_config_filesystem.hpp>
+#include <vanetza/pki/trust_list_filesystem_storage.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <CLI/CLI.hpp>

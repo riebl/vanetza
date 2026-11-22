@@ -1,16 +1,16 @@
 #include "signed_builder.hpp"
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
 #include "sha.hpp"
-#include "test_security.hpp"
-#include "stub_certificate.hpp"
-#include "test_keys.hpp"
-#include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(SignedData.h)
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/tests/stub_certificate.hpp>
+#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/key_type.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
+#include <vanetza/security/tests/test_security.hpp>
 #include <gtest/gtest.h>
 #include <cstring>
 #include <memory>
@@ -23,8 +23,8 @@ namespace pki
 class SignedBuilderTest : public ::testing::Test
 {
 protected:
-    std::unique_ptr<SecurityModule> m_security = create_test_security_module();
-    std::unique_ptr<CryptoProvider> m_crypto = create_test_crypto_provider();
+    std::unique_ptr<SecurityModule> m_security = security::create_test_security_module();
+    std::unique_ptr<CryptoProvider> m_crypto = security::create_test_crypto_provider();
 };
 
 // create_external_signed produces an EtsiTs103097Data-SignedExternalPayload

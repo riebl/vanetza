@@ -1,11 +1,11 @@
 #pragma once
 
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "sha.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <vanetza/pki/asn1.hpp>
 #include <boost/optional/optional.hpp>
 
 namespace vanetza

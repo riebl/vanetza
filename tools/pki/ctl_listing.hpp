@@ -1,7 +1,7 @@
 #pragma once
 
-#include "certificate_trust_list.hpp"
 #include "security_module.hpp"
+#include <vanetza/pki/certificate_trust_list.hpp>
 
 namespace vanetza
 {

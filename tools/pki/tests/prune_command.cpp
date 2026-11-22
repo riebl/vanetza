@@ -1,15 +1,15 @@
 #include "prune_command.hpp"
 #include "certificate.hpp"
-#include "certificate_filesystem_storage.hpp"
 #include "hashed_id8.hpp"
-#include "stub_certificate.hpp"
-#include "stub_station_configuration.hpp"
-#include "test_keys.hpp"
-#include "test_security.hpp"
 #include "time.hpp"
-#include "unique_test_directory.hpp"
+#include <vanetza/pki/certificate_filesystem_storage.hpp>
+#include <vanetza/pki/tests/stub_certificate.hpp>
+#include <vanetza/pki/tests/stub_station_configuration.hpp>
+#include <vanetza/pki/tests/unique_test_directory.hpp>
 #include <vanetza/security/memory_credential_storage.hpp>
 #include <vanetza/security/public_key.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
+#include <vanetza/security/tests/test_security.hpp>
 #include <gtest/gtest.h>
 #include <chrono>
 #include <memory>
@@ -58,8 +58,8 @@ protected:
     {
         root = create_unique_test_directory("pki_unit_test_prune");
 
-        cfg.security = create_test_security_module();
-        cfg.crypto = create_test_crypto_provider();
+        cfg.security = security::create_test_security_module();
+        cfg.crypto = security::create_test_crypto_provider();
         const auto certs_dir = root / "certs";
         auto certificates = [this, &certs_dir](const char* extension) {
             return std::make_shared<CertificateFilesystemStorage>(

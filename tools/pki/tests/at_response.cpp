@@ -1,14 +1,10 @@
 #include "at_response.hpp"
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
+#include "keys.hpp"
 #include "sha.hpp"
-#include "test_keys.hpp"
-#include "test_security.hpp"
-#include "stub_certificate.hpp"
 #include "time.hpp"
-#include "validation.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(AuthorizationResponseCode.h)
@@ -20,6 +16,11 @@
 #include VANETZA_ASN1_SECURITY_HEADER(Time64.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/tests/stub_certificate.hpp>
+#include <vanetza/pki/validation.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
+#include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <gtest/gtest.h>
 #include <memory>
@@ -126,8 +127,8 @@ protected:
         return AtResponseBuilder { m_security.get(), m_crypto.get(), &m_aa_certificate, &m_aa_key };
     }
 
-    std::unique_ptr<SecurityModule> m_security = create_test_security_module();
-    std::unique_ptr<CryptoProvider> m_crypto = create_test_crypto_provider();
+    std::unique_ptr<SecurityModule> m_security = security::create_test_security_module();
+    std::unique_ptr<CryptoProvider> m_crypto = security::create_test_crypto_provider();
     KeyReference m_aa_key;
     Certificate m_aa_certificate;
 };

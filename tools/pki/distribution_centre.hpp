@@ -1,9 +1,9 @@
 #pragma once
 
-#include "certificate_revocation_list.hpp"
-#include "certificate_trust_list.hpp"
 #include "hashed_id8.hpp"
 #include "http.hpp"
+#include <vanetza/pki/certificate_revocation_list.hpp>
+#include <vanetza/pki/certificate_trust_list.hpp>
 #include <boost/optional/optional.hpp>
 #include <string>
 

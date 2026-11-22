@@ -1,10 +1,10 @@
 #include "canonical_key.hpp"
 #include "exception.hpp"
-#include "stub_station_configuration.hpp"
-#include "test_keys.hpp"
-#include "test_security.hpp"
+#include <vanetza/pki/tests/stub_station_configuration.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/security/signing_key_export.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
+#include <vanetza/security/tests/test_security.hpp>
 #include <gtest/gtest.h>
 #include <memory>
 
@@ -16,7 +16,7 @@ class CanonicalKeyTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        cfg.security = create_test_security_module();
+        cfg.security = vanetza::security::create_test_security_module();
         cfg.station = std::make_shared<StubStationConfiguration>();
     }
 

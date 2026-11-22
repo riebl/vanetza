@@ -1,12 +1,12 @@
 #include "dc_command.hpp"
 #include "certificate.hpp"
-#include "certificate_trust_list.hpp"
 #include "ctl_listing.hpp"
 #include "distribution_centre.hpp"
 #include "exception.hpp"
 #include "hashed_id8_validator.hpp"
 #include "http.hpp"
-#include "validation.hpp"
+#include <vanetza/pki/certificate_trust_list.hpp>
+#include <vanetza/pki/validation.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <functional>
 #include <system_error>

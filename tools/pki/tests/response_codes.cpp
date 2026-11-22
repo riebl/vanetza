@@ -1,6 +1,7 @@
+#include "keys.hpp"
 #include "response_codes.hpp"
-#include "stub_certificate.hpp"
-#include "test_keys.hpp"
+#include <vanetza/pki/tests/stub_certificate.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
 #include <gtest/gtest.h>
 #include <chrono>
 

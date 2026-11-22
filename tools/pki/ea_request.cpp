@@ -1,15 +1,15 @@
 #include "ea_request.hpp"
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "encrypted_data.hpp"
 #include "exception.hpp"
 #include "psid_ssp.hpp"
 #include "security_module.hpp"
 #include "signed_builder.hpp"
-#include "signed_data.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(InnerEcRequest.h)
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/signed_data.hpp>
 #include <stdexcept>
 
 namespace vanetza

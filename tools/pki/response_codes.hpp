@@ -1,11 +1,11 @@
 #pragma once
 
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(AuthorizationResponseCode.h)
 #include VANETZA_ASN1_SECURITY_HEADER(EnrolmentResponseCode.h)
 #include <vanetza/common/clock.hpp>
+#include <vanetza/pki/asn1.hpp>
 #include <boost/optional/optional.hpp>
 #include <string>
 

@@ -1,19 +1,19 @@
 #include "ea_request.hpp"
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "encrypted_data.hpp"
 #include "hashed_id8.hpp"
 #include "recover_key.hpp"
-#include "signed_data.hpp"
-#include "stub_certificate.hpp"
-#include "test_keys.hpp"
-#include "test_security.hpp"
-#include "validation.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
 #include VANETZA_ASN1_SECURITY_HEADER(InnerEcRequest.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/signed_data.hpp>
+#include <vanetza/pki/tests/stub_certificate.hpp>
+#include <vanetza/pki/validation.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
+#include <vanetza/security/tests/test_security.hpp>
 #include <gtest/gtest.h>
 #include <memory>
 
@@ -52,8 +52,8 @@ protected:
         return w;
     }
 
-    std::unique_ptr<SecurityModule> m_security = create_test_security_module();
-    std::unique_ptr<CryptoProvider> m_crypto = create_test_crypto_provider();
+    std::unique_ptr<SecurityModule> m_security = security::create_test_security_module();
+    std::unique_ptr<CryptoProvider> m_crypto = security::create_test_crypto_provider();
 };
 
 // The builder must reject parameters that do not satisfy ETSI TS 102 941 / IEEE 1609.2 basic invariants.

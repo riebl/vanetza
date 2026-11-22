@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CLI/Validators.hpp"
-#include "hexstring.hpp"
+#include <vanetza/common/hexstring.hpp>
 
 namespace vanetza
 {

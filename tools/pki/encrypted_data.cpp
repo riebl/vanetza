@@ -1,10 +1,10 @@
 #include "encrypted_data.hpp"
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "signed_builder.hpp"
+#include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <algorithm>
 #include <stdexcept>

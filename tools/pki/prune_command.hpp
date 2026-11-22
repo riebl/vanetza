@@ -1,10 +1,11 @@
 #pragma once
 
 #include "certificate.hpp"
-#include "certificate_storage.hpp"
 #include "hashed_id8.hpp"
+#include "keys.hpp"
 #include "main.hpp"
 #include <vanetza/common/clock.hpp>
+#include <vanetza/pki/certificate_storage.hpp>
 #include <CLI/CLI.hpp>
 #include <memory>
 #include <string>

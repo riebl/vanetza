@@ -1,13 +1,13 @@
 #include "signed_builder.hpp"
-#include "asn1.hpp"
 #include "certificate.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "sha.hpp"
 #include "time.hpp"
-#include "validation.hpp"
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <stdexcept>

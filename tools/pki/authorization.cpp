@@ -1,22 +1,22 @@
 #include "authorization.hpp"
-#include "asn1.hpp"
 #include "at_request.hpp"
 #include "at_response.hpp"
 #include "certificate.hpp"
-#include "certificate_trust_list.hpp"
 #include "ea_request.hpp"
 #include "encrypted_data.hpp"
-#include "error.hpp"
 #include "exception.hpp"
-#include "hexstring.hpp"
 #include "http.hpp"
 #include "prune_command.hpp"
 #include "psid_ssp.hpp"
 #include "response_codes.hpp"
 #include "time.hpp"
-#include "validation.hpp"
+#include <vanetza/common/hexstring.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/visitor.hpp>
+#include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/certificate_trust_list.hpp>
+#include <vanetza/pki/error.hpp>
+#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <CLI/CLI.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
@@ -205,7 +205,7 @@ std::string format_app_permission(const Vanetza_Security2_PsidSsp_t& entry)
         }
         if (buf && len > 0) {
             out += ":";
-            out += hexstring(buf, len);
+            out += hexstring_upper(buf, len);
         }
     }
     return out;
