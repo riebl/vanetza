@@ -46,7 +46,7 @@ public:
 
     Signature sign(const PrivateKey& private_key, const ByteBuffer& data) override
     {
-        expected<Signature> signature = sign(KeyReference { private_key.bytes }, data);
+        expected<Signature> signature = do_sign(KeyReference { private_key.bytes }, create_byte_view(data));
         if (signature) {
             return *signature;
         } else if (signature.error() == SecurityModuleError::InvalidKeyReference) {
@@ -71,7 +71,8 @@ public:
         return key;
     }
 
-    expected<Signature> sign(const KeyReference& key, const ByteBuffer& data) override
+private:
+    expected<Signature> do_sign(const KeyReference& key, const byte_view_range& data) override
     {
         // reference is the liboqs encoding of the private key
         if (key.data.size() != fndsa512_private_key_size) {
@@ -91,7 +92,7 @@ public:
         return signature;
     }
 
-    bool verify(const PublicKey& public_key, const ByteBuffer& data, const Signature& signature) override
+    bool do_verify(const PublicKey& public_key, const byte_view_range& data, const Signature& signature) override
     {
         if (public_key.bytes.size() != fndsa512_public_key_size ||
                 signature.bytes.size() != fndsa512_signature_size) {

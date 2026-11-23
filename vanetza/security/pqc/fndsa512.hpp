@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/expected.hpp>
 #include <vanetza/security/key_reference.hpp>
 #include <cstddef>
@@ -59,9 +60,8 @@ class Backend
 public:
     /** \deprecated exposes private key, use create_signing_key() */
     virtual KeyPair generate_key_pair() = 0;
-    /** \deprecated exposes private key, use sign(const KeyReference&, const ByteBuffer&) */
+    /** \deprecated exposes private key, use sign(const KeyReference&, const byte_view_range&) */
     virtual Signature sign(const PrivateKey&, const ByteBuffer& data) = 0;
-    virtual bool verify(const PublicKey&, const ByteBuffer& data, const Signature&) = 0;
 
     /**
      * Create a key pair for signing
@@ -75,9 +75,39 @@ public:
      * \param data data to sign
      * \return signature or error, see SecurityModuleError for conditions
      */
-    virtual expected<Signature> sign(const KeyReference& key, const ByteBuffer& data) = 0;
+    expected<Signature> sign(const KeyReference& key, const byte_view_range& data)
+    {
+        return do_sign(key, data);
+    }
+
+    expected<Signature> sign(const KeyReference& key, const ByteBuffer& data)
+    {
+        return do_sign(key, create_byte_view(data));
+    }
+
+    /**
+     * Verify signature of data
+     * \param key public key of signer
+     * \param data signed data
+     * \param signature signature of data
+     * \return true if signature is valid
+     */
+    bool verify(const PublicKey& key, const byte_view_range& data, const Signature& signature)
+    {
+        return do_verify(key, data, signature);
+    }
+
+    bool verify(const PublicKey& key, const ByteBuffer& data, const Signature& signature)
+    {
+        return do_verify(key, create_byte_view(data), signature);
+    }
 
     virtual ~Backend() = default;
+
+private:
+    // implementations of the sign() and verify() facades
+    virtual expected<Signature> do_sign(const KeyReference& key, const byte_view_range& data) = 0;
+    virtual bool do_verify(const PublicKey& key, const byte_view_range& data, const Signature& signature) = 0;
 };
 
 /**
