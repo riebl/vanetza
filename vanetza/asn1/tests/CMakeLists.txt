@@ -12,6 +12,7 @@ add_gtest(OerDecoder SOURCES oer_decoder.cpp LINK_LIBRARIES asn1_security_r2)
 add_gtest(PacketVisitor SOURCES packet_visitor.cpp LINK_LIBRARIES net)
 add_gtest(SecurityAsn1 SOURCES security.cpp LINK_LIBRARIES asn1_security asn1_security_r2)
 add_gtest(SpatemMapemAsn1 SOURCES spatem_mapem.cpp)
+add_gtest(TypedCodec typed_codec.cpp)
 
 add_library(asn1_smoke_test STATIC smoke.cpp)
 target_link_libraries(asn1_smoke_test PRIVATE asn1)

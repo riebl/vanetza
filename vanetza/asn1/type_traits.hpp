@@ -1,4 +1,5 @@
 #pragma once
+#include <type_traits>
 
 // forward declaration of ASN.1 types
 using OCTET_STRING_t = struct OCTET_STRING;
@@ -11,6 +12,13 @@ namespace asn1
 
 template<typename T>
 struct asn1_type_traits;
+
+// true for types with an asn1_type_traits specialisation providing their asn1c descriptor
+template<typename T, typename = void>
+struct has_asn1_type_traits : std::false_type {};
+
+template<typename T>
+struct has_asn1_type_traits<T, decltype(void(asn1_type_traits<T>::descriptor()))> : std::true_type {};
 
 template<> struct asn1_type_traits<OCTET_STRING>
 {
