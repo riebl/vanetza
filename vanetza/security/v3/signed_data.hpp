@@ -1,0 +1,63 @@
+#pragma once
+#include <vanetza/security/hash_algorithm.hpp>
+#include <vanetza/security/sha.hpp>
+#include <vanetza/security/v3/asn1_types.hpp>
+#include <boost/optional/optional.hpp>
+
+namespace vanetza
+{
+namespace security
+{
+
+// forward declaration
+class CryptoProvider;
+
+namespace v3
+{
+
+// forward declaration
+class CertificateView;
+
+/**
+ * Get signed data of a secured message
+ * \param data secured message
+ * \return signed data, nullptr if the message carries other content
+ */
+const asn1::SignedData* get_signed_data(const asn1::Ieee1609Dot2Data& data);
+
+/**
+ * Get unsecured payload of a secured message
+ * \param data secured message
+ * \return payload, nullptr if the message carries other content
+ */
+const asn1::Opaque* get_unsecured_data(const asn1::Ieee1609Dot2Data& data);
+
+/**
+ * Get hash algorithm of signed data
+ * \param data signed data
+ * \return hash algorithm, unspecified for an unknown hashId
+ */
+HashAlgorithm hash_algorithm(const asn1::SignedData& data);
+
+/**
+ * Calculate IEEE 1609.2 message hash of signed data by its hash algorithm
+ * \param crypto crypto provider calculating the hashes
+ * \param data signed data
+ * \param signer certificate used for signing, nullptr for self-signed data
+ * \return message hash, none for an unsupported algorithm, unencodable data or a broken signer certificate
+ */
+boost::optional<SomeHash> calculate_message_hash(
+    CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView* signer);
+
+/**
+ * Verify signature of signed data by a signer's key, neither its certificate chain nor validity is checked
+ * \param crypto crypto provider verifying the signature
+ * \param data signed data
+ * \param signer certificate of signer
+ * \return true if signature is valid
+ */
+bool verify_signature(CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView& signer);
+
+} // namespace v3
+} // namespace security
+} // namespace vanetza

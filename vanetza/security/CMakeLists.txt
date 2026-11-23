@@ -84,6 +84,7 @@ add_vanetza_component(security
     v3/naive_credential_provider.cpp
     v3/sign_header_policy.cpp
     v3/signature.cpp
+    v3/signed_data.cpp
     v3/signer_identifier.cpp
     v3/static_certificate_provider.cpp
     v3/static_credential_provider.cpp

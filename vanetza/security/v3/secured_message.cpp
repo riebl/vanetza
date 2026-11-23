@@ -14,6 +14,7 @@
 #include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/signature.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 
 #include <boost/iostreams/stream.hpp>
 #include <boost/optional/optional.hpp>
@@ -44,11 +45,7 @@ ByteBuffer encode_symmetric_key(const std::uint8_t* key, std::size_t length)
 
 const asn1::SignedData* get_signed_data(const asn1::EtsiTs103097Data* data)
 {
-    if (data && data->content && data->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
-        return data->content->choice.signedData;
-    } else {
-        return nullptr;
-    }
+    return data ? v3::get_signed_data(*data) : nullptr;
 }
 
 const asn1::HeaderInfo* get_header_info(const asn1::EtsiTs103097Data* data)
@@ -351,23 +348,8 @@ void SecuredMessage::set_external_payload_hash(const Sha256Hash& hash)
 
 HashAlgorithm SecuredMessage::hash_id() const
 {
-    HashAlgorithm algo = HashAlgorithm::Unspecified;
-
     const asn1::SignedData* signed_data = get_signed_data(m_struct);
-    if (signed_data) {
-        switch (signed_data->hashId) {
-            case Vanetza_Security2_HashAlgorithm_sha256:
-                algo = HashAlgorithm::SHA256;
-                break;
-            case Vanetza_Security2_HashAlgorithm_sha384:
-                algo = HashAlgorithm::SHA384;
-                break;
-            default:
-                break;
-        }
-    }
-
-    return algo;
+    return signed_data ? hash_algorithm(*signed_data) : HashAlgorithm::Unspecified;
 }
 
 void SecuredMessage::set_hash_id(HashAlgorithm hash)
