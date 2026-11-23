@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <vanetza/asn1/support/OCTET_STRING.h>
 #include <vanetza/security/v3/hashed_id.hpp>
 #include <array>
 
@@ -6,6 +7,8 @@ using namespace vanetza::security;
 
 namespace
 {
+
+const HashedId8 hid8 { 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef };
 
 // ASN.1 HashedId8 referring to given octets without owning them
 Vanetza_Security2_HashedId8_t asn1_view(std::uint8_t* octets, std::size_t size)
@@ -47,4 +50,25 @@ TEST(HashedIdV3, asn1_never_equals_missing_digest)
     EXPECT_FALSE(asn == missing);
     EXPECT_TRUE(asn != missing);
     EXPECT_TRUE(asn == boost::optional<HashedId8>(HashedId8 { octets }));
+}
+
+TEST(HashedIdV3, create_from_octet_string)
+{
+    OCTET_STRING_t octets {};
+    ASSERT_EQ(0, OCTET_STRING_fromBuf(&octets, reinterpret_cast<const char*>(hid8.octets.data()), hid8.octets.size()));
+    EXPECT_EQ(hid8, create_hashed_id8(octets));
+
+    ASSERT_EQ(0, OCTET_STRING_fromBuf(&octets, reinterpret_cast<const char*>(hid8.octets.data()) + 5, 3));
+    EXPECT_EQ(truncate(hid8), create_hashed_id3(octets));
+    ASN_STRUCT_RESET(asn_DEF_OCTET_STRING, &octets);
+}
+
+TEST(HashedIdV3, create_from_octet_string_of_wrong_size)
+{
+    OCTET_STRING_t octets {};
+    ASSERT_EQ(0, OCTET_STRING_fromBuf(&octets, reinterpret_cast<const char*>(hid8.octets.data()), 3));
+    // programming error: asserted in debug builds, zero-filled otherwise
+    const HashedId8 expected { 0x01, 0x23, 0x45, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    EXPECT_DEBUG_DEATH(EXPECT_EQ(expected, create_hashed_id8(octets)), "");
+    ASN_STRUCT_RESET(asn_DEF_OCTET_STRING, &octets);
 }

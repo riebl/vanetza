@@ -9,12 +9,12 @@
 #include <vanetza/security/v2/certificate_validator.hpp>
 #include <vanetza/security/v2/sign_header_policy.hpp>
 #include <vanetza/security/v2/verification.hpp>
-#include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/asn1_types.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/certificate_cache.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
 #include <vanetza/security/v3/hash.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/issuer_lookup.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>

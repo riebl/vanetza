@@ -8,8 +8,8 @@
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
 #include <vanetza/security/pqc/hybrid_certificate_validator.hpp>
 #include <vanetza/security/security_module.hpp>
-#include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/ecc_point.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/issuer_memory_lookup.hpp>
 #include <vanetza/security/v3/trust_store.hpp>

@@ -1,4 +1,6 @@
 #include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <vanetza/asn1/byte_view.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
@@ -7,9 +9,11 @@
 #include <vanetza/net/packet.hpp>
 #include <vanetza/security/backend.hpp>
 #include <vanetza/security/crypto_provider.hpp>
-#include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/ecc_point.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
+#include <vanetza/security/v3/signature.hpp>
 
 #include <boost/iostreams/stream.hpp>
 #include <boost/optional/optional.hpp>
@@ -62,55 +66,6 @@ HashedId8 make_hashed_id8(const asn1::HashedId8& asn)
     HashedId8 result;
     std::copy_n(asn.buf, std::min(asn.size, result.octets.size()), result.octets.data());
     return result;
-}
-
-ByteBuffer copy_octets(const OCTET_STRING_t& octets)
-{
-    ByteBuffer buffer(octets.size);
-    std::memcpy(buffer.data(), octets.buf, octets.size);
-    return buffer;
-}
-
-ByteBuffer get_x_coordinate(const asn1::EccP256CurvePoint& point)
-{
-    switch (point.present) {
-        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0:
-            return copy_octets(point.choice.compressed_y_0);
-            break;
-        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1:
-            return copy_octets(point.choice.compressed_y_1);
-            break;
-        case Vanetza_Security2_EccP256CurvePoint_PR_x_only:
-            return copy_octets(point.choice.x_only);
-            break;
-        case Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256:
-            return copy_octets(point.choice.uncompressedP256.x);
-            break;
-        default:
-            return ByteBuffer {};
-            break;
-    }
-}
-
-ByteBuffer get_x_coordinate(const asn1::EccP384CurvePoint& point)
-{
-    switch (point.present) {
-        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0:
-            return copy_octets(point.choice.compressed_y_0);
-            break;
-        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1:
-            return copy_octets(point.choice.compressed_y_1);
-            break;
-        case Vanetza_Security2_EccP384CurvePoint_PR_x_only:
-            return copy_octets(point.choice.x_only);
-            break;
-        case Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384:
-            return copy_octets(point.choice.uncompressedP384.x);
-            break;
-        default:
-            return ByteBuffer {};
-            break;
-    }
 }
 
 } // namespace
@@ -273,11 +228,11 @@ void SecuredMessage::set_dummy_signature()
             signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
             std::vector<uint8_t> dummy_r(32, 0); // Correct length for P256 signature part
             dummy_r[0] = 0; // Ensure the leading byte is set to zero if needed
-            assign(&signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, dummy_r);
+            vanetza::asn1::assign(signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, dummy_r);
 
             // Initialize sSig part of the signature
             std::vector<uint8_t> dummy_s(32, 0); // Correct length for P256 signature part
-            assign(&signed_data->signature.choice.ecdsaNistP256Signature.sSig, dummy_s);
+            vanetza::asn1::assign(signed_data->signature.choice.ecdsaNistP256Signature.sSig, dummy_s);
         }
     }
 }
@@ -299,22 +254,25 @@ void SecuredMessage::set_signature(const Signature& signature)
 
                 // Check the type (x_only, y-1, y-0 or uncompressed ??????)
                 signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-                assign(&signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, signature.r);
-                assign(&signed_data->signature.choice.ecdsaNistP256Signature.sSig, signature.s);
+                vanetza::asn1::assign(signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only,
+                    signature.r);
+                vanetza::asn1::assign(signed_data->signature.choice.ecdsaNistP256Signature.sSig, signature.s);
                 break;
             case vanetza::security::KeyType::BrainpoolP256r1 :
                 signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
                 // Check the type (x_only, y-1, y-0 or uncompressed ??????)
                 signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-                assign(&signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only, signature.r);
-                assign(&signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.sSig, signature.s);
+                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only,
+                    signature.r);
+                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.sSig, signature.s);
                 break;
             case vanetza::security::KeyType::BrainpoolP384r1 :
                 signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
                 // Check the type (x_only, y-1, y-0 or uncompressed ??????)
                 signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-                assign(&signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only, signature.r);
-                assign(&signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.sSig, signature.s);
+                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only,
+                    signature.r);
+                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.sSig, signature.s);
                 break;
             default:
                 this->set_dummy_signature();
@@ -332,7 +290,7 @@ void SecuredMessage::set_signature(const SomeEcdsaSignature& signature)
         {
             asn1::Signature final_signature = {};
             final_signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-            assign(&final_signature.choice.ecdsaNistP256Signature.sSig, signature.s);
+            vanetza::asn1::assign(final_signature.choice.ecdsaNistP256Signature.sSig, signature.s);
             final_signature.choice.ecdsaNistP256Signature.rSig = to_asn1(signature.R);
             return final_signature;
         }
@@ -459,7 +417,7 @@ void SecuredMessage::get_aes_ccm_ciphertext(ByteBuffer &ccm_ciphertext, std::arr
     assert(symmetric_ciphertext.present == Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm);
 
     const asn1::AesCcmCiphertext &aes_ccm_ciphertext = symmetric_ciphertext.choice.aes128ccm;
-    ccm_ciphertext = copy_octets(aes_ccm_ciphertext.ccmCiphertext);
+    ccm_ciphertext = vanetza::asn1::to_byte_buffer(aes_ccm_ciphertext.ccmCiphertext);
     std::memcpy(nonce.data(), aes_ccm_ciphertext.nonce.buf, nonce.size());
 }
 
@@ -566,33 +524,7 @@ boost::optional<SecuredMessage::Time64> SecuredMessage::generation_time() const
 boost::optional<Signature> SecuredMessage::signature() const
 {
     const asn1::SignedData* signed_data = get_signed_data(m_struct);
-    if (signed_data) {
-        const asn1::Signature& asn = signed_data->signature;
-        Signature sig;
-        switch (asn.present)
-        {
-            case Vanetza_Security2_Signature_PR_ecdsaNistP256Signature:
-                sig.type = KeyType::NistP256;
-                sig.r = get_x_coordinate(asn.choice.ecdsaNistP256Signature.rSig);
-                sig.s = copy_octets(asn.choice.ecdsaNistP256Signature.sSig);
-                break;
-            case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature:
-                sig.type = KeyType::BrainpoolP256r1;
-                sig.r = get_x_coordinate(asn.choice.ecdsaBrainpoolP256r1Signature.rSig);
-                sig.s = copy_octets(asn.choice.ecdsaBrainpoolP256r1Signature.sSig);
-                break;
-            case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature:
-                sig.type = KeyType::BrainpoolP384r1;
-                sig.r = get_x_coordinate(asn.choice.ecdsaBrainpoolP384r1Signature.rSig);
-                sig.s = copy_octets(asn.choice.ecdsaBrainpoolP384r1Signature.sSig);
-                break;
-            default:
-                return boost::none;
-        }
-        return sig;
-    }
-
-    return boost::none;
+    return signed_data ? from_asn1(signed_data->signature) : boost::none;
 }
 
 SecuredMessage::SignerIdentifier SecuredMessage::signer_identifier() const

@@ -1,5 +1,6 @@
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
 #include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(PublicVerificationKey.h)
 #include VANETZA_ASN1_SECURITY_HEADER(Signature.h)
@@ -7,7 +8,6 @@
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/security_module_error.hpp>
-#include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <limits>
@@ -49,14 +49,6 @@ Certificate copy_certificate_or_throw(const CertificateView& view)
     return std::move(*certificate);
 }
 
-ByteBuffer copy_octets(const OCTET_STRING_t& value)
-{
-    if (!value.buf || value.size == 0) {
-        return {};
-    }
-    return ByteBuffer(value.buf, value.buf + value.size);
-}
-
 boost::optional<PublicKey> extract_alternative_public_key(const Certificate& certificate)
 {
     const auto* key = certificate->toBeSigned.altVerificationKey;
@@ -64,7 +56,7 @@ boost::optional<PublicKey> extract_alternative_public_key(const Certificate& cer
         return boost::none;
     }
 
-    PublicKey result { copy_octets(key->choice.fnDsa512) };
+    PublicKey result { vanetza::asn1::to_byte_buffer(key->choice.fnDsa512) };
     return result.bytes.size() == fndsa512_public_key_size ?
         boost::optional<PublicKey> { std::move(result) } : boost::none;
 }
@@ -76,7 +68,7 @@ boost::optional<Signature> extract_alternative_signature(const Certificate& cert
         return boost::none;
     }
 
-    Signature result { copy_octets(signature->choice.fnDsa512Signature) };
+    Signature result { vanetza::asn1::to_byte_buffer(signature->choice.fnDsa512Signature) };
     return result.bytes.size() == fndsa512_signature_size ?
         boost::optional<Signature> { std::move(result) } : boost::none;
 }

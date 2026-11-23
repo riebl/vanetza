@@ -7,8 +7,8 @@
 #include <vanetza/pki/filesystem_storage.hpp>
 #endif
 #include <vanetza/pki/validation.hpp>
-#include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <system_error>
 
 namespace vanetza

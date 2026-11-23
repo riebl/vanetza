@@ -7,7 +7,7 @@
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/v2/basic_elements.hpp>
-#include <vanetza/security/v3/asn1_conversions.hpp>
+#include <vanetza/security/v3/ecc_point.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <array>
 #include <limits>

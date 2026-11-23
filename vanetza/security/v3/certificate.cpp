@@ -1,13 +1,17 @@
 #include "vanetza/asn1/asn1c_error.hpp"
+#include <vanetza/asn1/byte_view.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/sha.hpp>
-#include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/distance.hpp>
+#include <vanetza/security/v3/ecc_point.hpp>
 #include <vanetza/security/v3/geometry.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <boost/optional/optional.hpp>
 #include <cassert>
 #include <cstdlib>
@@ -25,9 +29,6 @@ namespace
 HashAlgorithm digest_hash_algorithm(const asn1::EtsiTs103097Certificate& cert);
 bool copy_curve_point(PublicKey& to, const asn1::EccP256CurvePoint& from);
 bool copy_curve_point(PublicKey& to, const asn1::EccP384CurvePoint& from);
-ByteBuffer fetch_octets(const OCTET_STRING_t& octets);
-ByteBuffer get_x_coordinate(const asn1::EccP256CurvePoint& point);
-ByteBuffer get_x_coordinate(const asn1::EccP384CurvePoint& point);
 
 bool is_compressed(const Vanetza_Security2_EccP256CurvePoint& point);
 bool is_compressed(const Vanetza_Security2_EccP384CurvePoint& point);
@@ -665,33 +666,7 @@ boost::optional<PublicKey> get_public_encryption_key(const asn1::EtsiTs103097Cer
 
 boost::optional<Signature> get_signature(const asn1::EtsiTs103097Certificate& cert)
 {
-    if (!cert.signature) {
-        return boost::none;
-    }
-
-    const asn1::Signature* asn = cert.signature;
-    Signature sig;
-    switch (asn->present) {
-        case Vanetza_Security2_Signature_PR_ecdsaNistP256Signature:
-            sig.type = KeyType::NistP256;
-            sig.r = get_x_coordinate(asn->choice.ecdsaNistP256Signature.rSig);
-            sig.s = fetch_octets(asn->choice.ecdsaNistP256Signature.sSig);
-            break;
-        case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature:
-            sig.type = KeyType::BrainpoolP256r1;
-            sig.r = get_x_coordinate(asn->choice.ecdsaBrainpoolP256r1Signature.rSig);
-            sig.s = fetch_octets(asn->choice.ecdsaBrainpoolP256r1Signature.sSig);
-            break;
-        case Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature:
-            sig.type = KeyType::BrainpoolP384r1;
-            sig.r = get_x_coordinate(asn->choice.ecdsaBrainpoolP384r1Signature.rSig);
-            sig.s = fetch_octets(asn->choice.ecdsaBrainpoolP384r1Signature.sSig);
-            break;
-        default:
-            return boost::none;
-    }
-
-    return sig;
+    return cert.signature ? from_asn1(*cert.signature) : boost::none;
 }
 
 std::list<ItsAid> get_aids(const asn1::EtsiTs103097Certificate& cert)
@@ -799,7 +774,7 @@ void Certificate::set_signature(const SomeEcdsaSignature& signature)
         void operator()(const EcdsaSignature& signature) const
         {
             sig->present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-            assign(&sig->choice.ecdsaNistP256Signature.sSig, signature.s);
+            vanetza::asn1::assign(sig->choice.ecdsaNistP256Signature.sSig, signature.s);
             sig->choice.ecdsaNistP256Signature.rSig = to_asn1(signature.R);
         }
 
@@ -932,16 +907,16 @@ bool copy_curve_point(PublicKey& to, const asn1::EccP256CurvePoint& from)
     switch (from.present) {
         case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0:
             to.compression = KeyCompression::Y0;
-            to.x = fetch_octets(from.choice.compressed_y_0);
+            to.x = vanetza::asn1::to_byte_buffer(from.choice.compressed_y_0);
             break;
         case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1:
             to.compression = KeyCompression::Y1;
-            to.x = fetch_octets(from.choice.compressed_y_1);
+            to.x = vanetza::asn1::to_byte_buffer(from.choice.compressed_y_1);
             break;
         case Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256:
             to.compression = KeyCompression::NoCompression;
-            to.x = fetch_octets(from.choice.uncompressedP256.x);
-            to.y = fetch_octets(from.choice.uncompressedP256.y);
+            to.x = vanetza::asn1::to_byte_buffer(from.choice.uncompressedP256.x);
+            to.y = vanetza::asn1::to_byte_buffer(from.choice.uncompressedP256.y);
             break;
         default:
             copied = false;
@@ -957,16 +932,16 @@ bool copy_curve_point(PublicKey& to, const asn1::EccP384CurvePoint& from)
     switch (from.present) {
         case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0:
             to.compression = KeyCompression::Y0;
-            to.x = fetch_octets(from.choice.compressed_y_0);
+            to.x = vanetza::asn1::to_byte_buffer(from.choice.compressed_y_0);
             break;
         case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1:
             to.compression = KeyCompression::Y1;
-            to.x = fetch_octets(from.choice.compressed_y_1);
+            to.x = vanetza::asn1::to_byte_buffer(from.choice.compressed_y_1);
             break;
         case Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384:
             to.compression = KeyCompression::NoCompression;
-            to.x = fetch_octets(from.choice.uncompressedP384.x);
-            to.y = fetch_octets(from.choice.uncompressedP384.y);
+            to.x = vanetza::asn1::to_byte_buffer(from.choice.uncompressedP384.x);
+            to.y = vanetza::asn1::to_byte_buffer(from.choice.uncompressedP384.y);
             break;
         default:
             copied = false;
@@ -998,45 +973,6 @@ HashAlgorithm digest_hash_algorithm(const asn1::EtsiTs103097Certificate& cert)
             return HashAlgorithm::SHA256;
         default:
             return HashAlgorithm::Unspecified;
-    }
-}
-
-ByteBuffer fetch_octets(const OCTET_STRING_t& octets)
-{
-    ByteBuffer buffer(octets.size);
-    std::memcpy(buffer.data(), octets.buf, octets.size);
-    return buffer;
-}
-
-ByteBuffer get_x_coordinate(const asn1::EccP256CurvePoint& point)
-{
-    switch (point.present) {
-        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0:
-            return fetch_octets(point.choice.compressed_y_0);
-        case Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1:
-            return fetch_octets(point.choice.compressed_y_1);
-        case Vanetza_Security2_EccP256CurvePoint_PR_x_only:
-            return fetch_octets(point.choice.x_only);
-        case Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256:
-            return fetch_octets(point.choice.uncompressedP256.x);
-        default:
-            return ByteBuffer {};
-    }
-}
-
-ByteBuffer get_x_coordinate(const asn1::EccP384CurvePoint& point)
-{
-    switch (point.present) {
-        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0:
-            return fetch_octets(point.choice.compressed_y_0);
-        case Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1:
-            return fetch_octets(point.choice.compressed_y_1);
-        case Vanetza_Security2_EccP384CurvePoint_PR_x_only:
-            return fetch_octets(point.choice.x_only);
-        case Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384:
-            return fetch_octets(point.choice.uncompressedP384.x);
-        default:
-            return ByteBuffer {};
     }
 }
 

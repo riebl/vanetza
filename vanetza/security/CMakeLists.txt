@@ -63,24 +63,27 @@ add_vanetza_component(security
     v2/trust_store.cpp
     v2/validity_restriction.cpp
     v2/verification.cpp
-    v3/asn1_conversions.cpp
     v3/basic_elements.cpp
     v3/boost_geometry.cpp
     v3/certificate.cpp
     v3/certificate_cache.cpp
     v3/certificate_validator.cpp
     v3/distance.cpp
+    v3/ecc_point.cpp
     v3/geometry.cpp
     v3/hash.cpp
+    v3/hashed_id.cpp
     v3/identity_manager.cpp
     v3/issuer_memory_lookup.cpp
     v3/location_checker.cpp
     v3/memory_authorization_ticket_pool.cpp
+    v3/public_key.cpp
     v3/secured_message.cpp
     v3/sign_service.cpp
     v3/naive_certificate_provider.cpp
     v3/naive_credential_provider.cpp
     v3/sign_header_policy.cpp
+    v3/signature.cpp
     v3/static_certificate_provider.cpp
     v3/static_credential_provider.cpp
     v3/persistence.cpp
