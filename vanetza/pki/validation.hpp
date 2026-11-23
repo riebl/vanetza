@@ -6,6 +6,7 @@
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/sha.hpp>
+#include <vanetza/security/v3/asn1_types.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
 #include <boost/optional/optional.hpp>
@@ -28,18 +29,9 @@ const Vanetza_Security2_Opaque_t* get_unsecured_data(const Vanetza_Security2_Ets
 bool signed_by(security::CryptoProvider&, const Vanetza_Security2_SignedData_t&, const security::HashedId8&);
 security::HashAlgorithm get_hash_algorithm(const Vanetza_Security2_SignedData_t&);
 
-// IEEE 1609.2 clause 5.3.1.2.2: Hash(Hash(tbs) || Hash(signer)), signer canonicalized, empty string if self-signed
-template<typename Hash>
-boost::optional<Hash> calculate_digest(security::CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
-    const Vanetza_Security2_Certificate_t* signer);
-
-template<>
-boost::optional<security::Sha256Hash> calculate_digest(security::CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
-    const Vanetza_Security2_Certificate_t*);
-
-template<>
-boost::optional<security::Sha384Hash> calculate_digest(security::CryptoProvider&, const Vanetza_Security2_ToBeSignedData_t&,
-    const Vanetza_Security2_Certificate_t*);
+// IEEE 1609.2 message hash of signed data by its hashId, signer is nullptr for self-signed data
+boost::optional<security::SomeHash> calculate_message_hash(
+    security::CryptoProvider&, const security::v3::asn1::SignedData&, const security::v3::CertificateView* signer);
 
 } // namespace pki
 } // namespace vanetza

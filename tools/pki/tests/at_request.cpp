@@ -147,8 +147,9 @@ TEST_F(AuthorizationRequestTest, default_includes_pop_signed_envelope)
     EXPECT_EQ(aid::SCR, sd.tbsData->headerInfo.psid);
 
     // Signature verifies under the verification key (signer = self → empty signer cert)
-    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *sd.tbsData, nullptr).value();
-    EXPECT_TRUE(m_crypto->verify(digest, make_signature(sd.signature), params.verification_key).value());
+    const security::SomeHash digest = calculate_message_hash(*m_crypto, sd, nullptr).value();
+    EXPECT_TRUE(
+        security::verify_hash(*m_crypto, digest, make_signature(sd.signature), params.verification_key).value());
 }
 
 // TS 103 097 §5.2: brainpoolP384r1 keys sign with SHA-384
@@ -165,8 +166,9 @@ TEST_F(AuthorizationRequestTest, brainpool_p384_keys_sign_with_sha384)
     ASSERT_TRUE(pop.decode(encoded));
     const auto& sd = *pop->content->choice.signedData;
     EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, sd.hashId);
-    Sha384Hash digest = calculate_digest<Sha384Hash>(*m_crypto, *sd.tbsData, nullptr).value();
-    EXPECT_TRUE(m_crypto->verify(digest, make_signature(sd.signature), params.verification_key).value());
+    const security::SomeHash digest = calculate_message_hash(*m_crypto, sd, nullptr).value();
+    EXPECT_TRUE(
+        security::verify_hash(*m_crypto, digest, make_signature(sd.signature), params.verification_key).value());
 }
 
 // With include_pop = false, the bytes returned are the bare EtsiTs102941Data

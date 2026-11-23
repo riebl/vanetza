@@ -134,33 +134,14 @@ void set_ext_data_hash(Vanetza_Security2_HashedData_t& dest, CryptoProvider& cry
 // Sign the tbsData (already populated by the caller) and copy the resulting
 // signature into signed_data->signature.
 void sign_and_finalize(Vanetza_Security2_SignedData_t* signed_data, SecurityModule& security, CryptoProvider& crypto,
-    const KeyReference& signing_key, HashAlgorithm hash_algo, const Certificate* signer_cert)
+    const KeyReference& signing_key, const Certificate* signer_cert)
 {
-    const Vanetza_Security2_Certificate_t* raw_cert = signer_cert ? signer_cert->content() : nullptr;
-    ByteBuffer sign_input;
-    switch (hash_algo) {
-        case HashAlgorithm::SHA256: {
-            boost::optional<Sha256Hash> d = calculate_digest<Sha256Hash>(crypto, *signed_data->tbsData, raw_cert);
-            if (d) {
-                sign_input.assign(d->octets.begin(), d->octets.end());
-            }
-            break;
-        }
-        case HashAlgorithm::SHA384: {
-            boost::optional<Sha384Hash> d = calculate_digest<Sha384Hash>(crypto, *signed_data->tbsData, raw_cert);
-            if (d) {
-                sign_input.assign(d->octets.begin(), d->octets.end());
-            }
-            break;
-        }
-        default:
-            throw std::runtime_error("unknown hash algorithm");
-    }
-    if (sign_input.empty()) {
+    const boost::optional<security::SomeHash> digest = calculate_message_hash(crypto, *signed_data, signer_cert);
+    if (!digest) {
         throw std::runtime_error("cannot calculate digest of signed data");
     }
 
-    Signature signature = value_or_throw(security.sign(sign_input, signing_key), "signing failed");
+    Signature signature = value_or_throw(security.sign(octets(*digest), signing_key), "signing failed");
     copy_signature(signature, signed_data->signature);
 }
 
@@ -180,7 +161,7 @@ SignedData create_signed(const ByteBuffer& payload, SecurityModule& security, Cr
     sdp->data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
     copy(payload, sdp->data->content->choice.unsecuredData);
 
-    sign_and_finalize(signed_data, security, crypto, signing_key, hash_algo, signer_cert);
+    sign_and_finalize(signed_data, security, crypto, signing_key, signer_cert);
     return envelope;
 }
 
@@ -196,7 +177,7 @@ SignedData create_external_signed(const ByteBuffer& external_payload, SecurityMo
     sdp->extDataHash = asn1::allocate<Vanetza_Security2_HashedData_t>();
     set_ext_data_hash(*sdp->extDataHash, crypto, hash_algo, external_payload);
 
-    sign_and_finalize(signed_data, security, crypto, signing_key, hash_algo, signer_cert);
+    sign_and_finalize(signed_data, security, crypto, signing_key, signer_cert);
     return envelope;
 }
 

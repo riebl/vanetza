@@ -98,8 +98,8 @@ struct AtResponseBuilder
         sdp->data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
         copy(inner_encoded, sdp->data->content->choice.unsecuredData);
 
-        Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, aa_cert->content()).value();
-        auto signature = security->sign(create_byte_view(digest.octets), *aa_signing_key);
+        const security::SomeHash digest = calculate_message_hash(*crypto, sd, aa_cert).value();
+        auto signature = security->sign(octets(digest), *aa_signing_key);
         EXPECT_TRUE(static_cast<bool>(signature));
 
         sd.signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;

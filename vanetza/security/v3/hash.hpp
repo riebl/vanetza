@@ -1,5 +1,6 @@
 #pragma once
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/common/byte_view.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/sha.hpp>
@@ -26,7 +27,7 @@ class CertificateView;
  * This function creates the message hash according to IEEE 1609.2 cause 5.3.1.2.2
  * for verification type "certificate", i.e. not "self-signed" messages.
  * 
- * \deprecated use calculate_message_hash(CryptoProvider&, HashAlgorithm, const ByteBuffer&, const CertificateView&)
+ * \deprecated use calculate_message_hash(CryptoProvider&, HashAlgorithm, const ByteBuffer&, const CertificateView*)
  * \param backend backend for cryptographic operations
  * \param algo hash algorithm
  * \param data message payload (data to be signed)
@@ -47,6 +48,8 @@ ByteBuffer calculate_message_hash(Backend&, HashAlgorithm, const ByteBuffer& dat
  * \param signing certificate used for signing, nullptr for a self-signed message
  * \return message digest, none for unsupported hash algorithm or a broken signing certificate
  */
+boost::optional<SomeHash> calculate_message_hash(
+    CryptoProvider&, HashAlgorithm, const byte_view_range& data, const CertificateView* signing);
 boost::optional<SomeHash> calculate_message_hash(
     CryptoProvider&, HashAlgorithm, const ByteBuffer& data, const CertificateView* signing);
 

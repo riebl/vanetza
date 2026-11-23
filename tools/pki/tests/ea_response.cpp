@@ -129,10 +129,10 @@ struct ResponseBuilder
         copy(inner_encoded, sdp->data->content->choice.unsecuredData);
 
         // signature
-        const Vanetza_Security2_Certificate_t* signer_cert_for_hash =
-            (variant == Vanetza_Security2_SignerIdentifier_PR_self) ? nullptr : ea_cert->content();
-        Sha256Hash digest = calculate_digest<Sha256Hash>(*crypto, *sd.tbsData, signer_cert_for_hash).value();
-        auto signature = security->sign(create_byte_view(digest.octets), *ea_signing_key);
+        const Certificate* signer_cert_for_hash =
+            (variant == Vanetza_Security2_SignerIdentifier_PR_self) ? nullptr : ea_cert;
+        const security::SomeHash digest = calculate_message_hash(*crypto, sd, signer_cert_for_hash).value();
+        auto signature = security->sign(octets(digest), *ea_signing_key);
         EXPECT_TRUE(static_cast<bool>(signature));
 
         sd.signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;

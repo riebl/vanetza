@@ -63,18 +63,24 @@ ByteBuffer calculate_message_hash(Backend& backend, HashAlgorithm hash_algo, con
 }
 
 boost::optional<SomeHash> calculate_message_hash(CryptoProvider& crypto, HashAlgorithm hash_algo,
-    const ByteBuffer& payload, const CertificateView* signing_cert)
+    const byte_view_range& payload, const CertificateView* signing_cert)
 {
     if (!signing_cert) {
         // self-signed: empty signer input
-        return combine_hashes(crypto, hash_algo, create_byte_view(payload), byte_view_range {});
+        return combine_hashes(crypto, hash_algo, payload, byte_view_range {});
     }
 
     const boost::optional<ByteBuffer> encoded_cert = signing_cert->encode_canonical();
     if (!encoded_cert) {
         return boost::none;
     }
-    return combine_hashes(crypto, hash_algo, create_byte_view(payload), create_byte_view(*encoded_cert));
+    return combine_hashes(crypto, hash_algo, payload, create_byte_view(*encoded_cert));
+}
+
+boost::optional<SomeHash> calculate_message_hash(CryptoProvider& crypto, HashAlgorithm hash_algo,
+    const ByteBuffer& payload, const CertificateView* signing_cert)
+{
+    return calculate_message_hash(crypto, hash_algo, create_byte_view(payload), signing_cert);
 }
 
 boost::optional<SomeHash> calculate_certificate_hash(CryptoProvider& crypto, HashAlgorithm hash_algo,

@@ -98,9 +98,10 @@ TEST_F(EnrolmentRequestTest, outer_signature_verifies_with_canonical_key)
     ASSERT_TRUE(outer.decode(encoded));
     const auto& sd = *outer->content->choice.signedData;
 
-    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *sd.tbsData, nullptr).value();
+    const security::SomeHash digest = calculate_message_hash(*m_crypto, sd, nullptr).value();
     Signature signature = make_signature(sd.signature);
-    EXPECT_TRUE(m_crypto->verify(digest, signature, m_security->public_key(params.outer_signer_key).value()).value());
+    EXPECT_TRUE(security::verify_hash(
+        *m_crypto, digest, signature, m_security->public_key(params.outer_signer_key).value()).value());
 }
 
 // The POP signature carried in the EtsiTs102941Data enrolmentRequest content
@@ -122,9 +123,9 @@ TEST_F(EnrolmentRequestTest, pop_signature_verifies_with_verification_key)
     const auto& pop_sd = *pop.content->choice.signedData;
     EXPECT_EQ(Vanetza_Security2_SignerIdentifier_PR_self, pop_sd.signer.present);
 
-    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *pop_sd.tbsData, nullptr).value();
+    const security::SomeHash digest = calculate_message_hash(*m_crypto, pop_sd, nullptr).value();
     Signature signature = make_signature(pop_sd.signature);
-    EXPECT_TRUE(m_crypto->verify(digest, signature, params.verification_key).value());
+    EXPECT_TRUE(security::verify_hash(*m_crypto, digest, signature, params.verification_key).value());
 }
 
 // TS 103 097 §5.2: each signature's hash follows the curve of its own signing key
@@ -144,8 +145,9 @@ TEST_F(EnrolmentRequestTest, hash_follows_curve_of_each_signing_key)
     MgmtData mgmt = decode_unsecured<MgmtData>(outer_sd);
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
     EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, pop_sd.hashId);
-    Sha384Hash digest = calculate_digest<Sha384Hash>(*m_crypto, *pop_sd.tbsData, nullptr).value();
-    EXPECT_TRUE(m_crypto->verify(digest, make_signature(pop_sd.signature), params.verification_key).value());
+    const security::SomeHash digest = calculate_message_hash(*m_crypto, pop_sd, nullptr).value();
+    EXPECT_TRUE(
+        security::verify_hash(*m_crypto, digest, make_signature(pop_sd.signature), params.verification_key).value());
 }
 
 // The innermost InnerEcRequest must carry the inputs unchanged: itsId, the
@@ -259,14 +261,16 @@ TEST_F(EnrolmentRequestTest, mixed_curves_still_verify)
     SignedData outer;
     ASSERT_TRUE(outer.decode(encoded));
     const auto& outer_sd = *outer->content->choice.signedData;
-    const Sha256Hash outer_digest = calculate_digest<Sha256Hash>(*m_crypto, *outer_sd.tbsData, nullptr).value();
+    const security::SomeHash outer_digest = calculate_message_hash(*m_crypto, outer_sd, nullptr).value();
     const PublicKey outer_signer = m_security->public_key(params.outer_signer_key).value();
-    EXPECT_TRUE(m_crypto->verify(outer_digest, make_signature(outer_sd.signature), outer_signer).value());
+    EXPECT_TRUE(
+        security::verify_hash(*m_crypto, outer_digest, make_signature(outer_sd.signature), outer_signer).value());
 
     MgmtData mgmt = decode_unsecured<MgmtData>(outer_sd);
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-    const Sha256Hash pop_digest = calculate_digest<Sha256Hash>(*m_crypto, *pop_sd.tbsData, nullptr).value();
-    EXPECT_TRUE(m_crypto->verify(pop_digest, make_signature(pop_sd.signature), params.verification_key).value());
+    const security::SomeHash pop_digest = calculate_message_hash(*m_crypto, pop_sd, nullptr).value();
+    EXPECT_TRUE(security::verify_hash(
+        *m_crypto, pop_digest, make_signature(pop_sd.signature), params.verification_key).value());
 }
 
 // TS 102 941 §6.2.3.2.1: for a re-keying (renewal) enrolment request, the
@@ -297,9 +301,10 @@ TEST_F(EnrolmentRequestTest, outer_digest_signed_when_certificate_provided)
     HashedId8 expected_hid8 = ec_cert.calculate_digest(*m_crypto).value();
     EXPECT_TRUE(sd.signer.choice.digest == expected_hid8);
 
-    // signature verifies over calculate_digest(tbs, &ec_cert) using the EC key
-    Sha256Hash digest = calculate_digest<Sha256Hash>(*m_crypto, *sd.tbsData, ec_cert.content()).value();
-    EXPECT_TRUE(m_crypto->verify(digest, make_signature(sd.signature), m_security->public_key(ec_key).value()).value());
+    // signature verifies over the message hash of tbs and ec_cert using the EC key
+    const security::SomeHash digest = calculate_message_hash(*m_crypto, sd, &ec_cert).value();
+    EXPECT_TRUE(security::verify_hash(
+        *m_crypto, digest, make_signature(sd.signature), m_security->public_key(ec_key).value()).value());
 
     // PoP (inner) remains signer = self regardless of outer signer choice.
     MgmtData mgmt = decode_unsecured<MgmtData>(sd);
