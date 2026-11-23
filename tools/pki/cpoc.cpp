@@ -11,8 +11,8 @@
 #include <vanetza/pki/certificate_storage.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
-#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/persistence/file.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <boost/beast/http/field.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <functional>
@@ -239,7 +239,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
     CertificateTrustList tlm_message;
     if (!tlm_message.decode(response.body())) {
         throw DecodingFailure("decoding received TLM certificate list message failed");
-    } else if (const Vanetza_Security2_SignedData_t* sdata = get_signed_data(tlm_message.raw())) {
+    } else if (const Vanetza_Security2_SignedData_t* sdata = security::v3::get_signed_data(tlm_message.raw())) {
         const Vanetza_Security2_EtsiTs103097Certificate_t* ectl_certificate = nullptr;
         if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_digest) {
             if (sdata->signer.choice.digest != tlm_hid8) {
@@ -274,7 +274,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
             }
         }
 
-        if (!validate(*context.cfg.crypto, *sdata, *stored_tlm->content())) {
+        if (!security::v3::verify_signature(*context.cfg.crypto, *sdata, *stored_tlm)) {
             throw VerificationFailure("signature verification of ECTL failed");
         }
 

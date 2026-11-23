@@ -6,9 +6,9 @@
 #ifdef VANETZA_PKI_WITH_PERSISTENCE
 #include <vanetza/pki/filesystem_storage.hpp>
 #endif
-#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <system_error>
 
 namespace vanetza
@@ -48,7 +48,7 @@ expected<CertificateRevocationList> CertificateRevocationList::from_file(const s
 
 boost::optional<HashedId8> CertificateRevocationList::get_hashed_id8(CryptoProvider& crypto) const
 {
-    const Vanetza_Security2_SignedData_t* signed_data = get_signed_data(raw());
+    const Vanetza_Security2_SignedData_t* signed_data = security::v3::get_signed_data(raw());
     if (signed_data) {
         switch (signed_data->signer.present) {
             case Vanetza_Security2_SignerIdentifier_PR_digest:

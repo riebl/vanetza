@@ -7,11 +7,11 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
-#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/signature.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <gtest/gtest.h>
 #include <cstring>
 #include <memory>
@@ -21,7 +21,9 @@ namespace vanetza
 namespace pki
 {
 
+using security::v3::calculate_message_hash;
 using security::v3::from_asn1;
+using security::v3::verify_signature;
 
 class SignedBuilderTest : public ::testing::Test
 {
@@ -109,7 +111,7 @@ TEST_F(SignedBuilderTest, unspecified_hash_follows_curve_of_signing_key)
             create_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, key, HashAlgorithm::Unspecified, &cert);
         const auto& sd = *envelope->content->choice.signedData;
         EXPECT_EQ(hash_id, sd.hashId);
-        EXPECT_TRUE(validate(*m_crypto, sd, *cert));
+        EXPECT_TRUE(verify_signature(*m_crypto, sd, cert));
     }
 }
 
@@ -131,7 +133,7 @@ TEST_F(SignedBuilderTest, external_signed_with_brainpool_p384_key_hashes_payload
     Sha384Hash expected = m_crypto->calculate_sha384_hash(payload.data(), payload.size());
     ASSERT_EQ(48, ext_hash->choice.sha384HashedData.size);
     EXPECT_EQ(0, std::memcmp(ext_hash->choice.sha384HashedData.buf, expected.octets.data(), 48));
-    EXPECT_TRUE(validate(*m_crypto, sd, *ec_cert));
+    EXPECT_TRUE(verify_signature(*m_crypto, sd, ec_cert));
 }
 
 // explicitly requested hash algorithm takes precedence over the signing key's curve
@@ -158,7 +160,7 @@ TEST_F(SignedBuilderTest, signed_data_is_invalid_for_certificate_with_unusable_k
     SignedData envelope =
         create_external_signed(ByteBuffer { 0xCA, 0xFE }, *m_security, *m_crypto, ec_key, HashAlgorithm::SHA256, &cert);
     ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, envelope->content->present);
-    EXPECT_FALSE(validate(*m_crypto, *envelope->content->choice.signedData, *cert));
+    EXPECT_FALSE(verify_signature(*m_crypto, *envelope->content->choice.signedData, cert));
 }
 
 } // namespace pki

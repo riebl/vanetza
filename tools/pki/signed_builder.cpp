@@ -7,9 +7,9 @@
 #include "time.hpp"
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
-#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/hash.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <stdexcept>
 
 namespace vanetza
@@ -136,7 +136,8 @@ void set_ext_data_hash(Vanetza_Security2_HashedData_t& dest, CryptoProvider& cry
 void sign_and_finalize(Vanetza_Security2_SignedData_t* signed_data, SecurityModule& security, CryptoProvider& crypto,
     const KeyReference& signing_key, const Certificate* signer_cert)
 {
-    const boost::optional<security::SomeHash> digest = calculate_message_hash(crypto, *signed_data, signer_cert);
+    const boost::optional<security::SomeHash> digest =
+        security::v3::calculate_message_hash(crypto, *signed_data, signer_cert);
     if (!digest) {
         throw std::runtime_error("cannot calculate digest of signed data");
     }

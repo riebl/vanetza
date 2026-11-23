@@ -16,13 +16,13 @@
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/signed_data.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
-#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/signature.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <gtest/gtest.h>
 #include <memory>
 
@@ -31,6 +31,7 @@ namespace vanetza
 namespace pki
 {
 
+using security::v3::calculate_message_hash;
 using security::v3::from_asn1;
 
 class AuthorizationRequestTest : public ::testing::Test

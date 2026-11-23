@@ -18,10 +18,10 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
-#include <vanetza/pki/validation.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <gtest/gtest.h>
 #include <memory>
 
@@ -29,6 +29,8 @@ namespace vanetza
 {
 namespace pki
 {
+
+using security::v3::calculate_message_hash;
 namespace
 {
 

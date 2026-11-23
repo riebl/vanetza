@@ -8,7 +8,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/signed_data.hpp>
-#include <vanetza/pki/validation.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 
 namespace vanetza
 {
@@ -40,7 +40,7 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
         throw DecodingFailure("authorization response PSID is not SCR");
     }
 
-    if (!validate(crypto, sd, *aa_certificate)) {
+    if (!security::v3::verify_signature(crypto, sd, aa_certificate)) {
         throw VerificationFailure("authorization response signature does not verify against AA certificate");
     }
 

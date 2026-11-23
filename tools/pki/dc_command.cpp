@@ -6,7 +6,7 @@
 #include "hashed_id8_validator.hpp"
 #include "http.hpp"
 #include <vanetza/pki/certificate_trust_list.hpp>
-#include <vanetza/pki/validation.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
 #include <functional>
 #include <system_error>
@@ -75,7 +75,8 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
         }
 
         if (auto cert = ctx.cfg.root_ca->fetch(ctx.hid8)) {
-            bool valid = validate(*ctx.cfg.crypto, ctl->raw(), *cert);
+            const auto* signed_data = security::v3::get_signed_data(ctl->raw());
+            bool valid = signed_data && security::v3::verify_signature(*ctx.cfg.crypto, *signed_data, *cert);
             if (valid) {
                 if (dry_flag->as<bool>()) {
                     std::cout << "CTL is valid. Storage unchanged in this dry run.\n";
@@ -140,7 +141,8 @@ void fetch_crl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
         std::cout << "Cannot validate CRL because of missing Root CA certificate.\n";
         return;
     }
-    if (!validate(*ctx.cfg.crypto, crl.raw(), *root_cert)) {
+    const auto* signed_data = security::v3::get_signed_data(crl.raw());
+    if (!signed_data || !security::v3::verify_signature(*ctx.cfg.crypto, *signed_data, *root_cert)) {
         std::cout << "CRL cannot be trusted.\n";
         return;
     }
