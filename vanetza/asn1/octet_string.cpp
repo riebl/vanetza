@@ -13,6 +13,11 @@ ByteBuffer to_byte_buffer(const OCTET_STRING_t& octets)
     return ByteBuffer(octets.buf, octets.buf + octets.size);
 }
 
+std::string to_string(const OCTET_STRING_t& octets)
+{
+    return octets.buf ? std::string(reinterpret_cast<const char*>(octets.buf), octets.size) : std::string {};
+}
+
 bool assign_left_padded(OCTET_STRING_t& octets, const byte_view_range& bytes, std::size_t length)
 {
     if (bytes.size() > length) {

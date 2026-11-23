@@ -25,6 +25,13 @@ TEST_F(OctetString, to_byte_buffer)
     EXPECT_EQ(ByteBuffer({ 0x01, 0x02, 0x03 }), to_byte_buffer(octets));
 }
 
+TEST_F(OctetString, to_string)
+{
+    EXPECT_TRUE(to_string(octets).empty());
+    assign(octets, ByteBuffer { 'u', 'r', 'l' });
+    EXPECT_EQ("url", to_string(octets));
+}
+
 TEST_F(OctetString, assign_left_padded)
 {
     const ByteBuffer bytes { 0xAA, 0xBB };

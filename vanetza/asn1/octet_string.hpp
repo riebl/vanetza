@@ -2,6 +2,7 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/byte_view.hpp>
 #include <cstddef>
+#include <string>
 
 // forward declaration of ASN.1 types
 using OCTET_STRING_t = struct OCTET_STRING;
@@ -17,6 +18,13 @@ namespace asn1
  * \return copied bytes
  */
 ByteBuffer to_byte_buffer(const OCTET_STRING_t& octets);
+
+/**
+ * Copy an OCTET STRING's content as characters, e.g. of an IA5String
+ * \param octets OCTET STRING
+ * \return copied characters
+ */
+std::string to_string(const OCTET_STRING_t& octets);
 
 /**
  * Replace an OCTET STRING's content by bytes left-padded with zeros to a fixed length
