@@ -3,9 +3,8 @@ set(CXX_SOURCES
     certificate_revocation_list.cpp
     certificate_trust_list.cpp
     error.cpp
-   
+    request_hash.cpp
     signed_data.cpp
-    validation.cpp
 )
 add_vanetza_component(pki ${CXX_SOURCES})
 target_link_libraries(pki PUBLIC asn1 asn1_security_r2 common security)

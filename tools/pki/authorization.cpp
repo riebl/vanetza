@@ -16,7 +16,7 @@
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
-#include <vanetza/pki/validation.hpp>
+#include <vanetza/pki/request_hash.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <CLI/CLI.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
