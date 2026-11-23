@@ -355,15 +355,10 @@ HashAlgorithm SecuredMessage::hash_id() const
 void SecuredMessage::set_hash_id(HashAlgorithm hash)
 {
     assert(m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData);
-    switch (hash) {
-        case HashAlgorithm::SHA256:
-            m_struct->content->choice.signedData->hashId = Vanetza_Security2_HashAlgorithm_sha256;
-            break;
-        case HashAlgorithm::SHA384:
-            m_struct->content->choice.signedData->hashId = Vanetza_Security2_HashAlgorithm_sha384;
-            break;
-        default:
-            m_struct->content->choice.signedData->hashId = -1;
+    asn1::SignedData& signed_data = *m_struct->content->choice.signedData;
+    if (!set_hash_algorithm(signed_data, hash)) {
+        // invalid hashId marks an unspecified algorithm
+        signed_data.hashId = -1;
     }
 }
 
@@ -600,17 +595,8 @@ void set_payload(asn1::Opaque* unsecured, const ByteBuffer& buffer)
 
 ByteBuffer get_payload(const asn1::SignedData* signed_data)
 {
-    ByteBuffer buffer;
-    if (signed_data->tbsData && signed_data->tbsData->payload) {
-        const asn1::SignedDataPayload* signed_payload = signed_data->tbsData->payload;
-        if (signed_payload->data && signed_payload->data->content) {
-            const asn1::Ieee1609Dot2Content* content = signed_payload->data->content;
-            if (content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData) {
-                buffer = get_payload(&content->choice.unsecuredData);
-            }
-        }
-    }
-    return buffer;
+    const asn1::Opaque* payload = get_signed_payload(*signed_data);
+    return payload ? get_payload(payload) : ByteBuffer {};
 }
 
 namespace

@@ -33,6 +33,18 @@ const asn1::Opaque* get_unsecured_data(const asn1::Ieee1609Dot2Data& data)
     }
 }
 
+const asn1::Opaque* get_signed_payload(const asn1::SignedData& data)
+{
+    const asn1::Ieee1609Dot2Data* inner = data.tbsData && data.tbsData->payload ? data.tbsData->payload->data : nullptr;
+    return inner ? get_unsecured_data(*inner) : nullptr;
+}
+
+const asn1::Opaque* get_signed_payload(const asn1::Ieee1609Dot2Data& data)
+{
+    const asn1::SignedData* signed_data = get_signed_data(data);
+    return signed_data ? get_signed_payload(*signed_data) : nullptr;
+}
+
 HashAlgorithm hash_algorithm(const asn1::SignedData& data)
 {
     switch (data.hashId) {
@@ -42,6 +54,20 @@ HashAlgorithm hash_algorithm(const asn1::SignedData& data)
             return HashAlgorithm::SHA384;
         default:
             return HashAlgorithm::Unspecified;
+    }
+}
+
+bool set_hash_algorithm(asn1::SignedData& data, HashAlgorithm algorithm)
+{
+    switch (algorithm) {
+        case HashAlgorithm::SHA256:
+            data.hashId = Vanetza_Security2_HashAlgorithm_sha256;
+            return true;
+        case HashAlgorithm::SHA384:
+            data.hashId = Vanetza_Security2_HashAlgorithm_sha384;
+            return true;
+        default:
+            return false;
     }
 }
 

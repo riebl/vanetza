@@ -40,6 +40,35 @@ TEST(SignedDataV3, hash_algorithm)
     EXPECT_EQ(HashAlgorithm::Unspecified, v3::hash_algorithm(data));
 }
 
+TEST(SignedDataV3, signed_payload)
+{
+    v3::SecuredMessage message = v3::SecuredMessage::with_signed_data();
+    message.set_payload(ByteBuffer { 0x01, 0x02, 0x03 });
+    const v3::asn1::Opaque* payload = v3::get_signed_payload(*message);
+    ASSERT_NE(nullptr, payload);
+    EXPECT_EQ(payload, v3::get_signed_payload(*v3::get_signed_data(*message)));
+    EXPECT_EQ(ByteBuffer({ 0x01, 0x02, 0x03 }), ByteBuffer(payload->buf, payload->buf + payload->size));
+
+    v3::SecuredMessage unsecured;
+    EXPECT_EQ(nullptr, v3::get_signed_payload(*unsecured));
+
+    // external payload is only referenced by its hash
+    v3::SecuredMessage external = v3::SecuredMessage::with_signed_data_hash();
+    EXPECT_EQ(nullptr, v3::get_signed_payload(*external));
+}
+
+TEST(SignedDataV3, set_hash_algorithm)
+{
+    v3::SecuredMessage message = v3::SecuredMessage::with_signed_data();
+    v3::asn1::SignedData& data = *message->content->choice.signedData;
+    EXPECT_TRUE(v3::set_hash_algorithm(data, HashAlgorithm::SHA384));
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, data.hashId);
+    EXPECT_TRUE(v3::set_hash_algorithm(data, HashAlgorithm::SHA256));
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha256, data.hashId);
+    EXPECT_FALSE(v3::set_hash_algorithm(data, HashAlgorithm::Unspecified));
+    EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha256, data.hashId);
+}
+
 class SignedDataSignatureV3 : public ::testing::Test
 {
 protected:

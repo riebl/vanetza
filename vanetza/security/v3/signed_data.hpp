@@ -33,11 +33,27 @@ const asn1::SignedData* get_signed_data(const asn1::Ieee1609Dot2Data& data);
 const asn1::Opaque* get_unsecured_data(const asn1::Ieee1609Dot2Data& data);
 
 /**
+ * Get unsecured payload carried by signed data
+ * \param data signed data, or a secured message carrying signed data
+ * \return payload, nullptr for other content, e.g. an external payload hash
+ */
+const asn1::Opaque* get_signed_payload(const asn1::SignedData& data);
+const asn1::Opaque* get_signed_payload(const asn1::Ieee1609Dot2Data& data);
+
+/**
  * Get hash algorithm of signed data
  * \param data signed data
  * \return hash algorithm, unspecified for an unknown hashId
  */
 HashAlgorithm hash_algorithm(const asn1::SignedData& data);
+
+/**
+ * Set hash algorithm of signed data
+ * \param data signed data
+ * \param algorithm hash algorithm
+ * \return false for an algorithm without ASN.1 representation, hashId is unchanged then
+ */
+bool set_hash_algorithm(asn1::SignedData& data, HashAlgorithm algorithm);
 
 /**
  * Calculate IEEE 1609.2 message hash of signed data by its hash algorithm
