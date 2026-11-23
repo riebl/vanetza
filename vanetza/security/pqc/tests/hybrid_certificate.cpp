@@ -251,11 +251,8 @@ TEST(HybridCertificate, certificate_hash_rejects_a_non_matching_issuer)
 {
     Chain chain;
 
-    EXPECT_THROW(
-        pqc::calculate_certificate_hash(
-            *chain.crypto, HashAlgorithm::SHA256, chain.at, &chain.root,
-            pqc::SignatureLayer::Primary),
-        std::invalid_argument);
+    EXPECT_FALSE(pqc::calculate_certificate_hash(
+        *chain.crypto, HashAlgorithm::SHA256, chain.at, &chain.root, pqc::SignatureLayer::Primary));
     EXPECT_FALSE(pqc::verify_primary_certificate(
         chain.at, &chain.root, *chain.crypto));
     EXPECT_FALSE(pqc::verify_alternative_certificate(
@@ -265,12 +262,13 @@ TEST(HybridCertificate, certificate_hash_rejects_a_non_matching_issuer)
 TEST(HybridCertificate, primary_layer_hash_is_ieee_1609_2_certificate_hash)
 {
     Chain chain;
-    const SomeHash primary = pqc::calculate_certificate_hash(
+    const boost::optional<SomeHash> primary = pqc::calculate_certificate_hash(
         *chain.crypto, HashAlgorithm::SHA256, chain.at, &chain.aa, pqc::SignatureLayer::Primary);
     const boost::optional<SomeHash> certificate_hash =
         v3::calculate_certificate_hash(*chain.crypto, HashAlgorithm::SHA256, chain.at, &chain.aa);
+    ASSERT_TRUE(primary);
     ASSERT_TRUE(certificate_hash);
-    EXPECT_TRUE(*certificate_hash == primary);
+    EXPECT_TRUE(*certificate_hash == *primary);
 }
 
 TEST(HybridCertificate, primary_signature_by_unusable_issuer_key_is_rejected)

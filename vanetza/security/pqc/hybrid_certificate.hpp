@@ -56,8 +56,10 @@ void clear_alternative_signature(v3::Certificate&);
  * H(H(COER(toBeSigned)) || H(COER(canonical issuer certificate))). For a
  * self-signed certificate the issuer input is empty. The alternative layer
  * omits altSignatureValue from toBeSigned; the primary layer includes it.
+ * \return hash, none for an unsupported algorithm, a missing or non-matching issuer
+ *         or certificates without canonical encoding
  */
-SomeHash calculate_certificate_hash(
+boost::optional<SomeHash> calculate_certificate_hash(
     CryptoProvider&, HashAlgorithm, const v3::CertificateView& subject,
     const v3::CertificateView* issuer, SignatureLayer);
 

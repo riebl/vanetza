@@ -10,8 +10,6 @@
 #include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hash.hpp>
-#include <algorithm>
-#include <array>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -139,54 +137,39 @@ void set_primary_signature(
     assign_octets(*s, signature.s);
 }
 
-const CertificateView& signing_certificate(
-    const CertificateView& subject, const CertificateView* issuer)
+// certificate whose key signs subject, nullptr if a non-self-signed subject lacks its issuer
+const CertificateView* signing_certificate(const CertificateView& subject, const CertificateView* issuer)
 {
-    if (subject.issuer_is_self()) {
-        return subject;
-    }
-    if (!issuer) {
-        throw std::invalid_argument("issuer certificate is required for a non-self-signed certificate");
-    }
-    return *issuer;
+    return subject.issuer_is_self() ? &subject : issuer;
 }
 
-ByteBuffer canonical_tbs(const CertificateView& subject, SignatureLayer layer)
+// true if issuer is the certificate named by subject's issuer identifier
+bool is_issuer_of(CryptoProvider& crypto, const CertificateView& issuer, const CertificateView& subject)
 {
-    Certificate certificate = copy_certificate_or_throw(subject);
+    const boost::optional<HashedId8> expected_digest = subject.issuer_digest();
+    const boost::optional<HashedId8> actual_digest = issuer.calculate_digest(crypto);
+    return expected_digest && actual_digest && *expected_digest == *actual_digest;
+}
+
+// canonical toBeSigned of subject, the alternative layer excludes altSignatureValue
+boost::optional<ByteBuffer> canonical_tbs(const CertificateView& subject, SignatureLayer layer)
+{
+    // canonicalization leaves altSignatureValue untouched, thus it can be cleared afterwards
+    boost::optional<Certificate> canonical = subject.canonicalize();
+    if (!canonical) {
+        return boost::none;
+    }
     if (layer == SignatureLayer::Alternative) {
-        clear_alternative_signature(certificate);
+        clear_alternative_signature(*canonical);
     }
 
-    auto canonical = certificate.canonicalize();
-    if (!canonical) {
-        throw std::invalid_argument("certificate cannot be canonicalized");
+    vanetza::asn1::asn1c_error error;
+    ByteBuffer tbs = vanetza::asn1::encode_oer(
+        asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned, error);
+    if (error) {
+        return boost::none;
     }
-
-    return vanetza::asn1::encode_oer(
-        asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned);
-}
-
-ByteBuffer canonical_issuer(CryptoProvider& crypto, const CertificateView& subject, const CertificateView* issuer)
-{
-    if (subject.issuer_is_self()) {
-        return {};
-    }
-    if (!issuer) {
-        throw std::invalid_argument("issuer certificate is required for a non-self-signed certificate");
-    }
-
-    const auto expected_digest = subject.issuer_digest();
-    const auto actual_digest = issuer->calculate_digest(crypto);
-    if (!expected_digest || !actual_digest || *expected_digest != *actual_digest) {
-        throw std::invalid_argument("issuer certificate does not match the subject issuer identifier");
-    }
-
-    auto canonical = issuer->canonicalize();
-    if (!canonical) {
-        throw std::invalid_argument("issuer certificate cannot be canonicalized");
-    }
-    return canonical->encode();
+    return tbs;
 }
 
 } // namespace
@@ -277,38 +260,35 @@ void clear_alternative_signature(Certificate& certificate)
     }
 }
 
-SomeHash calculate_certificate_hash(
+boost::optional<SomeHash> calculate_certificate_hash(
     CryptoProvider& crypto, HashAlgorithm algorithm,
     const CertificateView& subject,
     const CertificateView* issuer, SignatureLayer layer)
 {
-    if (algorithm == HashAlgorithm::Unspecified) {
-        throw std::invalid_argument("certificate hash algorithm is unspecified");
+    const CertificateView* signer = nullptr;
+    if (!subject.issuer_is_self()) {
+        if (!issuer || !is_issuer_of(crypto, *issuer, subject)) {
+            return boost::none;
+        }
+        signer = issuer;
     }
 
-    const ByteBuffer data_input = canonical_tbs(subject, layer);
-    const ByteBuffer signer_input = canonical_issuer(crypto, subject, issuer);
-    const boost::optional<SomeHash> data_hash = calculate_hash(crypto, algorithm, data_input);
-    const boost::optional<SomeHash> signer_hash = calculate_hash(crypto, algorithm, signer_input);
-    if (!data_hash || !signer_hash) {
-        throw std::invalid_argument("certificate hash algorithm is unsupported");
+    const boost::optional<ByteBuffer> tbs = canonical_tbs(subject, layer);
+    if (!tbs) {
+        return boost::none;
     }
-
-    const byte_view_range data_octets = octets(*data_hash);
-    const byte_view_range signer_octets = octets(*signer_hash);
-    std::array<std::uint8_t, 2 * Sha384Hash::length> concatenated;
-    const std::size_t concatenated_length = data_octets.size() + signer_octets.size();
-    std::copy(signer_octets.begin(), signer_octets.end(),
-        std::copy(data_octets.begin(), data_octets.end(), concatenated.data()));
-    return *calculate_hash(crypto, algorithm, create_byte_view(concatenated.data(), concatenated_length));
+    return v3::calculate_message_hash(crypto, algorithm, *tbs, signer);
 }
 
 void sign_primary_certificate(
     Certificate& subject, const CertificateView* issuer, CryptoProvider& crypto, SecurityModule& module,
     const KeyReference& issuer_key)
 {
-    const CertificateView& signer = signing_certificate(subject, issuer);
-    const auto public_key = v3::get_public_key(*copy_certificate_or_throw(signer).content());
+    const CertificateView* signer = signing_certificate(subject, issuer);
+    if (!signer) {
+        throw std::invalid_argument("issuer certificate is required for a non-self-signed certificate");
+    }
+    const auto public_key = v3::get_public_key(*copy_certificate_or_throw(*signer).content());
     const auto issuer_public_key = module.public_key(issuer_key);
     if (!issuer_public_key && issuer_public_key.error() == SecurityModuleError::InvalidKeyReference) {
         throw std::invalid_argument("ECC key reference is unusable");
@@ -319,13 +299,16 @@ void sign_primary_certificate(
     }
 
     const HashAlgorithm algorithm = v3::specified_hash_algorithm(public_key->type);
-    const SomeHash digest = calculate_certificate_hash(
+    const boost::optional<SomeHash> digest = calculate_certificate_hash(
         crypto, algorithm, subject, issuer, SignatureLayer::Primary);
-    const auto signature = module.sign(octets(digest), issuer_key);
+    if (!digest) {
+        throw std::invalid_argument("certificate hash is not computable, e.g. for a non-matching issuer");
+    }
+    const auto signature = module.sign(octets(*digest), issuer_key);
     if (!signature) {
         throw std::runtime_error("ECC signing failed");
     }
-    if (!verify_hash(crypto, digest, *signature, *public_key).value_or(false)) {
+    if (!verify_hash(crypto, *digest, *signature, *public_key).value_or(false)) {
         throw std::invalid_argument(
             "ECC private key does not match the issuer certificate public key");
     }
@@ -335,44 +318,52 @@ void sign_primary_certificate(
 bool verify_primary_certificate(
     const CertificateView& subject, const CertificateView* issuer, CryptoProvider& crypto)
 {
-    try {
-        const CertificateView& signer = signing_certificate(subject, issuer);
-        Certificate signer_copy = copy_certificate_or_throw(signer);
-        Certificate subject_copy = copy_certificate_or_throw(subject);
-        const auto public_key = v3::get_public_key(*signer_copy.content());
-        const auto signature = v3::get_signature(*subject_copy.content());
-        if (!public_key || !signature || public_key->type != signature->type) {
-            return false;
-        }
-
-        const HashAlgorithm algorithm = v3::specified_hash_algorithm(public_key->type);
-        const SomeHash digest = calculate_certificate_hash(
-            crypto, algorithm, subject, issuer, SignatureLayer::Primary);
-        return verify_hash(crypto, digest, *signature, *public_key).value_or(false);
-    } catch (const std::exception&) {
+    const CertificateView* signer = signing_certificate(subject, issuer);
+    if (!signer) {
         return false;
     }
+    const boost::optional<Certificate> signer_copy = copy_certificate(*signer);
+    const boost::optional<Certificate> subject_copy = copy_certificate(subject);
+    if (!signer_copy || !subject_copy) {
+        return false;
+    }
+    const auto public_key = v3::get_public_key(*signer_copy->content());
+    const auto signature = v3::get_signature(*subject_copy->content());
+    if (!public_key || !signature || public_key->type != signature->type) {
+        return false;
+    }
+
+    const HashAlgorithm algorithm = v3::specified_hash_algorithm(public_key->type);
+    const boost::optional<SomeHash> digest = calculate_certificate_hash(
+        crypto, algorithm, subject, issuer, SignatureLayer::Primary);
+    return digest && verify_hash(crypto, *digest, *signature, *public_key).value_or(false);
 }
 
 void sign_alternative_certificate(
     Certificate& subject, const CertificateView* issuer, CryptoProvider& crypto, Backend& backend,
     const KeyReference& issuer_key)
 {
-    const CertificateView& signer = signing_certificate(subject, issuer);
-    const auto public_key = get_alternative_public_key(signer);
+    const CertificateView* signer = signing_certificate(subject, issuer);
+    if (!signer) {
+        throw std::invalid_argument("issuer certificate is required for a non-self-signed certificate");
+    }
+    const auto public_key = get_alternative_public_key(*signer);
     if (!public_key) {
         throw std::invalid_argument("issuer certificate has no FN-DSA-512 alternative key");
     }
 
-    const SomeHash digest = calculate_certificate_hash(
+    const boost::optional<SomeHash> digest = calculate_certificate_hash(
         crypto, HashAlgorithm::SHA256, subject, issuer, SignatureLayer::Alternative);
-    const expected<Signature> signature = backend.sign(issuer_key, octets(digest));
+    if (!digest) {
+        throw std::invalid_argument("certificate hash is not computable, e.g. for a non-matching issuer");
+    }
+    const expected<Signature> signature = backend.sign(issuer_key, octets(*digest));
     if (!signature && signature.error() == SecurityModuleError::InvalidKeyReference) {
         throw std::invalid_argument("FN-DSA-512 key reference is unusable");
     } else if (!signature) {
         throw std::runtime_error("FN-DSA-512 signing failed");
     }
-    if (!backend.verify(*public_key, octets(digest), *signature)) {
+    if (!backend.verify(*public_key, octets(*digest), *signature)) {
         throw std::invalid_argument(
             "FN-DSA-512 private key does not match the issuer certificate public key");
     }
@@ -382,18 +373,25 @@ void sign_alternative_certificate(
 bool verify_alternative_certificate(
     const CertificateView& subject, const CertificateView* issuer, CryptoProvider& crypto, Backend& backend)
 {
-    try {
-        const CertificateView& signer = signing_certificate(subject, issuer);
-        const auto public_key = get_alternative_public_key(signer);
-        const auto signature = get_alternative_signature(subject);
-        if (!public_key || !signature) {
-            return false;
-        }
+    const CertificateView* signer = signing_certificate(subject, issuer);
+    if (!signer) {
+        return false;
+    }
+    const auto public_key = get_alternative_public_key(*signer);
+    const auto signature = get_alternative_signature(subject);
+    if (!public_key || !signature) {
+        return false;
+    }
 
-        const SomeHash digest = calculate_certificate_hash(
-            crypto, HashAlgorithm::SHA256, subject, issuer, SignatureLayer::Alternative);
-        return backend.verify(*public_key, octets(digest), *signature);
+    const boost::optional<SomeHash> digest = calculate_certificate_hash(
+        crypto, HashAlgorithm::SHA256, subject, issuer, SignatureLayer::Alternative);
+    if (!digest) {
+        return false;
+    }
+    try {
+        return backend.verify(*public_key, octets(*digest), *signature);
     } catch (const std::exception&) {
+        // FN-DSA backend reports an unusable liboqs configuration by exception
         return false;
     }
 }
