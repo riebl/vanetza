@@ -9,6 +9,8 @@
 #include "hashed_id8.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
+#include <vanetza/asn1/byte_view.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/ecies.hpp>
 #include <algorithm>
@@ -61,10 +63,10 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
     ephemeral.type = recipient_key.type;
     if (encrypted_key->v.present == Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0) {
         ephemeral.compression = KeyCompression::Y0;
-        ephemeral.x = copy(encrypted_key->v.choice.compressed_y_0);
+        ephemeral.x = asn1::to_byte_buffer(encrypted_key->v.choice.compressed_y_0);
     } else if (encrypted_key->v.present == Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1) {
         ephemeral.compression = KeyCompression::Y1;
-        ephemeral.x = copy(encrypted_key->v.choice.compressed_y_1);
+        ephemeral.x = asn1::to_byte_buffer(encrypted_key->v.choice.compressed_y_1);
     } else {
         throw std::runtime_error("data has uncompressed ephemeral key");
     }
@@ -87,7 +89,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
     // authentication tag matches only if the key has been encrypted for the recipient
     const EncryptedSymmetricKey expected =
         security::encrypt_key(crypto, ephemeral, create_byte_view(shared_secret), key, info).value();
-    if (!(encrypted_key->t == expected.authentication_tag.octets)) {
+    if (asn1::create_byte_view(encrypted_key->t) != create_byte_view(expected.authentication_tag.octets)) {
         throw std::runtime_error("data's key is not encrypted for the recipient");
     }
 
@@ -100,7 +102,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
         throw std::runtime_error("data has AES-CCM nonce of unexpected length");
     }
     std::copy_n(aes_ccm.nonce.buf, ciphertext.nonce.size(), ciphertext.nonce.begin());
-    ciphertext.ciphertext = copy(aes_ccm.ccmCiphertext);
+    ciphertext.ciphertext = asn1::to_byte_buffer(aes_ccm.ccmCiphertext);
     if (!crypto.decrypt_aes_ccm(key, ciphertext)) {
         throw std::runtime_error("data is not decryptable with its encrypted key");
     }

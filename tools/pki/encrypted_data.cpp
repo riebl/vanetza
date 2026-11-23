@@ -4,7 +4,10 @@
 #include "hashed_id8.hpp"
 #include "security_module.hpp"
 #include "signed_builder.hpp"
+#include <vanetza/asn1/byte_view.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/public_key.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <algorithm>
@@ -45,8 +48,8 @@ void EncryptedData::set_aes_ccm_ciphertext(asn1c_type& dest, CryptoProvider& cry
     AesCcmCiphertext encrypted = value_or_throw(crypto.encrypt_aes_ccm(key, plaintext), "encryption failed");
     auto& aes = dest.content->choice.encryptedData.ciphertext;
     aes.present = Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm;
-    copy(encrypted.nonce, aes.choice.aes128ccm.nonce);
-    copy(encrypted.ciphertext, aes.choice.aes128ccm.ccmCiphertext);
+    asn1::assign(aes.choice.aes128ccm.nonce, encrypted.nonce);
+    asn1::assign(aes.choice.aes128ccm.ccmCiphertext, encrypted.ciphertext);
 }
 
 void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymmetricKey& key, const HashedId8& cert)
@@ -64,16 +67,16 @@ void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymme
             if (!security::v3::assign(enckey.choice.eciesNistP256.v, key.public_key)) {
                 throw std::runtime_error("malformed ephemeral public key");
             }
-            copy(key.authentication_tag.octets, enckey.choice.eciesNistP256.t);
-            copy(key.wrapped_key, enckey.choice.eciesNistP256.c);
+            asn1::assign(enckey.choice.eciesNistP256.t, key.authentication_tag.octets);
+            asn1::assign(enckey.choice.eciesNistP256.c, key.wrapped_key);
             break;
         case KeyType::BrainpoolP256r1:
             enckey.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1;
             if (!security::v3::assign(enckey.choice.eciesBrainpoolP256r1.v, key.public_key)) {
                 throw std::runtime_error("malformed ephemeral public key");
             }
-            copy(key.authentication_tag.octets, enckey.choice.eciesBrainpoolP256r1.t);
-            copy(key.wrapped_key, enckey.choice.eciesBrainpoolP256r1.c);
+            asn1::assign(enckey.choice.eciesBrainpoolP256r1.t, key.authentication_tag.octets);
+            asn1::assign(enckey.choice.eciesBrainpoolP256r1.c, key.wrapped_key);
             break;
         default:
             throw std::runtime_error("unsupported encryption key type");
@@ -134,7 +137,7 @@ ByteBuffer EncryptedData::decrypt(CryptoProvider& crypto, const security::Aes128
     }
     HashedId8 psk_id;
     psk_id = security::v3::psk_recipient_id(crypto, key);
-    if (*psk_recipient != psk_id.octets) {
+    if (*psk_recipient != psk_id) {
         throw DecodingFailure("pskRecipInfo of encrypted PKI response does not reference request key");
     }
 
@@ -143,7 +146,7 @@ ByteBuffer EncryptedData::decrypt(CryptoProvider& crypto, const security::Aes128
         throw DecodingFailure("AES CCM nonce of unexpected length");
     }
     std::copy_n(aes_ccm->nonce.buf, ciphertext.nonce.size(), ciphertext.nonce.begin());
-    ciphertext.ciphertext = copy(aes_ccm->ccmCiphertext);
+    ciphertext.ciphertext = asn1::to_byte_buffer(aes_ccm->ccmCiphertext);
 
     ByteBuffer plaintext = value_or_throw<DecodingFailure>(crypto.decrypt_aes_ccm(key, ciphertext),
         "encrypted PKI response");

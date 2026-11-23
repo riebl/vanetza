@@ -38,7 +38,7 @@ void add_app_permissions(Vanetza_Security2_CertificateSubjectAttributes_t& csa, 
         if (!perm.ssp.empty()) {
             psid_ssp->ssp = asn1::allocate<Vanetza_Security2_ServiceSpecificPermissions_t>();
             psid_ssp->ssp->present = Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp;
-            copy(perm.ssp, psid_ssp->ssp->choice.bitmapSsp);
+            asn1::assign(psid_ssp->ssp->choice.bitmapSsp, perm.ssp);
         }
         if (asn_sequence_add(csa.appPermissions, psid_ssp) != 0) {
             throw std::runtime_error("adding app permission to InnerAtRequest failed");

@@ -69,7 +69,7 @@ boost::optional<HashedId8> CertificateRevocationList::get_hashed_id8(CryptoProvi
 
 boost::optional<std::vector<HashedId8>> CertificateRevocationList::revoked_entries() const
 {
-    const OCTET_STRING_t* opaque = get_signed_payload(raw().content);
+    const OCTET_STRING_t* opaque = security::v3::get_signed_payload(raw());
     if (!opaque) {
         return boost::none;
     }

@@ -6,6 +6,8 @@
 #include "sha.hpp"
 #include "time.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <vanetza/asn1/byte_view.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EnrolmentResponseCode.h)
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
@@ -94,7 +96,7 @@ struct ResponseBuilder
 
         if (outer_as_unsecured) {
             outer->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
-            copy(inner_encoded, outer->content->choice.unsecuredData);
+            asn1::assign(outer->content->choice.unsecuredData, inner_encoded);
             return outer.encode();
         }
 
@@ -128,7 +130,7 @@ struct ResponseBuilder
         sdp->data->protocolVersion = protocol_version;
         sdp->data->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
         sdp->data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
-        copy(inner_encoded, sdp->data->content->choice.unsecuredData);
+        asn1::assign(sdp->data->content->choice.unsecuredData, inner_encoded);
 
         // signature
         const Certificate* signer_cert_for_hash =
@@ -138,9 +140,10 @@ struct ResponseBuilder
         EXPECT_TRUE(static_cast<bool>(signature));
 
         sd.signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-        sd.signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-        EXPECT_TRUE(copy_left_padded(signature->r, sd.signature.choice.ecdsaNistP256Signature.rSig.choice.x_only, 32));
-        EXPECT_TRUE(copy_left_padded(signature->s, sd.signature.choice.ecdsaNistP256Signature.sSig, 32));
+        auto& ecdsa = sd.signature.choice.ecdsaNistP256Signature;
+        ecdsa.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
+        EXPECT_TRUE(asn1::assign_left_padded(ecdsa.rSig.choice.x_only, create_byte_view(signature->r), 32));
+        EXPECT_TRUE(asn1::assign_left_padded(ecdsa.sSig, create_byte_view(signature->s), 32));
 
         if (corrupt_signature) {
             // Flip one byte in the encoded signature after we've laid it down.

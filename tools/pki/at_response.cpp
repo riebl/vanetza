@@ -44,7 +44,7 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
         throw VerificationFailure("authorization response signature does not verify against AA certificate");
     }
 
-    const Vanetza_Security2_Opaque_t* inner_opaque = get_signed_payload(outer->content);
+    const Vanetza_Security2_Opaque_t* inner_opaque = security::v3::get_signed_payload(*outer);
     if (!inner_opaque) {
         throw DecodingFailure("authorization response carries no unsecured signed payload");
     }

@@ -1,6 +1,8 @@
 #include "hashed_id8.hpp"
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 
 namespace vanetza
 {
@@ -24,8 +26,8 @@ boost::optional<std::string> lookup_dc_url(const std::filesystem::path& ectl_fil
                 return;
             }
             for (int j = 0; j < dc.cert.list.count; ++j) {
-                if (dc.cert.list.array[j] && *dc.cert.list.array[j] == root_ca.octets) {
-                    url = to_string(dc.url);
+                if (dc.cert.list.array[j] && *dc.cert.list.array[j] == root_ca) {
+                    url = asn1::to_string(dc.url);
                     return;
                 }
             }

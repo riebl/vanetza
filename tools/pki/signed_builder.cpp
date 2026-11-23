@@ -5,6 +5,8 @@
 #include "security_module.hpp"
 #include "sha.hpp"
 #include "time.hpp"
+#include <vanetza/asn1/byte_view.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
@@ -25,24 +27,30 @@ void copy_signature(const Signature& from, Vanetza_Security2_Signature_t& to)
 {
     bool copied = false;
     switch (from.type) {
-        case KeyType::NistP256:
+        case KeyType::NistP256: {
             to.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-            to.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-            copied = copy_left_padded(from.r, to.choice.ecdsaNistP256Signature.rSig.choice.x_only, 32) &&
-                     copy_left_padded(from.s, to.choice.ecdsaNistP256Signature.sSig, 32);
+            auto& ecdsa = to.choice.ecdsaNistP256Signature;
+            ecdsa.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
+            copied = asn1::assign_left_padded(ecdsa.rSig.choice.x_only, create_byte_view(from.r), 32) &&
+                     asn1::assign_left_padded(ecdsa.sSig, create_byte_view(from.s), 32);
             break;
-        case KeyType::BrainpoolP256r1:
+        }
+        case KeyType::BrainpoolP256r1: {
             to.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
-            to.choice.ecdsaBrainpoolP256r1Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-            copied = copy_left_padded(from.r, to.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only, 32) &&
-                     copy_left_padded(from.s, to.choice.ecdsaBrainpoolP256r1Signature.sSig, 32);
+            auto& ecdsa = to.choice.ecdsaBrainpoolP256r1Signature;
+            ecdsa.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
+            copied = asn1::assign_left_padded(ecdsa.rSig.choice.x_only, create_byte_view(from.r), 32) &&
+                     asn1::assign_left_padded(ecdsa.sSig, create_byte_view(from.s), 32);
             break;
-        case KeyType::BrainpoolP384r1:
+        }
+        case KeyType::BrainpoolP384r1: {
             to.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
-            to.choice.ecdsaBrainpoolP384r1Signature.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-            copied = copy_left_padded(from.r, to.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only, 48) &&
-                     copy_left_padded(from.s, to.choice.ecdsaBrainpoolP384r1Signature.sSig, 48);
+            auto& ecdsa = to.choice.ecdsaBrainpoolP384r1Signature;
+            ecdsa.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
+            copied = asn1::assign_left_padded(ecdsa.rSig.choice.x_only, create_byte_view(from.r), 48) &&
+                     asn1::assign_left_padded(ecdsa.sSig, create_byte_view(from.s), 48);
             break;
+        }
         default:
             throw std::runtime_error("unknown key type");
     }
@@ -61,8 +69,9 @@ SignedData init_signed_envelope(CryptoProvider& crypto, HashAlgorithm hash_algo,
     envelope->content->choice.signedData = asn1::allocate<Vanetza_Security2_SignedData_t>();
 
     Vanetza_Security2_SignedData_t* signed_data = envelope->content->choice.signedData;
-    const Vanetza_Security2_HashAlgorithm_t hash_id = value_or_throw(convert(hash_algo), "unknown hash algorithm");
-    signed_data->hashId = hash_id;
+    if (!security::v3::set_hash_algorithm(*signed_data, hash_algo)) {
+        throw std::runtime_error("unknown hash algorithm");
+    }
 
     if (signer_cert) {
         signed_data->signer.present = Vanetza_Security2_SignerIdentifier_PR_digest;
@@ -160,7 +169,7 @@ SignedData create_signed(const ByteBuffer& payload, SecurityModule& security, Cr
     sdp->data->protocolVersion = ieee1609dot2_protocol_version;
     sdp->data->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
     sdp->data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
-    copy(payload, sdp->data->content->choice.unsecuredData);
+    asn1::assign(sdp->data->content->choice.unsecuredData, payload);
 
     sign_and_finalize(signed_data, security, crypto, signing_key, signer_cert);
     return envelope;

@@ -1,5 +1,6 @@
 #include "ctl_listing.hpp"
 #include "hashed_id8.hpp"
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -39,12 +40,12 @@ void CtlListingVisitor::add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca)
 void CtlListingVisitor::add_trust_list_manager(const Vanetza_Security2_TlmEntry_t& tlm)
 {
     std::cout << "- TLM: " << build_ctl_name(m_crypto, tlm.selfSignedTLMCertificate) << "\n";
-    std::cout << "|-> access point: " << to_string(tlm.accessPoint) << "\n";
+    std::cout << "|-> access point: " << asn1::to_string(tlm.accessPoint) << "\n";
 }
 
 void CtlListingVisitor::add_distribution_centre(const Vanetza_Security2_DcEntry_t& dc)
 {
-    std::cout << "- DC: " << to_string(dc.url) << "\n";
+    std::cout << "- DC: " << asn1::to_string(dc.url) << "\n";
     for (int i = 0; i < dc.cert.list.count; ++i) {
         std::cout << "|-> for Root CA " << hexstring(security::create_hashed_id8(*dc.cert.list.array[i])) << "\n";
     }
@@ -52,14 +53,14 @@ void CtlListingVisitor::add_distribution_centre(const Vanetza_Security2_DcEntry_
 
 void CtlListingVisitor::add_authorization_authority(const Vanetza_Security2_AaEntry_t& aa)
 {
-    std::cout << "- AA: " << to_string(aa.accessPoint) << "\n";
+    std::cout << "- AA: " << asn1::to_string(aa.accessPoint) << "\n";
 }
 
 void CtlListingVisitor::add_enrolment_authority(const Vanetza_Security2_EaEntry_t& ea)
 {
-    std::cout << "- EA: " << to_string(ea.aaAccessPoint) << " [AA]\n";
+    std::cout << "- EA: " << asn1::to_string(ea.aaAccessPoint) << " [AA]\n";
     if (ea.itsAccessPoint) {
-        std::cout << "- EA: " << to_string(*ea.itsAccessPoint) << " [ITS]\n";
+        std::cout << "- EA: " << asn1::to_string(*ea.itsAccessPoint) << " [ITS]\n";
     }
 }
 

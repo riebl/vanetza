@@ -54,7 +54,7 @@ namespace
 template<typename Data>
 expected<Data> signed_management_data(const Vanetza_Security2_EtsiTs103097Data_t& message)
 {
-    const OCTET_STRING_t* payload = get_signed_payload(message.content);
+    const OCTET_STRING_t* payload = security::v3::get_signed_payload(message);
     if (!payload) {
         return make_error_code(Error::MissingPayload);
     }
@@ -140,7 +140,7 @@ std::error_code CertificateTrustList::visit_rca_ctl(CtlVisitor& visitor) const
 
 boost::optional<bool> CertificateTrustList::is_full_ctl() const
 {
-    const OCTET_STRING_t* opaque = get_signed_payload(raw().content);
+    const OCTET_STRING_t* opaque = security::v3::get_signed_payload(raw());
     if (!opaque) {
         return boost::none;
     }
@@ -157,7 +157,7 @@ boost::optional<bool> CertificateTrustList::is_full_ctl() const
 
 boost::optional<std::uint8_t> CertificateTrustList::ctl_sequence() const
 {
-    const OCTET_STRING_t* opaque = get_signed_payload(raw().content);
+    const OCTET_STRING_t* opaque = security::v3::get_signed_payload(raw());
     if (!opaque) {
         return boost::none;
     }
@@ -200,7 +200,7 @@ CertificateTrustListProcessor::CertificateTrustListProcessor(std::shared_ptr<Cry
 
 void CertificateTrustListProcessor::process(const CertificateTrustList& ctl)
 {
-    const Vanetza_Security2_Opaque_t* payload = get_signed_payload(ctl.raw().content);
+    const Vanetza_Security2_Opaque_t* payload = security::v3::get_signed_payload(ctl.raw());
     boost::optional<HashedId8> ctl_signer = ctl.get_hashed_id8(*m_crypto);
     if (!payload || !ctl_signer) {
         return;

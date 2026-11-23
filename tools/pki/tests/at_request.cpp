@@ -20,6 +20,7 @@
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/signed_data.hpp>
@@ -89,7 +90,7 @@ protected:
         response.generate_ciphertext(*m_crypto, key, payload);
         auto psk = asn1::allocate<Vanetza_Security2_RecipientInfo_t>();
         psk->present = Vanetza_Security2_RecipientInfo_PR_pskRecipInfo;
-        copy(security::v3::psk_recipient_id(*m_crypto, key).octets, psk->choice.pskRecipInfo);
+        asn1::assign(psk->choice.pskRecipInfo, security::v3::psk_recipient_id(*m_crypto, key).octets);
         asn_sequence_add(&response->content->choice.encryptedData.recipients.list, psk);
         return response;
     }
@@ -203,7 +204,7 @@ TEST_F(AuthorizationRequestTest, shared_at_request_fields_match_spec)
     const auto& sar = iar.sharedAtRequest;
 
     HashedId8 ea_hid8 = m_ea.calculate_digest(*m_crypto).value();
-    EXPECT_TRUE(sar.eaId == ea_hid8.octets);
+    EXPECT_TRUE(sar.eaId == ea_hid8);
     EXPECT_EQ(Vanetza_Security2_CertificateFormat_ts103097v131, sar.certificateFormat);
     EXPECT_EQ(16, sar.keyTag.size);
 

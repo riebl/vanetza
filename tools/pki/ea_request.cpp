@@ -5,6 +5,7 @@
 #include "psid_ssp.hpp"
 #include "security_module.hpp"
 #include "signed_builder.hpp"
+#include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(InnerEcRequest.h)
 #include <vanetza/common/its_aid.hpp>
@@ -57,7 +58,7 @@ public:
         if (!perm.ssp.empty()) {
             psid_ssp->ssp = asn1::allocate<Vanetza_Security2_ServiceSpecificPermissions_t>();
             psid_ssp->ssp->present = Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp;
-            copy(perm.ssp, psid_ssp->ssp->choice.bitmapSsp);
+            asn1::assign(psid_ssp->ssp->choice.bitmapSsp, perm.ssp);
         }
 
         auto* perms = m_struct->requestedSubjectAttributes.appPermissions;
