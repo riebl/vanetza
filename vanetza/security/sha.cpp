@@ -53,6 +53,36 @@ Sha384Hash calculate_sha384_digest(const uint8_t* data, std::size_t len)
     return digest;
 }
 
+namespace
+{
+
+struct HashAlgorithmVisitor : boost::static_visitor<HashAlgorithm>
+{
+    HashAlgorithm operator()(const Sha256Hash&) const { return HashAlgorithm::SHA256; }
+    HashAlgorithm operator()(const Sha384Hash&) const { return HashAlgorithm::SHA384; }
+};
+
+struct OctetsVisitor : boost::static_visitor<byte_view_range>
+{
+    template<typename Hash>
+    byte_view_range operator()(const Hash& hash) const
+    {
+        return create_byte_view(hash.octets);
+    }
+};
+
+} // namespace
+
+HashAlgorithm hash_algorithm(const SomeHash& hash)
+{
+    return boost::apply_visitor(HashAlgorithmVisitor(), hash);
+}
+
+byte_view_range octets(const SomeHash& hash)
+{
+    return boost::apply_visitor(OctetsVisitor(), hash);
+}
+
 bool operator==(const Sha256Hash& lhs, const Sha256Hash& rhs)
 {
     return lhs.octets == rhs.octets;

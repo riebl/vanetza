@@ -97,14 +97,14 @@ bool check_issuer_signature(
     }
 
     const HashAlgorithm algo = specified_hash_algorithm(issuer_key->type);
-    const ByteBuffer hash = calculate_certificate_hash(crypto, algo, CertificateView { &ticket }, issuer);
-    if (hash.empty()) {
+    const boost::optional<SomeHash> hash = calculate_certificate_hash(crypto, algo, CertificateView { &ticket }, &issuer);
+    if (!hash) {
         // malformed certificates failing their canonical encoding
         confirm.report = VerificationReport::Incompatible_Protocol;
         return false;
     }
 
-    const expected<bool> verified = verify_hash(crypto, algo, hash, *signature, *issuer_key);
+    const expected<bool> verified = verify_hash(crypto, *hash, *signature, *issuer_key);
     if (!verified.has_value()) {
         confirm.report = VerificationReport::Configuration_Problem;
         confirm.certificate_validity = CertificateInvalidReason::Unusable_Signer_Key;
@@ -151,13 +151,14 @@ VerificationReport verify_signature(CryptoProvider& crypto, const SecuredMessage
         return VerificationReport::Incompatible_Protocol;
     }
 
-    const ByteBuffer hash = calculate_message_hash(crypto, msg.hash_id(), payload, CertificateView { &signer });
-    if (hash.empty()) {
+    const CertificateView signer_view { &signer };
+    const boost::optional<SomeHash> hash = calculate_message_hash(crypto, msg.hash_id(), payload, &signer_view);
+    if (!hash) {
         // unsupported hash algorithm or a signer certificate without encodable canonical form
         return VerificationReport::Incompatible_Protocol;
     }
 
-    const expected<bool> verified = verify_hash(crypto, msg.hash_id(), hash, signature, key);
+    const expected<bool> verified = verify_hash(crypto, *hash, signature, key);
     if (verified.has_value()) {
         return *verified ? VerificationReport::Success : VerificationReport::False_Signature;
     } else if (verified.error() == SecurityModuleError::UnsupportedKeyType) {

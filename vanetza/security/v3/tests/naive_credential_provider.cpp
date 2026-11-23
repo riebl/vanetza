@@ -36,22 +36,22 @@ protected:
     }
 
     // signature of subject verifies with public key of signer
-    bool verifies(const Certificate& subject, const ByteBuffer& hash, const Certificate& signer)
+    bool verifies(const Certificate& subject, const SomeHash& hash, const Certificate& signer)
     {
         const boost::optional<PublicKey> key = get_public_key(*signer.content());
         const boost::optional<Signature> signature = get_signature(*subject.content());
         if (!key || !signature) {
             return false;
         }
-        const expected<bool> verified = verify_hash(*crypto, HashAlgorithm::SHA256, hash, *signature, *key);
+        const expected<bool> verified = verify_hash(*crypto, hash, *signature, *key);
         return verified.has_value() && *verified;
     }
 
     // subject names issuer by its digest and carries its signature
     bool issued_by(const Certificate& subject, const Certificate& issuer)
     {
-        const ByteBuffer hash = calculate_certificate_hash(*crypto, HashAlgorithm::SHA256, subject, issuer);
-        return subject.issuer_digest() == issuer.calculate_digest(*crypto) && verifies(subject, hash, issuer);
+        const boost::optional<SomeHash> hash = calculate_certificate_hash(*crypto, HashAlgorithm::SHA256, subject, &issuer);
+        return hash && subject.issuer_digest() == issuer.calculate_digest(*crypto) && verifies(subject, *hash, issuer);
     }
 
     // IEEE 1609.2 clause 5.3.1.2.2: self-signed certificates hash an empty signer input
@@ -63,10 +63,12 @@ protected:
         }
         const ByteBuffer tbs = vanetza::asn1::encode_oer(
             asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned);
-        ByteBuffer concatenated = calculate_hash(*crypto, HashAlgorithm::SHA256, tbs);
-        const ByteBuffer signer = calculate_hash(*crypto, HashAlgorithm::SHA256, ByteBuffer {});
-        concatenated.insert(concatenated.end(), signer.begin(), signer.end());
-        const ByteBuffer hash = calculate_hash(*crypto, HashAlgorithm::SHA256, concatenated);
+        const ByteBuffer signer;
+        const Sha256Hash tbs_hash = crypto->calculate_sha256_hash(tbs.data(), tbs.size());
+        const Sha256Hash signer_hash = crypto->calculate_sha256_hash(signer.data(), signer.size());
+        ByteBuffer concatenated(tbs_hash.octets.begin(), tbs_hash.octets.end());
+        concatenated.insert(concatenated.end(), signer_hash.octets.begin(), signer_hash.octets.end());
+        const Sha256Hash hash = crypto->calculate_sha256_hash(concatenated.data(), concatenated.size());
         return verifies(certificate, hash, certificate);
     }
 

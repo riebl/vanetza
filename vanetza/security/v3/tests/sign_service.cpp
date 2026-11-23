@@ -73,12 +73,12 @@ TEST_F(SecurityModuleSignServiceTest, message_is_signed_with_credential_key)
     ASSERT_TRUE(signature);
 
     // signature covers hash of payload and signer certificate (IEEE 1609.2 5.3.1.2.2)
-    const ByteBuffer digest = v3::calculate_message_hash(
-        *crypto, message->hash_id(), message->signing_payload(), v3::CertificateView { ticket });
-    Sha256Hash expected_digest;
-    ASSERT_EQ(expected_digest.octets.size(), digest.size());
-    std::copy(digest.begin(), digest.end(), expected_digest.octets.begin());
-    EXPECT_TRUE(crypto->verify(expected_digest, *signature, *public_key).value());
+    const v3::CertificateView signer { ticket };
+    const boost::optional<SomeHash> digest =
+        v3::calculate_message_hash(*crypto, message->hash_id(), message->signing_payload(), &signer);
+    ASSERT_TRUE(digest);
+    EXPECT_EQ(HashAlgorithm::SHA256, hash_algorithm(*digest));
+    EXPECT_TRUE(verify_hash(*crypto, *digest, *signature, *public_key).value());
 }
 
 TEST_F(SecurityModuleSignServiceTest, message_without_ticket_permission_is_not_signed)

@@ -2,6 +2,8 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/key_type.hpp>
+#include <vanetza/security/sha.hpp>
+#include <boost/optional/optional.hpp>
 
 namespace vanetza
 {
@@ -36,17 +38,17 @@ ByteBuffer calculate_message_hash(Backend&, HashAlgorithm, const ByteBuffer& dat
 /**
  * Calculate message hash (combination of hashes).
  *
- * This function creates the message hash according to IEEE 1609.2 cause 5.3.1.2.2
- * for verification type "certificate", i.e. not "self-signed" messages.
+ * This function creates the message hash according to IEEE 1609.2 clause 5.3.1.2.2,
+ * the signer input is empty for verification type "self-signed".
  *
  * \param crypto crypto provider calculating the hashes
  * \param algo hash algorithm
  * \param data message payload (data to be signed)
- * \param signing certificate used for signing
- * \return message digest, empty for unsupported hash algorithm or a broken signing certificate
+ * \param signing certificate used for signing, nullptr for a self-signed message
+ * \return message digest, none for unsupported hash algorithm or a broken signing certificate
  */
-ByteBuffer calculate_message_hash(
-    CryptoProvider&, HashAlgorithm, const ByteBuffer& data, const CertificateView& signing);
+boost::optional<SomeHash> calculate_message_hash(
+    CryptoProvider&, HashAlgorithm, const ByteBuffer& data, const CertificateView* signing);
 
 /**
  * Calculate certificate hash (combination of hashes).
@@ -57,11 +59,11 @@ ByteBuffer calculate_message_hash(
  * \param crypto crypto provider calculating the hashes
  * \param algo hash algorithm
  * \param subject certificate signed by issuer
- * \param issuer certificate of subject's issuer
- * \return certificate digest, empty for unsupported hash algorithm or certificates without encodable canonical form
+ * \param issuer certificate of subject's issuer, nullptr for a self-signed certificate
+ * \return certificate digest, none for unsupported hash algorithm or certificates without encodable canonical form
  */
-ByteBuffer calculate_certificate_hash(
-    CryptoProvider&, HashAlgorithm, const CertificateView& subject, const CertificateView& issuer);
+boost::optional<SomeHash> calculate_certificate_hash(
+    CryptoProvider&, HashAlgorithm, const CertificateView& subject, const CertificateView* issuer);
 
 /**
  * Determine the hash algorithm for a given key type.

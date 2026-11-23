@@ -4,6 +4,7 @@
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/key_reference.hpp>
 #include <vanetza/security/pqc/fndsa512.hpp>
+#include <vanetza/security/sha.hpp>
 #include <boost/optional/optional.hpp>
 
 namespace vanetza
@@ -56,7 +57,7 @@ void clear_alternative_signature(v3::Certificate&);
  * self-signed certificate the issuer input is empty. The alternative layer
  * omits altSignatureValue from toBeSigned; the primary layer includes it.
  */
-ByteBuffer calculate_certificate_hash(
+SomeHash calculate_certificate_hash(
     CryptoProvider&, HashAlgorithm, const v3::CertificateView& subject,
     const v3::CertificateView* issuer, SignatureLayer);
 

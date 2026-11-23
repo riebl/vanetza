@@ -8,7 +8,6 @@
 #if defined VANETZA_WITH_PSA
 #   include <vanetza/security/psa_crypto_provider.hpp>
 #endif
-#include <algorithm>
 
 namespace vanetza
 {
@@ -18,18 +17,23 @@ namespace security
 namespace
 {
 
-// verifies signature of a hash calculated by algorithm of given digest type
-template<typename Digest>
-expected<bool> verify_digest(
-    CryptoProvider& crypto, const ByteBuffer& hash, const Signature& signature, const PublicKey& key)
+struct HashVerifier : boost::static_visitor<expected<bool>>
 {
-    Digest digest;
-    if (hash.size() != digest.octets.size()) {
-        return make_error_code(SecurityModuleError::InvalidHashLength);
+    HashVerifier(CryptoProvider& crypto, const Signature& signature, const PublicKey& key) :
+        crypto(crypto), signature(signature), key(key)
+    {
     }
-    std::copy(hash.begin(), hash.end(), digest.octets.begin());
-    return crypto.verify(digest, signature, key);
-}
+
+    template<typename Hash>
+    expected<bool> operator()(const Hash& hash) const
+    {
+        return crypto.verify(hash, signature, key);
+    }
+
+    CryptoProvider& crypto;
+    const Signature& signature;
+    const PublicKey& key;
+};
 
 Factory<CryptoProvider> build_builtin_crypto_providers()
 {
@@ -53,33 +57,27 @@ Factory<CryptoProvider> build_builtin_crypto_providers()
 
 } // namespace
 
-ByteBuffer calculate_hash(CryptoProvider& crypto, HashAlgorithm algo, const ByteBuffer& data)
-{
-    switch (algo) {
-        case HashAlgorithm::SHA256: {
-            const Sha256Hash hash = crypto.calculate_sha256_hash(data.data(), data.size());
-            return ByteBuffer(hash.octets.begin(), hash.octets.end());
-        }
-        case HashAlgorithm::SHA384: {
-            const Sha384Hash hash = crypto.calculate_sha384_hash(data.data(), data.size());
-            return ByteBuffer(hash.octets.begin(), hash.octets.end());
-        }
-        default:
-            return ByteBuffer {};
-    }
-}
-
-expected<bool> verify_hash(CryptoProvider& crypto, HashAlgorithm algo, const ByteBuffer& hash,
-    const Signature& signature, const PublicKey& key)
+boost::optional<SomeHash> calculate_hash(CryptoProvider& crypto, HashAlgorithm algo, const byte_view_range& data)
 {
     switch (algo) {
         case HashAlgorithm::SHA256:
-            return verify_digest<Sha256Hash>(crypto, hash, signature, key);
+            return SomeHash { crypto.calculate_sha256_hash(data.data(), data.size()) };
         case HashAlgorithm::SHA384:
-            return verify_digest<Sha384Hash>(crypto, hash, signature, key);
+            return SomeHash { crypto.calculate_sha384_hash(data.data(), data.size()) };
         default:
-            return make_error_code(SecurityModuleError::UnsupportedHashAlgorithm);
+            return boost::none;
     }
+}
+
+boost::optional<SomeHash> calculate_hash(CryptoProvider& crypto, HashAlgorithm algo, const ByteBuffer& data)
+{
+    return calculate_hash(crypto, algo, create_byte_view(data));
+}
+
+expected<bool> verify_hash(CryptoProvider& crypto, const SomeHash& hash, const Signature& signature,
+    const PublicKey& key)
+{
+    return boost::apply_visitor(HashVerifier(crypto, signature, key), hash);
 }
 
 const Factory<CryptoProvider>& builtin_crypto_providers()

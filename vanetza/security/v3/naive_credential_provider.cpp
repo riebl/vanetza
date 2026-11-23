@@ -100,26 +100,6 @@ void add_message_issue_permissions(Certificate& certificate)
     certificate.add_cert_issue_permission(permissions);
 }
 
-// IEEE 1609.2 clause 5.3.1.2.2: self-signed certificates hash an empty signer input
-ByteBuffer calculate_self_signed_hash(CryptoProvider& crypto, const Certificate& certificate)
-{
-    const boost::optional<Certificate> canonical = certificate.canonicalize();
-    if (!canonical) {
-        return ByteBuffer {};
-    }
-    vanetza::asn1::asn1c_error error;
-    const ByteBuffer tbs = vanetza::asn1::encode_oer(
-        asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &canonical->content()->toBeSigned, error);
-    if (error) {
-        return ByteBuffer {};
-    }
-
-    ByteBuffer concatenated = calculate_hash(crypto, hash_algorithm, tbs);
-    const ByteBuffer signer = calculate_hash(crypto, hash_algorithm, ByteBuffer {});
-    concatenated.insert(concatenated.end(), signer.begin(), signer.end());
-    return calculate_hash(crypto, hash_algorithm, concatenated);
-}
-
 /**
  * Sign certificate by IEEE 1609.2 clause 5.3.1.2.2
  * \param issuer certificate of signer, nullptr for a self-signed certificate
@@ -128,15 +108,13 @@ ByteBuffer calculate_self_signed_hash(CryptoProvider& crypto, const Certificate&
 std::error_code sign(Certificate& certificate, const Certificate* issuer, const KeyReference& key,
     SecurityModule& module, CryptoProvider& crypto)
 {
-    const ByteBuffer hash = issuer ?
-        calculate_certificate_hash(crypto, hash_algorithm, certificate, *issuer) :
-        calculate_self_signed_hash(crypto, certificate);
-    if (hash.empty()) {
+    const boost::optional<SomeHash> hash = calculate_certificate_hash(crypto, hash_algorithm, certificate, issuer);
+    if (!hash) {
         // certificate failing its canonical encoding
         return std::make_error_code(std::errc::invalid_argument);
     }
 
-    const expected<Signature> signature = module.sign(hash, key);
+    const expected<Signature> signature = module.sign(octets(*hash), key);
     if (!signature) {
         return signature.error();
     }

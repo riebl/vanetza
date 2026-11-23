@@ -11,6 +11,7 @@
 #include <vanetza/security/security_module_error.hpp>
 #include <vanetza/security/sha.hpp>
 #include <vanetza/security/signature.hpp>
+#include <boost/optional/optional.hpp>
 #include <memory>
 #include <string>
 
@@ -71,22 +72,21 @@ public:
  * \param crypto provider calculating the hash
  * \param algo hash algorithm, i.e. SHA-256 or SHA-384
  * \param data hashed data
- * \return hash value, empty for an unsupported algorithm
+ * \return hash value, none for an unsupported algorithm
  */
-ByteBuffer calculate_hash(CryptoProvider& crypto, HashAlgorithm algo, const ByteBuffer& data);
+boost::optional<SomeHash> calculate_hash(CryptoProvider& crypto, HashAlgorithm algo, const byte_view_range& data);
+boost::optional<SomeHash> calculate_hash(CryptoProvider& crypto, HashAlgorithm algo, const ByteBuffer& data);
 
 /**
- * Verify signature of a hash calculated by a hash algorithm
+ * Verify signature of a hash
  * \param crypto provider verifying the signature
- * \param algo hash algorithm of hash, i.e. SHA-256 or SHA-384
  * \param hash hash value of signed data
  * \param signature signature of hash
  * \param key public key of signer
- * \return result like CryptoProvider::verify, error UnsupportedHashAlgorithm or InvalidHashLength
- *         for an unsupported algorithm or a hash of other length
+ * \return result like CryptoProvider::verify
  */
-expected<bool> verify_hash(CryptoProvider& crypto, HashAlgorithm algo, const ByteBuffer& hash,
-    const Signature& signature, const PublicKey& key);
+expected<bool> verify_hash(CryptoProvider& crypto, const SomeHash& hash, const Signature& signature,
+    const PublicKey& key);
 
 /**
  * \brief get factory containing builtin crypto provider implementations

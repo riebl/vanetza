@@ -3,6 +3,8 @@
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <boost/optional/optional.hpp>
+#include <algorithm>
+#include <array>
 #include <stdexcept>
 
 namespace vanetza
@@ -29,6 +31,24 @@ ByteBuffer combine_hashes(HashFn hash, const ByteBuffer& payload, const ByteBuff
     return ByteBuffer(message_hash.begin(), message_hash.end());
 }
 
+// Hash(Hash(data) || Hash(signer)) of fixed-size hashes
+boost::optional<SomeHash> combine_hashes(
+    CryptoProvider& crypto, HashAlgorithm algo, const byte_view_range& payload, const byte_view_range& signer)
+{
+    const boost::optional<SomeHash> data_hash = calculate_hash(crypto, algo, payload);
+    const boost::optional<SomeHash> signer_hash = calculate_hash(crypto, algo, signer);
+    if (!data_hash || !signer_hash) {
+        return boost::none;
+    }
+    const byte_view_range data_octets = octets(*data_hash);
+    const byte_view_range signer_octets = octets(*signer_hash);
+    std::array<std::uint8_t, 2 * Sha384Hash::length> concat_hash;
+    const std::size_t concat_length = data_octets.size() + signer_octets.size();
+    std::copy(signer_octets.begin(), signer_octets.end(),
+        std::copy(data_octets.begin(), data_octets.end(), concat_hash.data()));
+    return calculate_hash(crypto, algo, create_byte_view(concat_hash.data(), concat_length));
+}
+
 } // namespace
 
 ByteBuffer calculate_message_hash(Backend& backend, HashAlgorithm hash_algo, const ByteBuffer& payload, const CertificateView& signing_cert)
@@ -42,21 +62,23 @@ ByteBuffer calculate_message_hash(Backend& backend, HashAlgorithm hash_algo, con
     }, payload, *encoded_cert);
 }
 
-ByteBuffer calculate_message_hash(CryptoProvider& crypto, HashAlgorithm hash_algo, const ByteBuffer& payload,
-    const CertificateView& signing_cert)
+boost::optional<SomeHash> calculate_message_hash(CryptoProvider& crypto, HashAlgorithm hash_algo,
+    const ByteBuffer& payload, const CertificateView* signing_cert)
 {
-    const boost::optional<ByteBuffer> encoded_cert = signing_cert.encode_canonical();
-    if (!encoded_cert) {
-        return ByteBuffer {};
+    if (!signing_cert) {
+        // self-signed: empty signer input
+        return combine_hashes(crypto, hash_algo, create_byte_view(payload), byte_view_range {});
     }
-    // calculate_hash is empty for an unsupported algorithm, thus is the combined hash
-    return combine_hashes([&crypto, hash_algo](const ByteBuffer& data) {
-        return calculate_hash(crypto, hash_algo, data);
-    }, payload, *encoded_cert);
+
+    const boost::optional<ByteBuffer> encoded_cert = signing_cert->encode_canonical();
+    if (!encoded_cert) {
+        return boost::none;
+    }
+    return combine_hashes(crypto, hash_algo, create_byte_view(payload), create_byte_view(*encoded_cert));
 }
 
-ByteBuffer calculate_certificate_hash(CryptoProvider& crypto, HashAlgorithm hash_algo,
-    const CertificateView& subject, const CertificateView& issuer)
+boost::optional<SomeHash> calculate_certificate_hash(CryptoProvider& crypto, HashAlgorithm hash_algo,
+    const CertificateView& subject, const CertificateView* issuer)
 {
     const boost::optional<Certificate> canonical = subject.canonicalize();
     if (canonical) {
@@ -68,7 +90,7 @@ ByteBuffer calculate_certificate_hash(CryptoProvider& crypto, HashAlgorithm hash
         }
     }
 
-    return ByteBuffer {};
+    return boost::none;
 }
 
 HashAlgorithm specified_hash_algorithm(KeyType key_type)

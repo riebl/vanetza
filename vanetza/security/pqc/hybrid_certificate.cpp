@@ -10,6 +10,8 @@
 #include <vanetza/security/v3/asn1_conversions.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hash.hpp>
+#include <algorithm>
+#include <array>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -275,7 +277,7 @@ void clear_alternative_signature(Certificate& certificate)
     }
 }
 
-ByteBuffer calculate_certificate_hash(
+SomeHash calculate_certificate_hash(
     CryptoProvider& crypto, HashAlgorithm algorithm,
     const CertificateView& subject,
     const CertificateView* issuer, SignatureLayer layer)
@@ -286,14 +288,19 @@ ByteBuffer calculate_certificate_hash(
 
     const ByteBuffer data_input = canonical_tbs(subject, layer);
     const ByteBuffer signer_input = canonical_issuer(crypto, subject, issuer);
-    const ByteBuffer data_hash = calculate_hash(crypto, algorithm, data_input);
-    const ByteBuffer signer_hash = calculate_hash(crypto, algorithm, signer_input);
+    const boost::optional<SomeHash> data_hash = calculate_hash(crypto, algorithm, data_input);
+    const boost::optional<SomeHash> signer_hash = calculate_hash(crypto, algorithm, signer_input);
+    if (!data_hash || !signer_hash) {
+        throw std::invalid_argument("certificate hash algorithm is unsupported");
+    }
 
-    ByteBuffer concatenated;
-    concatenated.reserve(data_hash.size() + signer_hash.size());
-    concatenated.insert(concatenated.end(), data_hash.begin(), data_hash.end());
-    concatenated.insert(concatenated.end(), signer_hash.begin(), signer_hash.end());
-    return calculate_hash(crypto, algorithm, concatenated);
+    const byte_view_range data_octets = octets(*data_hash);
+    const byte_view_range signer_octets = octets(*signer_hash);
+    std::array<std::uint8_t, 2 * Sha384Hash::length> concatenated;
+    const std::size_t concatenated_length = data_octets.size() + signer_octets.size();
+    std::copy(signer_octets.begin(), signer_octets.end(),
+        std::copy(data_octets.begin(), data_octets.end(), concatenated.data()));
+    return *calculate_hash(crypto, algorithm, create_byte_view(concatenated.data(), concatenated_length));
 }
 
 void sign_primary_certificate(
@@ -312,13 +319,13 @@ void sign_primary_certificate(
     }
 
     const HashAlgorithm algorithm = v3::specified_hash_algorithm(public_key->type);
-    const ByteBuffer digest = calculate_certificate_hash(
+    const SomeHash digest = calculate_certificate_hash(
         crypto, algorithm, subject, issuer, SignatureLayer::Primary);
-    const auto signature = module.sign(digest, issuer_key);
+    const auto signature = module.sign(octets(digest), issuer_key);
     if (!signature) {
         throw std::runtime_error("ECC signing failed");
     }
-    if (!verify_hash(crypto, algorithm, digest, *signature, *public_key).value_or(false)) {
+    if (!verify_hash(crypto, digest, *signature, *public_key).value_or(false)) {
         throw std::invalid_argument(
             "ECC private key does not match the issuer certificate public key");
     }
@@ -339,9 +346,9 @@ bool verify_primary_certificate(
         }
 
         const HashAlgorithm algorithm = v3::specified_hash_algorithm(public_key->type);
-        const ByteBuffer digest = calculate_certificate_hash(
+        const SomeHash digest = calculate_certificate_hash(
             crypto, algorithm, subject, issuer, SignatureLayer::Primary);
-        return verify_hash(crypto, algorithm, digest, *signature, *public_key).value_or(false);
+        return verify_hash(crypto, digest, *signature, *public_key).value_or(false);
     } catch (const std::exception&) {
         return false;
     }
@@ -357,15 +364,15 @@ void sign_alternative_certificate(
         throw std::invalid_argument("issuer certificate has no FN-DSA-512 alternative key");
     }
 
-    const ByteBuffer digest = calculate_certificate_hash(
+    const SomeHash digest = calculate_certificate_hash(
         crypto, HashAlgorithm::SHA256, subject, issuer, SignatureLayer::Alternative);
-    const expected<Signature> signature = backend.sign(issuer_key, digest);
+    const expected<Signature> signature = backend.sign(issuer_key, octets(digest));
     if (!signature && signature.error() == SecurityModuleError::InvalidKeyReference) {
         throw std::invalid_argument("FN-DSA-512 key reference is unusable");
     } else if (!signature) {
         throw std::runtime_error("FN-DSA-512 signing failed");
     }
-    if (!backend.verify(*public_key, digest, *signature)) {
+    if (!backend.verify(*public_key, octets(digest), *signature)) {
         throw std::invalid_argument(
             "FN-DSA-512 private key does not match the issuer certificate public key");
     }
@@ -383,9 +390,9 @@ bool verify_alternative_certificate(
             return false;
         }
 
-        const ByteBuffer digest = calculate_certificate_hash(
+        const SomeHash digest = calculate_certificate_hash(
             crypto, HashAlgorithm::SHA256, subject, issuer, SignatureLayer::Alternative);
-        return backend.verify(*public_key, digest, *signature);
+        return backend.verify(*public_key, octets(digest), *signature);
     } catch (const std::exception&) {
         return false;
     }

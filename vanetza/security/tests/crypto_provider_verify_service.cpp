@@ -156,8 +156,9 @@ protected:
         }
         const ByteBuffer tbs = vanetza::asn1::encode_oer(
             asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &subject->toBeSigned);
-        const ByteBuffer digest = v3::calculate_message_hash(*crypto, algo, tbs, issuer);
-        const expected<Signature> signature = module->sign(digest, issuer_key);
+        const boost::optional<SomeHash> digest = v3::calculate_message_hash(*crypto, algo, tbs, &issuer);
+        ASSERT_TRUE(digest.has_value());
+        const expected<Signature> signature = module->sign(octets(*digest), issuer_key);
         ASSERT_TRUE(signature.has_value());
         set_signature(subject, *signature);
     }
@@ -171,9 +172,13 @@ protected:
         message.set_generation_time(0);
         message.set_payload(ByteBuffer { 0x01, 0x02, 0x03 });
         message.set_signer_identifier(signer);
-        const ByteBuffer digest =
-            v3::calculate_message_hash(*crypto, HashAlgorithm::SHA256, message.signing_payload(), signer);
-        const expected<Signature> signature = module->sign(digest, key);
+        const boost::optional<SomeHash> digest =
+            v3::calculate_message_hash(*crypto, HashAlgorithm::SHA256, message.signing_payload(), &signer);
+        EXPECT_TRUE(digest.has_value());
+        if (!digest.has_value()) {
+            return message;
+        }
+        const expected<Signature> signature = module->sign(octets(*digest), key);
         EXPECT_TRUE(signature.has_value());
         if (signature.has_value()) {
             message.set_signature(*signature);

@@ -265,9 +265,12 @@ TEST(HybridCertificate, certificate_hash_rejects_a_non_matching_issuer)
 TEST(HybridCertificate, primary_layer_hash_is_ieee_1609_2_certificate_hash)
 {
     Chain chain;
-    const ByteBuffer primary = pqc::calculate_certificate_hash(
+    const SomeHash primary = pqc::calculate_certificate_hash(
         *chain.crypto, HashAlgorithm::SHA256, chain.at, &chain.aa, pqc::SignatureLayer::Primary);
-    EXPECT_EQ(v3::calculate_certificate_hash(*chain.crypto, HashAlgorithm::SHA256, chain.at, chain.aa), primary);
+    const boost::optional<SomeHash> certificate_hash =
+        v3::calculate_certificate_hash(*chain.crypto, HashAlgorithm::SHA256, chain.at, &chain.aa);
+    ASSERT_TRUE(certificate_hash);
+    EXPECT_TRUE(*certificate_hash == primary);
 }
 
 TEST(HybridCertificate, primary_signature_by_unusable_issuer_key_is_rejected)

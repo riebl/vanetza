@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "serialization.hpp"
@@ -21,23 +22,6 @@ protected:
         ASSERT_TRUE(crypto) << GetParam() << " crypto provider is not built in";
     }
 
-    // verify by the overload of the digest's length
-    expected<bool> verify(const ByteBuffer& digest, const Signature& signature, const PublicKey& key)
-    {
-        Sha256Hash sha256;
-        Sha384Hash sha384;
-        if (digest.size() == sha256.octets.size()) {
-            std::copy(digest.begin(), digest.end(), sha256.octets.begin());
-            return crypto->verify(sha256, signature, key);
-        } else if (digest.size() == sha384.octets.size()) {
-            std::copy(digest.begin(), digest.end(), sha384.octets.begin());
-            return crypto->verify(sha384, signature, key);
-        } else {
-            ADD_FAILURE() << "digest of unexpected length " << digest.size();
-            return false;
-        }
-    }
-
     std::unique_ptr<CryptoProvider> crypto = create_crypto_provider(GetParam());
     const ByteBuffer plaintext { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99 };
     // AES-128 example key of FIPS 197 (Appendix A.1)
@@ -49,12 +33,25 @@ protected:
 namespace
 {
 
+// hash of hexadecimal digits, their number has to match the hash type
+template<typename Hash>
+Hash hash_from_hexstring(const char* hex)
+{
+    const ByteBuffer buffer = buffer_from_hexstring(hex);
+    if (buffer.size() != Hash::length) {
+        throw std::invalid_argument("hexadecimal digits do not match the hash length");
+    }
+    Hash hash;
+    std::copy(buffer.begin(), buffer.end(), hash.octets.begin());
+    return hash;
+}
+
 // ECDSA signature by OpenSSL of the SHA-256 or SHA-384 digest of "Vanetza ECDSA test vector"
 struct SignedDigest
 {
     const char* curve;
     KeyType type;
-    ByteBuffer digest;
+    SomeHash digest;
     ByteBuffer x;
     ByteBuffer y;
     ByteBuffer r;
@@ -65,25 +62,25 @@ const std::vector<SignedDigest>& signed_digests()
 {
     static const std::vector<SignedDigest> digests = {
         { "NIST P-256", KeyType::NistP256,
-            buffer_from_hexstring("ef393f3f3de3c074da89cc848c3ec7c8b59e0a294086b113ed71f0c1439209a6"),
+            hash_from_hexstring<Sha256Hash>("ef393f3f3de3c074da89cc848c3ec7c8b59e0a294086b113ed71f0c1439209a6"),
             buffer_from_hexstring("82750a96826bd2bb3bba44e5fa888d6367692b0937bc01b15cbd8ccb4ea915f0"),
             buffer_from_hexstring("4c5363e024173cc26b2e2a224257dd5753f117f9a3cbf36e69c2a01d0dec6780"),
             buffer_from_hexstring("361b4f8bd72f241f2c0fd9724b0724a89ea22f4087f4dad735dccfc172493abb"),
             buffer_from_hexstring("72a18baecf7b13c54d3dc1d4339e67704c3f5a9a34ff8f5517b21d5b997a224a") },
         { "NIST P-256 with 31-byte r", KeyType::NistP256,
-            buffer_from_hexstring("ef393f3f3de3c074da89cc848c3ec7c8b59e0a294086b113ed71f0c1439209a6"),
+            hash_from_hexstring<Sha256Hash>("ef393f3f3de3c074da89cc848c3ec7c8b59e0a294086b113ed71f0c1439209a6"),
             buffer_from_hexstring("82750a96826bd2bb3bba44e5fa888d6367692b0937bc01b15cbd8ccb4ea915f0"),
             buffer_from_hexstring("4c5363e024173cc26b2e2a224257dd5753f117f9a3cbf36e69c2a01d0dec6780"),
             buffer_from_hexstring("2d0e426e74810a5d446170762d5f0d019b4822523729b54fdfd4fc726acd29"),
             buffer_from_hexstring("f24ad500c32dcb0ee3c8a86646317793538d5d5a63c8eb688d5c5c8ecc85c6ff") },
         { "brainpoolP256r1", KeyType::BrainpoolP256r1,
-            buffer_from_hexstring("ef393f3f3de3c074da89cc848c3ec7c8b59e0a294086b113ed71f0c1439209a6"),
+            hash_from_hexstring<Sha256Hash>("ef393f3f3de3c074da89cc848c3ec7c8b59e0a294086b113ed71f0c1439209a6"),
             buffer_from_hexstring("92a34fbd72b4e475fe441bc222fbd59b499eef97cc0c4fa3329adb9c049f829d"),
             buffer_from_hexstring("61720184498f9f271c42a6e990f6e8abf58a7135a619094cf130507fe43161a5"),
             buffer_from_hexstring("2fea764cd9cbae8bafe329e07ab5a4cb9218fe4a486ea402f009d348e0bbeb28"),
             buffer_from_hexstring("7c906cbdcf9eb390ecd777cb0f2bffedc7298bf60d669b76e0865982d4c14bed") },
         { "brainpoolP384r1", KeyType::BrainpoolP384r1,
-            buffer_from_hexstring(
+            hash_from_hexstring<Sha384Hash>(
                 "62951471c7c674cc198f7ae25d19538de636d7a9b860dd5dc9e1fac61e793465b5a40e60ca8c8b90dcdf5d60b94590ab"),
             buffer_from_hexstring(
                 "57b66098aaf8ca7228df09efc7652766b2bad38c60967021da3d57f310e39cf055a2b0a356c1a5b0e1e12799bb3ada48"),
@@ -95,7 +92,7 @@ const std::vector<SignedDigest>& signed_digests()
                 "32f38cf178ec27e067959bad1849faa53ca94207e4b699f35d1c526f11d5143c309302ae3155303b1969034d2eca5b3a") },
         // ECDSA uses the leftmost bits of a digest longer than the curve order
         { "NIST P-256 with SHA-384 digest", KeyType::NistP256,
-            buffer_from_hexstring(
+            hash_from_hexstring<Sha384Hash>(
                 "62951471c7c674cc198f7ae25d19538de636d7a9b860dd5dc9e1fac61e793465b5a40e60ca8c8b90dcdf5d60b94590ab"),
             buffer_from_hexstring("854607496b0574f25294399c42c85fb7cb498417f06ca739c8f9d4a51a88249a"),
             buffer_from_hexstring("4367c1a82801c6eb454eaef985d8b1aeb482667ed43e7034d4efd31987be16df"),
@@ -140,7 +137,7 @@ TEST_P(CryptoProviderTest, signature_is_verified)
         for (KeyCompression compression : { KeyCompression::NoCompression, compressed_form(signed_digest) }) {
             SCOPED_TRACE(compression == KeyCompression::NoCompression ? "uncompressed key" : "compressed key");
             const PublicKey key = public_key(signed_digest, compression);
-            expected<bool> verified = verify(signed_digest.digest, signature(signed_digest), key);
+            expected<bool> verified = verify_hash(*crypto, signed_digest.digest, signature(signed_digest), key);
             ASSERT_TRUE(verified.has_value()) << verified.error().message();
             EXPECT_TRUE(*verified);
         }
@@ -151,10 +148,10 @@ TEST_P(CryptoProviderTest, signature_of_other_digest_is_false)
 {
     for (const SignedDigest& signed_digest : signed_digests()) {
         SCOPED_TRACE(signed_digest.curve);
-        ByteBuffer other_digest = signed_digest.digest;
-        other_digest.front() ^= 0x01;
+        SomeHash other_digest = signed_digest.digest;
+        boost::apply_visitor([](auto& hash) { hash.octets.front() ^= 0x01; }, other_digest);
         const PublicKey key = public_key(signed_digest, KeyCompression::NoCompression);
-        expected<bool> verified = verify(other_digest, signature(signed_digest), key);
+        expected<bool> verified = verify_hash(*crypto, other_digest, signature(signed_digest), key);
         ASSERT_TRUE(verified.has_value()) << verified.error().message();
         EXPECT_FALSE(*verified);
     }
@@ -184,7 +181,7 @@ TEST_P(CryptoProviderTest, unverifiable_signature_is_false)
     const PublicKey key = public_key(signed_digest, KeyCompression::NoCompression);
     for (const auto& candidate : unverifiable) {
         SCOPED_TRACE(candidate.defect);
-        expected<bool> verified = verify(signed_digest.digest, candidate.signature, key);
+        expected<bool> verified = verify_hash(*crypto, signed_digest.digest, candidate.signature, key);
         ASSERT_TRUE(verified.has_value()) << verified.error().message();
         EXPECT_FALSE(*verified);
     }
@@ -213,7 +210,7 @@ TEST_P(CryptoProviderTest, unusable_public_key_is_error)
 
     for (const auto& unusable : unusable_keys) {
         SCOPED_TRACE(unusable.defect);
-        expected<bool> verified = verify(signed_digest.digest, signature(signed_digest), unusable.key);
+        expected<bool> verified = verify_hash(*crypto, signed_digest.digest, signature(signed_digest), unusable.key);
         ASSERT_TRUE(verified.has_error());
         EXPECT_EQ(unusable.error, verified.error());
     }
@@ -223,53 +220,24 @@ TEST_P(CryptoProviderTest, calculate_hash_by_algorithm)
 {
     const ByteBuffer data { 'a', 'b', 'c' };
     // FIPS 180-2 Appendix B.1 and D.1
-    const ByteBuffer sha256 {
+    const Sha256Hash sha256 { {
         0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
-        0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad };
-    const ByteBuffer sha384 {
+        0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad } };
+    const Sha384Hash sha384 { {
         0xcb, 0x00, 0x75, 0x3f, 0x45, 0xa3, 0x5e, 0x8b, 0xb5, 0xa0, 0x3d, 0x69, 0x9a, 0xc6, 0x50, 0x07,
         0x27, 0x2c, 0x32, 0xab, 0x0e, 0xde, 0xd1, 0x63, 0x1a, 0x8b, 0x60, 0x5a, 0x43, 0xff, 0x5b, 0xed,
-        0x80, 0x86, 0x07, 0x2b, 0xa1, 0xe7, 0xcc, 0x23, 0x58, 0xba, 0xec, 0xa1, 0x34, 0xc8, 0x25, 0xa7 };
-    EXPECT_EQ(sha256, calculate_hash(*crypto, HashAlgorithm::SHA256, data));
-    EXPECT_EQ(sha384, calculate_hash(*crypto, HashAlgorithm::SHA384, data));
+        0x80, 0x86, 0x07, 0x2b, 0xa1, 0xe7, 0xcc, 0x23, 0x58, 0xba, 0xec, 0xa1, 0x34, 0xc8, 0x25, 0xa7 } };
+    const boost::optional<SomeHash> hash256 = calculate_hash(*crypto, HashAlgorithm::SHA256, data);
+    ASSERT_TRUE(hash256);
+    EXPECT_TRUE(SomeHash { sha256 } == *hash256);
+    const boost::optional<SomeHash> hash384 = calculate_hash(*crypto, HashAlgorithm::SHA384, data);
+    ASSERT_TRUE(hash384);
+    EXPECT_TRUE(SomeHash { sha384 } == *hash384);
 }
 
-TEST_P(CryptoProviderTest, calculate_hash_of_unsupported_algorithm_is_empty)
+TEST_P(CryptoProviderTest, calculate_hash_of_unsupported_algorithm_is_none)
 {
-    EXPECT_TRUE(calculate_hash(*crypto, HashAlgorithm::Unspecified, ByteBuffer { 'a', 'b', 'c' }).empty());
-}
-
-TEST_P(CryptoProviderTest, verify_hash_by_algorithm)
-{
-    for (const SignedDigest& signed_digest : signed_digests()) {
-        SCOPED_TRACE(signed_digest.curve);
-        const HashAlgorithm algorithm =
-            signed_digest.digest.size() == Sha256Hash::length ? HashAlgorithm::SHA256 : HashAlgorithm::SHA384;
-        const PublicKey key = public_key(signed_digest, KeyCompression::NoCompression);
-        expected<bool> verified = verify_hash(*crypto, algorithm, signed_digest.digest, signature(signed_digest), key);
-        ASSERT_TRUE(verified.has_value()) << verified.error().message();
-        EXPECT_TRUE(*verified);
-    }
-}
-
-TEST_P(CryptoProviderTest, verify_hash_of_other_algorithm_is_error)
-{
-    for (const SignedDigest& signed_digest : signed_digests()) {
-        SCOPED_TRACE(signed_digest.curve);
-        // the given hash is shorter or longer than one of the other algorithm
-        const HashAlgorithm other =
-            signed_digest.digest.size() == Sha256Hash::length ? HashAlgorithm::SHA384 : HashAlgorithm::SHA256;
-        const PublicKey key = public_key(signed_digest, KeyCompression::NoCompression);
-
-        expected<bool> mismatch = verify_hash(*crypto, other, signed_digest.digest, signature(signed_digest), key);
-        ASSERT_TRUE(mismatch.has_error());
-        EXPECT_EQ(SecurityModuleError::InvalidHashLength, mismatch.error());
-
-        expected<bool> unsupported = verify_hash(*crypto, HashAlgorithm::Unspecified, signed_digest.digest,
-            signature(signed_digest), key);
-        ASSERT_TRUE(unsupported.has_error());
-        EXPECT_EQ(SecurityModuleError::UnsupportedHashAlgorithm, unsupported.error());
-    }
+    EXPECT_FALSE(calculate_hash(*crypto, HashAlgorithm::Unspecified, ByteBuffer { 'a', 'b', 'c' }));
 }
 
 TEST_P(CryptoProviderTest, mac_vector1)

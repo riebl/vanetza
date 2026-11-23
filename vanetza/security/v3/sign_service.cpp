@@ -75,12 +75,12 @@ SignConfirm SecurityModuleSignService::sign(SignRequest&& request)
         return SignConfirm::failure(SignConfirmError::Encoding_Failure);
     }
 
-    const ByteBuffer digest = calculate_message_hash(m_crypto, hash_algo, payload, signing_cert);
-    if (digest.empty()) {
+    const boost::optional<SomeHash> digest = calculate_message_hash(m_crypto, hash_algo, payload, &signing_cert);
+    if (!digest) {
         // signer certificate without encodable canonical form
         return SignConfirm::failure(SignConfirmError::Encoding_Failure);
     }
-    expected<Signature> signature = m_module.sign(digest, credential->key);
+    expected<Signature> signature = m_module.sign(octets(*digest), credential->key);
     if (!signature) {
         return SignConfirm::failure(SignConfirmError::Unspecified);
     }
