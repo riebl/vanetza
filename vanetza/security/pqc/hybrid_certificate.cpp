@@ -4,10 +4,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(PublicVerificationKey.h)
 #include VANETZA_ASN1_SECURITY_HEADER(Signature.h)
 #include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCertificate.h)
-#include <vanetza/security/backend.hpp>
-#include <vanetza/security/backend_crypto_provider.hpp>
 #include <vanetza/security/crypto_provider.hpp>
-#include <vanetza/security/private_key.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/security_module_error.hpp>
 #include <vanetza/security/v3/asn1_conversions.hpp>
@@ -300,29 +297,6 @@ ByteBuffer calculate_certificate_hash(
 }
 
 void sign_primary_certificate(
-    Certificate& subject, const CertificateView* issuer,
-    ::vanetza::security::Backend& backend,
-    const ::vanetza::security::PrivateKey& issuer_key)
-{
-    const CertificateView& signer = signing_certificate(subject, issuer);
-    const auto public_key = v3::get_public_key(*copy_certificate_or_throw(signer).content());
-    if (!public_key || public_key->type != issuer_key.type) {
-        throw std::invalid_argument("ECC private key does not match the issuer certificate key type");
-    }
-
-    const HashAlgorithm algorithm = v3::specified_hash_algorithm(issuer_key.type);
-    BackendCryptoProvider crypto { backend };
-    const ByteBuffer digest = calculate_certificate_hash(
-        crypto, algorithm, subject, issuer, SignatureLayer::Primary);
-    const auto signature = backend.sign_digest(issuer_key, digest);
-    if (!backend.verify_digest(*public_key, digest, signature)) {
-        throw std::invalid_argument(
-            "ECC private key does not match the issuer certificate public key");
-    }
-    set_primary_signature(subject, signature);
-}
-
-void sign_primary_certificate(
     Certificate& subject, const CertificateView* issuer, CryptoProvider& crypto, SecurityModule& module,
     const KeyReference& issuer_key)
 {
@@ -371,28 +345,6 @@ bool verify_primary_certificate(
     } catch (const std::exception&) {
         return false;
     }
-}
-
-void sign_alternative_certificate(
-    Certificate& subject, const CertificateView* issuer,
-    ::vanetza::security::Backend& hash_backend, Backend& backend,
-    const PrivateKey& issuer_key)
-{
-    const CertificateView& signer = signing_certificate(subject, issuer);
-    const auto public_key = get_alternative_public_key(signer);
-    if (!public_key) {
-        throw std::invalid_argument("issuer certificate has no FN-DSA-512 alternative key");
-    }
-
-    BackendCryptoProvider crypto { hash_backend };
-    const ByteBuffer digest = calculate_certificate_hash(
-        crypto, HashAlgorithm::SHA256, subject, issuer, SignatureLayer::Alternative);
-    const auto signature = backend.sign(issuer_key, digest);
-    if (!backend.verify(*public_key, digest, signature)) {
-        throw std::invalid_argument(
-            "FN-DSA-512 private key does not match the issuer certificate public key");
-    }
-    set_alternative_signature(subject, signature);
 }
 
 void sign_alternative_certificate(

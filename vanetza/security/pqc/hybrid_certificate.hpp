@@ -11,10 +11,8 @@ namespace vanetza
 namespace security
 {
 
-class Backend;
 class CryptoProvider;
 class SecurityModule;
-struct PrivateKey;
 
 namespace v3
 {
@@ -69,28 +67,11 @@ void sign_primary_certificate(
 bool verify_primary_certificate(
     const v3::CertificateView&, const v3::CertificateView* issuer, CryptoProvider&);
 
-/**
- * \deprecated exposes private key, use sign_primary_certificate(v3::Certificate&, const v3::CertificateView*,
- * CryptoProvider&, SecurityModule&, const KeyReference&)
- */
-void sign_primary_certificate(
-    v3::Certificate&, const v3::CertificateView* issuer,
-    ::vanetza::security::Backend&, const ::vanetza::security::PrivateKey& issuer_key);
-
 /** Sign or verify the inner FN-DSA-512 certificate signature. */
 void sign_alternative_certificate(
     v3::Certificate&, const v3::CertificateView* issuer, CryptoProvider&, Backend&, const KeyReference& issuer_key);
 bool verify_alternative_certificate(
     const v3::CertificateView&, const v3::CertificateView* issuer, CryptoProvider&, Backend&);
-
-/**
- * \deprecated exposes private key, use sign_alternative_certificate(v3::Certificate&, const v3::CertificateView*,
- * CryptoProvider&, Backend&, const KeyReference&)
- */
-void sign_alternative_certificate(
-    v3::Certificate&, const v3::CertificateView* issuer,
-    ::vanetza::security::Backend& hash_backend, Backend&,
-    const PrivateKey& issuer_key);
 
 } // namespace pqc
 } // namespace security
