@@ -1,5 +1,4 @@
 #include <vanetza/pki/credential_filesystem_storage.hpp>
-#include <vanetza/pki/keys.hpp>
 #include <vanetza/pki/tests/unique_test_directory.hpp>
 #include <vanetza/security/credential_storage.hpp>
 #include <vanetza/security/persistence/error.hpp>

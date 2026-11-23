@@ -5,6 +5,7 @@
 #include "security_module.hpp"
 #include "signed_builder.hpp"
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/security/v3/public_key.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <algorithm>
 #include <stdexcept>
@@ -60,7 +61,7 @@ void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymme
     switch (key.public_key.type) {
         case KeyType::NistP256:
             enckey.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesNistP256;
-            if (!fill_curve_point(key.public_key, enckey.choice.eciesNistP256.v)) {
+            if (!security::v3::assign(enckey.choice.eciesNistP256.v, key.public_key)) {
                 throw std::runtime_error("malformed ephemeral public key");
             }
             copy(key.authentication_tag.octets, enckey.choice.eciesNistP256.t);
@@ -68,7 +69,7 @@ void EncryptedData::append_recipient_info(asn1c_type& dest, const EncryptedSymme
             break;
         case KeyType::BrainpoolP256r1:
             enckey.present = Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1;
-            if (!fill_curve_point(key.public_key, enckey.choice.eciesBrainpoolP256r1.v)) {
+            if (!security::v3::assign(enckey.choice.eciesBrainpoolP256r1.v, key.public_key)) {
                 throw std::runtime_error("malformed ephemeral public key");
             }
             copy(key.authentication_tag.octets, enckey.choice.eciesBrainpoolP256r1.t);

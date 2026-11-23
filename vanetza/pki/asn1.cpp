@@ -3,7 +3,6 @@
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include <vanetza/asn1/support/OCTET_STRING.h>
 #include <vanetza/pki/error.hpp>
-#include <vanetza/pki/keys.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/sha.hpp>
 #include <algorithm>
@@ -170,42 +169,6 @@ bool copy_left_padded(const ByteBuffer& src, OCTET_STRING_t& dst, std::size_t le
         }
     }
     return true;
-}
-
-bool fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP256CurvePoint_t& point)
-{
-    switch (key.compression) {
-        case KeyCompression::NoCompression:
-            point.present = Vanetza_Security2_EccP256CurvePoint_PR_uncompressedP256;
-            return copy_left_padded(key.x, point.choice.uncompressedP256.x, 32) &&
-                   copy_left_padded(key.y, point.choice.uncompressedP256.y, 32);
-        case KeyCompression::Y0:
-            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
-            return copy_left_padded(key.x, point.choice.compressed_y_0, 32);
-        case KeyCompression::Y1:
-            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
-            return copy_left_padded(key.x, point.choice.compressed_y_1, 32);
-        default:
-            return false;
-    }
-}
-
-bool fill_curve_point(const PublicKey& key, Vanetza_Security2_EccP384CurvePoint_t& point)
-{
-    switch (key.compression) {
-        case KeyCompression::NoCompression:
-            point.present = Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384;
-            return copy_left_padded(key.x, point.choice.uncompressedP384.x, 48) &&
-                   copy_left_padded(key.y, point.choice.uncompressedP384.y, 48);
-        case KeyCompression::Y0:
-            point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0;
-            return copy_left_padded(key.x, point.choice.compressed_y_0, 48);
-        case KeyCompression::Y1:
-            point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1;
-            return copy_left_padded(key.x, point.choice.compressed_y_1, 48);
-        default:
-            return false;
-    }
 }
 
 boost::optional<Vanetza_Security2_HashAlgorithm_t> convert(HashAlgorithm from)

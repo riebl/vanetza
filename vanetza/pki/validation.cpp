@@ -3,12 +3,12 @@
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
 #include <vanetza/asn1/typed_codec.hpp>
 #include <vanetza/pki/asn1.hpp>
-#include <vanetza/pki/keys.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/v3/asn1_types.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <algorithm>
 
 namespace vanetza
@@ -59,7 +59,8 @@ bool validate(CryptoProvider& crypto, const Vanetza_Security2_SignedData_t& data
 
     const CertificateView signer { &cert };
     const boost::optional<SomeHash> digest = calculate_message_hash(crypto, data, &signer);
-    return digest && is_verified(security::verify_hash(crypto, *digest, make_signature(data.signature), *public_key));
+    const boost::optional<Signature> signature = security::v3::from_asn1(data.signature);
+    return digest && signature && is_verified(security::verify_hash(crypto, *digest, *signature, *public_key));
 }
 
 const Vanetza_Security2_SignedData_t* get_signed_data(const Vanetza_Security2_EtsiTs103097Data_t& data)

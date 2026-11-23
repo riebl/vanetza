@@ -5,9 +5,9 @@
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Certificate.h)
 #include <vanetza/common/clock.hpp>
 #include <vanetza/pki/asn1.hpp>
-#include <vanetza/pki/keys.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/public_key.hpp>
 #include <gtest/gtest.h>
 #include <chrono>
 #include <cstdlib>
@@ -43,11 +43,11 @@ inline security::v3::Certificate build_stub_certificate(const security::PublicKe
     tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
     tbs.validityPeriod.duration.choice.hours = validity.count();
     tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
-    EXPECT_TRUE(set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, verify_key));
+    EXPECT_TRUE(security::v3::assign(tbs.verifyKeyIndicator.choice.verificationKey, verify_key));
 
     if (encryption_key) {
         tbs.encryptionKey = asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
-        EXPECT_TRUE(set_encryption_key(*tbs.encryptionKey, *encryption_key));
+        EXPECT_TRUE(security::v3::assign(*tbs.encryptionKey, *encryption_key));
     }
 
     security::v3::Certificate result;

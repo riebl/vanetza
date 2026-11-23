@@ -10,6 +10,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/signed_data.hpp>
+#include <vanetza/security/v3/public_key.hpp>
 #include <stdexcept>
 
 namespace vanetza
@@ -39,7 +40,7 @@ public:
 
     void set_verification_key(const PublicKey& pubkey)
     {
-        if (!pki::set_verification_key(m_struct->publicKeys.verificationKey, pubkey)) {
+        if (!security::v3::assign(m_struct->publicKeys.verificationKey, pubkey)) {
             throw std::invalid_argument("unsupported or malformed verification key");
         }
     }

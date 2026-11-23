@@ -1,4 +1,3 @@
-#include <vanetza/pki/keys.hpp>
 #include <vanetza/pki/station_config_filesystem.hpp>
 #include <vanetza/pki/tests/unique_test_directory.hpp>
 #include <vanetza/security/key_type.hpp>

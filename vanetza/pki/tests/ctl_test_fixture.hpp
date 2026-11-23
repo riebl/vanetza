@@ -12,9 +12,9 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
-#include <vanetza/pki/keys.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
+#include <vanetza/security/v3/public_key.hpp>
 #include <gtest/gtest.h>
 #include <array>
 #include <cstdint>
@@ -174,7 +174,7 @@ private:
         tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
         tbs.validityPeriod.duration.choice.hours = 24;
         tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
-        EXPECT_TRUE(set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, key));
+        EXPECT_TRUE(security::v3::assign(tbs.verifyKeyIndicator.choice.verificationKey, key));
     }
 
     security::HashedId8 m_issuer;
@@ -304,7 +304,7 @@ private:
         tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
         tbs.validityPeriod.duration.choice.hours = 24;
         tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
-        EXPECT_TRUE(set_verification_key(tbs.verifyKeyIndicator.choice.verificationKey, key));
+        EXPECT_TRUE(security::v3::assign(tbs.verifyKeyIndicator.choice.verificationKey, key));
     }
 
     security::HashedId8 m_issuer;

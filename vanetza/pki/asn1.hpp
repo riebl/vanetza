@@ -9,7 +9,6 @@
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data-Signed.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/expected.hpp>
-#include <vanetza/pki/keys.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/sha.hpp>
 #include <vanetza/security/v3/certificate.hpp>
@@ -119,10 +118,6 @@ private:
     {
     }
 };
-
-// false for an unknown key compression or coordinates exceeding the curve point's length
-bool fill_curve_point(const security::PublicKey&, Vanetza_Security2_EccP256CurvePoint_t&);
-bool fill_curve_point(const security::PublicKey&, Vanetza_Security2_EccP384CurvePoint_t&);
 
 // copies into OCTET_STRING
 void copy(const OCTET_STRING_t& src, ByteBuffer& dst);

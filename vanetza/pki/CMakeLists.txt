@@ -3,7 +3,7 @@ set(CXX_SOURCES
     certificate_revocation_list.cpp
     certificate_trust_list.cpp
     error.cpp
-    keys.cpp
+   
     signed_data.cpp
     validation.cpp
 )

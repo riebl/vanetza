@@ -11,6 +11,7 @@
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <gtest/gtest.h>
 #include <cstring>
 #include <memory>
@@ -19,6 +20,8 @@ namespace vanetza
 {
 namespace pki
 {
+
+using security::v3::from_asn1;
 
 class SignedBuilderTest : public ::testing::Test
 {
@@ -66,7 +69,7 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
     // signature verifies against ec_cert's verification key
     const security::SomeHash digest = calculate_message_hash(*m_crypto, *sd, &ec_cert).value();
     EXPECT_TRUE(security::verify_hash(
-        *m_crypto, digest, make_signature(sd->signature), m_security->public_key(ec_key).value()).value());
+        *m_crypto, digest, from_asn1(sd->signature).value(), m_security->public_key(ec_key).value()).value());
 }
 
 // IEEE 1609.2 clause 6.4.3: signer is hashed in canonical form, i.e. with compressed verification key

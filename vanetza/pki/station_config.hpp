@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vanetza/pki/keys.hpp>
+#include <vanetza/security/public_key.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
 #include <boost/optional/optional.hpp>
 #include <system_error>
