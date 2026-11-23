@@ -1,6 +1,7 @@
 include(UseGTest)
 # persistence headers require file system support of C++17
-configure_gtest_directory(LINK_LIBRARIES security security_test COMPILE_FEATURES cxx_std_17)
+configure_gtest_directory(LINK_LIBRARIES security security_test COMPILE_FEATURES cxx_std_17
+    COMPILE_DEFINITIONS WORK_DIR="${CMAKE_CURRENT_BINARY_DIR}")
 add_gtest(PersistenceCertificate certificate.cpp)
 add_gtest(PersistenceError error.cpp)
 add_gtest(PersistenceFile file.cpp)

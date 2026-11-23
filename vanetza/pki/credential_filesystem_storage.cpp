@@ -94,7 +94,7 @@ std::error_code CredentialFilesystemStorage::discard(const PublicKey& key)
 
 std::error_code CredentialFilesystemStorage::visit(Visitor& visitor) const
 {
-    return visit_files(m_root, ".pem", [&visitor](const std::filesystem::path& path) -> std::error_code {
+    return security::persistence::visit_files(m_root, ".pem", [&visitor](const std::filesystem::path& path) -> std::error_code {
         if (!is_valid_canonical_hex_stem(path.stem().string())) {
             return {};
         }

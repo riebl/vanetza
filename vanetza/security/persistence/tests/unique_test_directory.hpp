@@ -1,5 +1,4 @@
-#ifndef PKI_TESTS_UNIQUE_TEST_DIRECTORY_HPP
-#define PKI_TESTS_UNIQUE_TEST_DIRECTORY_HPP
+#pragma once
 
 #include <filesystem>
 #include <random>
@@ -13,7 +12,9 @@
 
 namespace vanetza
 {
-namespace pki
+namespace security
+{
+namespace persistence
 {
 
 /**
@@ -39,7 +40,7 @@ inline std::filesystem::path create_unique_test_directory(const std::string& pre
     throw std::runtime_error("failed to create unique test directory below " + base.string());
 }
 
-} // namespace pki
+} // namespace persistence
+} // namespace security
 } // namespace vanetza
 
-#endif /* PKI_TESTS_UNIQUE_TEST_DIRECTORY_HPP */

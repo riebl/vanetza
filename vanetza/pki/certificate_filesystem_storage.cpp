@@ -62,7 +62,7 @@ std::filesystem::path CertificateFilesystemStorage::filename(const HashedId8& id
 
 std::error_code CertificateFilesystemStorage::visit(Visitor& visitor) const
 {
-    return visit_files(m_root, m_extension, [&visitor](const std::filesystem::path& path) {
+    return security::persistence::visit_files(m_root, m_extension, [&visitor](const std::filesystem::path& path) {
         const boost::optional<HashedId8> id = HashedId8::from_hexstring(path.stem().string());
         return !id || visitor.visit(*id);
     });

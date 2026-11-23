@@ -1,6 +1,6 @@
 #include <vanetza/pki/station_config_filesystem.hpp>
-#include <vanetza/pki/tests/unique_test_directory.hpp>
 #include <vanetza/security/key_type.hpp>
+#include <vanetza/security/persistence/tests/unique_test_directory.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <gtest/gtest.h>
@@ -15,7 +15,7 @@ class StationConfigurationFilesystemTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        root = create_unique_test_directory("pki_unit_test_station_config");
+        root = vanetza::security::persistence::create_unique_test_directory("pki_unit_test_station_config");
     }
 
     void TearDown() override

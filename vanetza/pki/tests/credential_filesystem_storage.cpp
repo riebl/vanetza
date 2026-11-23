@@ -1,8 +1,8 @@
 #include <vanetza/pki/credential_filesystem_storage.hpp>
-#include <vanetza/pki/tests/unique_test_directory.hpp>
 #include <vanetza/security/credential_storage.hpp>
 #include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/private_key.hpp>
+#include <vanetza/security/persistence/tests/unique_test_directory.hpp>
 #include <vanetza/security/security_module_error.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <gtest/gtest.h>
@@ -57,7 +57,7 @@ class CredentialFilesystemStorageTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        root = create_unique_test_directory("pki_unit_test_credentials");
+        root = vanetza::security::persistence::create_unique_test_directory("pki_unit_test_credentials");
     }
 
     void TearDown() override

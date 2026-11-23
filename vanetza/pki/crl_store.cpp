@@ -25,7 +25,7 @@ expected<CrlFilesystemStore> CrlFilesystemStore::open(std::shared_ptr<CryptoProv
     }
 
     CrlFilesystemStore store(std::move(crypto), root);
-    error = visit_files(root, ".crl", [&store](const std::filesystem::path& path) -> std::error_code {
+    error = security::persistence::visit_files(root, ".crl", [&store](const std::filesystem::path& path) -> std::error_code {
         const expected<ByteBuffer> buf = security::persistence::read_file(path);
         if (!buf) {
             return buf.error();

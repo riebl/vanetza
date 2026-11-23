@@ -1,7 +1,7 @@
 #include <vanetza/pki/certificate_revocation_list.hpp>
 #include <vanetza/pki/crl_store.hpp>
 #include <vanetza/pki/tests/crl_test_fixture.hpp>
-#include <vanetza/pki/tests/unique_test_directory.hpp>
+#include <vanetza/security/persistence/tests/unique_test_directory.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <gtest/gtest.h>
 #include <fstream>
@@ -23,7 +23,7 @@ protected:
 
     void SetUp() override
     {
-        m_root = create_unique_test_directory("pki_unit_test_crl_store");
+        m_root = security::persistence::create_unique_test_directory("pki_unit_test_crl_store");
     }
 
     void TearDown() override

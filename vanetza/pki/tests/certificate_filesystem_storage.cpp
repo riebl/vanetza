@@ -1,7 +1,7 @@
 #include <vanetza/pki/certificate_filesystem_storage.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
-#include <vanetza/pki/tests/unique_test_directory.hpp>
+#include <vanetza/security/persistence/tests/unique_test_directory.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -39,7 +39,7 @@ class CertificateFilesystemStorageTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        root = create_unique_test_directory("pki_unit_test_certificates");
+        root = security::persistence::create_unique_test_directory("pki_unit_test_certificates");
     }
 
     void TearDown() override

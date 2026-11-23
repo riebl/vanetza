@@ -5,8 +5,8 @@
 #include <vanetza/pki/certificate_filesystem_storage.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/pki/tests/stub_station_configuration.hpp>
-#include <vanetza/pki/tests/unique_test_directory.hpp>
 #include <vanetza/security/memory_credential_storage.hpp>
+#include <vanetza/security/persistence/tests/unique_test_directory.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
@@ -56,7 +56,7 @@ class PruneTestFixture : public ::testing::Test
 protected:
     void SetUp() override
     {
-        root = create_unique_test_directory("pki_unit_test_prune");
+        root = security::persistence::create_unique_test_directory("pki_unit_test_prune");
 
         cfg.security = security::create_test_security_module();
         cfg.crypto = security::create_test_crypto_provider();
