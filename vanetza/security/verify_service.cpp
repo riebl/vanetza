@@ -111,18 +111,18 @@ VerifyConfirm DummyVerifyService::verify(const VerifyRequest& request)
 
         void operator()(const v3::SecuredMessage& msg)
         {
-            auto signer = msg.signer_identifier();
-            m_confirm.certificate_id = v3::get_certificate_id(m_service.m_crypto, signer);
+            const boost::optional<v3::SignerIdentifier> signer = msg.signer_identifier();
+            m_confirm.certificate_id = signer ? v3::get_certificate_id(m_service.m_crypto, *signer) : boost::none;
 
             if (m_confirm.certificate_id) {
                 if (m_service.m_v3_cert_cache) {
-                    if (auto cert = v3::get_certificate(signer)) {
+                    if (auto cert = v3::get_certificate(*signer)) {
                         m_service.m_v3_cert_cache->store(v3::Certificate { *cert });
                         m_confirm.permissions = v3::get_app_permissions(*cert, m_confirm.its_aid);
                     } else if (auto cert = m_service.m_v3_cert_cache->lookup(*m_confirm.certificate_id)) {
                         m_confirm.permissions = v3::get_app_permissions(*cert->content(), m_confirm.its_aid);
                     }
-                } else if (auto cert = v3::get_certificate(signer)) {
+                } else if (auto cert = v3::get_certificate(*signer)) {
                     m_confirm.permissions = v3::get_app_permissions(*cert, m_confirm.its_aid);
                 }
             }

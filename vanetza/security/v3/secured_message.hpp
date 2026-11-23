@@ -13,6 +13,7 @@
 #include <vanetza/security/signature.hpp>
 #include <vanetza/security/v3/asn1_types.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/signer_identifier.hpp>
 
 #include <boost/optional/optional_fwd.hpp>
 #include <boost/variant/variant_fwd.hpp>
@@ -34,7 +35,7 @@ namespace v3
 struct SecuredMessage : public asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>
 {
     using Time64 = std::uint64_t;
-    using SignerIdentifier = boost::variant<const asn1::HashedId8*, const asn1::Certificate*>;
+    using SignerIdentifier = v3::SignerIdentifier;
 
     SecuredMessage();
     static SecuredMessage with_signed_data();
@@ -61,7 +62,8 @@ struct SecuredMessage : public asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>
     bool is_encrypted() const;
     boost::optional<Time64> generation_time() const;
     boost::optional<Signature> signature() const;
-    SignerIdentifier signer_identifier() const;
+    // signer of signed data, none for other content or a non-conforming signer identifier
+    boost::optional<SignerIdentifier> signer_identifier() const;
     ByteBuffer signing_payload() const;
 
     /**

@@ -393,7 +393,7 @@ TEST_F(CryptoProviderVerifyServiceTest, issuer_without_verification_key_is_confi
 TEST_F(CryptoProviderVerifyServiceTest, unsupported_issuer_identifier_is_incompatible)
 {
     v3::SecuredMessage message = sign_message(ticket, ticket_key);
-    const auto included = boost::get<const v3::asn1::Certificate*>(message.signer_identifier());
+    const auto included = boost::get<const v3::asn1::Certificate*>(message.signer_identifier().value());
     auto& issuer = const_cast<v3::asn1::Certificate*>(included)->issuer;
     vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &issuer);
     issuer.present = Vanetza_Security2_IssuerIdentifier_PR_NOTHING;
@@ -413,7 +413,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unencodable_message_is_incompatible)
 TEST_F(CryptoProviderVerifyServiceTest, unencodable_ticket_is_incompatible)
 {
     v3::SecuredMessage message = sign_message(ticket, ticket_key);
-    const auto included = boost::get<const v3::asn1::Certificate*>(message.signer_identifier());
+    const auto included = boost::get<const v3::asn1::Certificate*>(message.signer_identifier().value());
     auto& craca_id = const_cast<v3::asn1::Certificate*>(included)->toBeSigned.cracaId;
     // HashedId3 has exactly three octets
     vanetza::asn1::assign(craca_id, ByteBuffer { 0x01, 0x02 });
@@ -438,7 +438,7 @@ TEST_F(CryptoProviderVerifyServiceTest, cam_of_unknown_station_puts_certificate_
 
     v3::SecuredMessage next_cam = v3::SecuredMessage::with_signed_data();
     policy.prepare_header(cam, own_ticket, next_cam);
-    EXPECT_TRUE(v3::contains_certificate(next_cam.signer_identifier()));
+    EXPECT_TRUE(v3::contains_certificate(next_cam.signer_identifier().value()));
 }
 
 TEST_F(CryptoProviderVerifyServiceTest, v2_requested_own_certificate_is_signer_of_next_cam)

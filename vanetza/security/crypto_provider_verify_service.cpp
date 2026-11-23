@@ -62,13 +62,6 @@ namespace v3
 namespace
 {
 
-// certificate included as signer identifier, nullptr for a digest
-const asn1::Certificate* included_certificate(const SecuredMessage::SignerIdentifier& signer)
-{
-    const asn1::Certificate* const* certificate = boost::get<const asn1::Certificate*>(&signer);
-    return certificate ? *certificate : nullptr;
-}
-
 // checks issuer's signature of a ticket (IEEE 1609.2 clause 5.3.1), false if confirm reports its rejection
 bool check_issuer_signature(
     CryptoProvider& crypto, const asn1::Certificate& ticket, const Certificate& issuer, VerifyConfirm& confirm)
@@ -554,10 +547,11 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
         return confirm;
     }
 
-    auto signer_identifier = msg.signer_identifier();
+    // a non-conforming signer identifier leaves the signer unknown
+    const boost::optional<SignerIdentifier> signer_identifier = msg.signer_identifier();
 
     // track "known" stations
-    auto maybe_digest = get_certificate_id(m_crypto, signer_identifier);
+    auto maybe_digest = signer_identifier ? get_certificate_id(m_crypto, *signer_identifier) : boost::none;
     if (m_context_v3.m_cert_cache && maybe_digest) {
         bool was_unknown_station = m_context_v3.m_cert_cache->announce(*maybe_digest);
         if (was_unknown_station && msg.its_aid() == aid::CA && m_context_v3.m_sign_policy) {
@@ -573,7 +567,8 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
     // tickets of the cache are verified, thus a ticket included again is taken from the cache
     const Certificate* cached =
         m_context_v3.m_cert_cache && maybe_digest ? m_context_v3.m_cert_cache->lookup(*maybe_digest) : nullptr;
-    const asn1::Certificate* certificate = cached ? cached->content() : included_certificate(signer_identifier);
+    const asn1::Certificate* certificate = cached ? cached->content() :
+        signer_identifier ? get_certificate(*signer_identifier) : nullptr;
     if (!certificate) {
         if (msg.its_aid() == aid::CA && m_context_v3.m_sign_policy && maybe_digest) {
             // for received CAMs (having digest as signer identifier) with unknown AT we request the full AT certificate
@@ -638,7 +633,7 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
         }
 
         // update certificate cache with received certificate
-        if (contains_certificate(signer_identifier)) {
+        if (signer_identifier && contains_certificate(*signer_identifier)) {
             m_context_v3.m_cert_cache->store(Certificate { *certificate });
         }
     }

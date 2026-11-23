@@ -121,12 +121,14 @@ uint8_t SecuredMessage::protocol_version() const
 
 boost::optional<HashedId8> SecuredMessage::certificate_id(CryptoProvider& crypto) const
 {
-    return get_certificate_id(crypto, signer_identifier());
+    const boost::optional<SignerIdentifier> signer = signer_identifier();
+    return signer ? get_certificate_id(crypto, *signer) : boost::none;
 }
 
 boost::optional<HashedId8> SecuredMessage::certificate_id() const
 {
-    return get_certificate_id(signer_identifier());
+    const boost::optional<SignerIdentifier> signer = signer_identifier();
+    return signer ? get_certificate_id(*signer) : boost::none;
 }
 
 ItsAid SecuredMessage::its_aid() const
@@ -527,24 +529,10 @@ boost::optional<Signature> SecuredMessage::signature() const
     return signed_data ? from_asn1(signed_data->signature) : boost::none;
 }
 
-SecuredMessage::SignerIdentifier SecuredMessage::signer_identifier() const
+boost::optional<SecuredMessage::SignerIdentifier> SecuredMessage::signer_identifier() const
 {
     const asn1::SignedData* signed_data = get_signed_data(m_struct);
-    if (signed_data) {
-        if (signed_data->signer.present == Vanetza_Security2_SignerIdentifier_PR_digest) {
-            const asn1::HashedId8* digest = &signed_data->signer.choice.digest;
-            return digest;
-        } else if (signed_data->signer.present == Vanetza_Security2_SignerIdentifier_PR_certificate) {
-            const asn1::SequenceOfCertificate& certificates = signed_data->signer.choice.certificate;
-            // TS 103 097 v1.3.1 contraints this to exactly one certificate in clause 5.2
-            if (certificates.list.count == 1) {
-                const asn1::Certificate* cert = certificates.list.array[0];
-                return cert;
-            }
-        }
-    }
-
-    return static_cast<asn1::HashedId8*>(nullptr);
+    return signed_data ? v3::signer_identifier(*signed_data) : boost::none;
 }
 
 ByteBuffer SecuredMessage::signing_payload() const
@@ -655,16 +643,18 @@ boost::optional<HashedId8> certificate_id(CryptoProvider* crypto, const SecuredM
         {
         }
 
+        result_type operator()(const SelfSigned&) const
+        {
+            return result_type { };
+        }
+
         result_type operator()(const asn1::HashedId8* digest) const
         {
-            return digest ? make_hashed_id8(*digest) : result_type { };
+            return make_hashed_id8(*digest);
         }
 
         result_type operator()(const asn1::Certificate* cert) const
         {
-            if (!cert) {
-                return result_type { };
-            }
             return m_crypto ? calculate_digest(*m_crypto, *cert) : calculate_digest(*cert);
         }
 
@@ -689,6 +679,11 @@ boost::optional<HashedId8> get_certificate_id(const SecuredMessage::SignerIdenti
 bool contains_certificate(const SecuredMessage::SignerIdentifier& identifier)
 {
     struct visitor : public boost::static_visitor<bool> {
+        bool operator()(const SelfSigned&) const
+        {
+            return false;
+        }
+
         bool operator()(const asn1::HashedId8*) const
         {
             return false;
@@ -705,6 +700,11 @@ bool contains_certificate(const SecuredMessage::SignerIdentifier& identifier)
 const asn1::Certificate* get_certificate(const SecuredMessage::SignerIdentifier& identifier)
 {
     struct visitor : public boost::static_visitor<const asn1::Certificate*> {
+        const asn1::Certificate* operator()(const SelfSigned&) const
+        {
+            return nullptr;
+        }
+
         const asn1::Certificate* operator()(const asn1::HashedId8*) const
         {
             return nullptr;
