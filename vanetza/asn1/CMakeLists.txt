@@ -424,7 +424,7 @@ else()
     add_asn1_component(security/r2)
 endif()
 
-add_vanetza_component(asn1 asn1c_error.cpp asn1c_wrapper.cpp byte_view.cpp type_traits.cpp)
+add_vanetza_component(asn1 asn1c_error.cpp asn1c_wrapper.cpp byte_view.cpp octet_string.cpp type_traits.cpp)
 target_link_libraries(asn1 PUBLIC asn1_its Boost::boost common)
 
 add_test_subdirectory(tests)
