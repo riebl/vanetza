@@ -25,6 +25,11 @@ make_safe_range(const ByteBuffer::const_iterator& begin, const ByteBuffer::const
 
 }
 
+byte_view_range::byte_view_range() :
+    iterator_range(byte_view_iterator(), byte_view_iterator())
+{
+}
+
 byte_view_range::byte_view_range(const ByteBuffer::const_iterator& begin, const ByteBuffer::const_iterator& end) :
     iterator_range(make_safe_range(begin, end))
 {
@@ -78,6 +83,12 @@ byte_view_range create_byte_view(const ByteBufferConvertible& convertible)
     ByteBuffer buffer;
     convertible.convert(buffer);
     return byte_view_range { std::move(buffer) };
+}
+
+byte_view_range create_byte_view(const std::uint8_t* data, std::size_t length)
+{
+    assert(data || length == 0);
+    return byte_view_range { byte_view_iterator(data), byte_view_iterator(data + length) };
 }
 
 } // namespace vanetza

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/byte_buffer_convertible.hpp>
+#include <array>
 
 using namespace vanetza;
 
@@ -10,6 +11,22 @@ TEST(ByteView, range_buffer) {
     ASSERT_EQ(buffer.size(), view.size());
     EXPECT_EQ(1, *view.begin());
     EXPECT_EQ(3, view[2]);
+}
+
+TEST(ByteView, default_is_empty) {
+    const byte_view_range view;
+    EXPECT_EQ(0, view.size());
+    EXPECT_EQ(nullptr, view.data());
+    EXPECT_TRUE(view.begin() == view.end());
+}
+
+TEST(ByteView, range_pointer_length) {
+    const std::array<std::uint8_t, 4> octets = {1, 2, 3, 4};
+    const byte_view_range view = create_byte_view(octets.data(), 3);
+    ASSERT_EQ(3, view.size());
+    EXPECT_EQ(octets.data(), view.data());
+    EXPECT_EQ(3, view[2]);
+    EXPECT_EQ(0, create_byte_view(nullptr, 0).size());
 }
 
 TEST(ByteView, compares_contents) {

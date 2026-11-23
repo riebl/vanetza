@@ -145,6 +145,11 @@ public:
     using const_iterator = byte_view_iterator;
 
     /**
+     * Construct empty view
+     */
+    byte_view_range();
+
+    /**
      * Construct new view from iterator pair.
      * \param begin begin iterator of view
      * \param end end iterator of view
@@ -199,6 +204,14 @@ bool operator!=(const byte_view_range& lhs, const byte_view_range& rhs);
 byte_view_range create_byte_view(ByteBuffer&&);
 byte_view_range create_byte_view(const ByteBuffer&);
 byte_view_range create_byte_view(const ByteBufferConvertible&);
+
+/**
+ * Create a byte view of contiguous bytes
+ * \param data first byte, may be nullptr if length is zero
+ * \param length number of bytes
+ * \return view valid as long as the viewed bytes are valid
+ */
+byte_view_range create_byte_view(const std::uint8_t* data, std::size_t length);
 
 template<std::size_t N>
 byte_view_range create_byte_view(const std::array<std::uint8_t, N>& octets)
