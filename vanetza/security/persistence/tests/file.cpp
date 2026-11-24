@@ -1,3 +1,4 @@
+#include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/tests/temporary_file.hpp>
 #include <vanetza/security/persistence/tests/unique_test_directory.hpp>
@@ -123,4 +124,65 @@ TEST_F(PersistenceVisitFilesTest, missing_directory_is_reported)
     const std::error_code error =
         visit_files(directory / "missing", ".pem", [](const std::filesystem::path&) { return true; });
     EXPECT_EQ(std::errc::no_such_file_or_directory, error);
+}
+
+namespace
+{
+
+// item encoded as its content, which has to start with 0xAA
+struct FakeItem
+{
+    bool decode(const ByteBuffer& buffer)
+    {
+        if (buffer.empty() || buffer.front() != 0xAA) {
+            return false;
+        }
+        content = buffer;
+        return true;
+    }
+
+    ByteBuffer encode(vanetza::asn1::asn1c_error& error) const
+    {
+        if (content.empty()) {
+            error = vanetza::asn1::asn1c_error(vanetza::asn1::ErrorCode::EncodeFailed);
+            return ByteBuffer {};
+        }
+        error = vanetza::asn1::asn1c_error();
+        return content;
+    }
+
+    ByteBuffer content;
+};
+
+} // namespace
+
+TEST_F(PersistenceFileTest, item_round_trip)
+{
+    const FakeItem item { ByteBuffer { 0xAA, 0x01 } };
+    EXPECT_FALSE(write_item(path, item));
+    const expected<FakeItem> read = read_item<FakeItem>(path);
+    ASSERT_TRUE(read.has_value());
+    EXPECT_EQ(item.content, read->content);
+}
+
+TEST_F(PersistenceFileTest, missing_item_is_reported)
+{
+    const expected<FakeItem> read = read_item<FakeItem>(missing_path);
+    ASSERT_FALSE(read.has_value());
+    EXPECT_EQ(std::errc::no_such_file_or_directory, read.error());
+}
+
+TEST_F(PersistenceFileTest, malformed_item_is_reported)
+{
+    write(ByteBuffer { 0x01 });
+    const expected<FakeItem> read = read_item<FakeItem>(path);
+    ASSERT_FALSE(read.has_value());
+    EXPECT_EQ(PersistenceError::MalformedContent, read.error());
+}
+
+TEST_F(PersistenceFileTest, unencodable_item_is_not_written)
+{
+    write("previous content");
+    EXPECT_EQ(PersistenceError::EncodingFailure, write_item(path, FakeItem {}));
+    EXPECT_EQ((ByteBuffer { 'p', 'r', 'e', 'v', 'i', 'o', 'u', 's', ' ', 'c', 'o', 'n', 't', 'e', 'n', 't' }), read());
 }

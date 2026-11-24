@@ -17,6 +17,7 @@ enum class PersistenceError
 {
     MalformedContent = 1, // content does not encode the expected data
     ContentMismatch, // well-formed content does not match where it is stored, e.g. a key file's name
+    EncodingFailure, // data cannot be encoded for storage
 };
 
 const std::error_category& persistence_category() noexcept;

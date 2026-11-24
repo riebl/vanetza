@@ -25,6 +25,8 @@ public:
                 return "malformed content";
             case PersistenceError::ContentMismatch:
                 return "content does not match its storage location";
+            case PersistenceError::EncodingFailure:
+                return "data cannot be encoded for storage";
             default:
                 return "unknown persistence error";
         }

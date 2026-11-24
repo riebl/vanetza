@@ -1,6 +1,8 @@
 #pragma once
+#include <vanetza/asn1/asn1c_error.hpp>
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/expected.hpp>
+#include <vanetza/security/persistence/error.hpp>
 #include <filesystem>
 #include <system_error>
 #include <type_traits>
@@ -73,6 +75,45 @@ std::error_code visit_files(const std::filesystem::path& directory, const std::f
         }
     }
     return error;
+}
+
+/**
+ * Read an item from a file, e.g. an asn1c wrapper decoding its OER encoding
+ * \tparam T item type providing bool decode(const ByteBuffer&)
+ * \param path file
+ * \return item or error, std::errc::no_such_file_or_directory for a missing file,
+ *         PersistenceError::MalformedContent for content not decoding an item
+ */
+template<typename T>
+expected<T> read_item(const std::filesystem::path& path)
+{
+    const expected<ByteBuffer> buffer = read_file(path);
+    if (!buffer) {
+        return buffer.error();
+    }
+    T item;
+    if (!item.decode(*buffer)) {
+        return make_error_code(PersistenceError::MalformedContent);
+    }
+    return item;
+}
+
+/**
+ * Write an item's encoding to a file, replacing any previous content like write_file
+ * \tparam T item type providing ByteBuffer encode(vanetza::asn1::asn1c_error&) const
+ * \param path file
+ * \param item written item
+ * \return error, PersistenceError::EncodingFailure for an item failing its encoding
+ */
+template<typename T>
+std::error_code write_item(const std::filesystem::path& path, const T& item)
+{
+    vanetza::asn1::asn1c_error error;
+    const ByteBuffer encoded = item.encode(error);
+    if (error) {
+        return make_error_code(PersistenceError::EncodingFailure);
+    }
+    return write_file(path, encoded);
 }
 
 } // namespace persistence
