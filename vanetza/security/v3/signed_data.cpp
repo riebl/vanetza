@@ -7,6 +7,7 @@
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/signed_data.hpp>
+#include <string>
 
 namespace vanetza
 {
@@ -74,6 +75,9 @@ bool set_hash_algorithm(asn1::SignedData& data, HashAlgorithm algorithm)
 boost::optional<SomeHash> calculate_message_hash(
     CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView* signer)
 {
+    if (!data.tbsData) {
+        return boost::none;
+    }
     vanetza::asn1::asn1c_error error;
     const ByteBuffer tbs = vanetza::asn1::encode_oer(*data.tbsData, error);
     if (error) {
@@ -82,16 +86,75 @@ boost::optional<SomeHash> calculate_message_hash(
     return calculate_message_hash(crypto, hash_algorithm(data), tbs, signer);
 }
 
-bool verify_signature(CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView& signer)
+expected<bool> verify_signature(CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView& signer)
 {
     const boost::optional<PublicKey> public_key = signer.get_public_key();
-    const boost::optional<Signature> signature = from_asn1(data.signature);
-    const boost::optional<SomeHash> digest = calculate_message_hash(crypto, data, &signer);
-    if (!public_key || !signature || !digest) {
-        return false;
+    if (!public_key) {
+        return make_error_code(SignedDataError::MissingSignerKey);
     }
-    const expected<bool> verified = verify_hash(crypto, *digest, *signature, *public_key);
-    return verified.has_value() && *verified;
+    const boost::optional<Signature> signature = from_asn1(data.signature);
+    if (!signature) {
+        return make_error_code(SignedDataError::UnsupportedSignature);
+    }
+    const HashAlgorithm algorithm = hash_algorithm(data);
+    if (algorithm == HashAlgorithm::Unspecified) {
+        return make_error_code(SignedDataError::UnsupportedHashAlgorithm);
+    }
+
+    vanetza::asn1::asn1c_error error;
+    const ByteBuffer tbs = data.tbsData ? vanetza::asn1::encode_oer(*data.tbsData, error) : ByteBuffer {};
+    if (!data.tbsData || error) {
+        return make_error_code(SignedDataError::MalformedSignedData);
+    }
+    const boost::optional<SomeHash> digest = calculate_message_hash(crypto, algorithm, tbs, &signer);
+    if (!digest) {
+        // algorithm is supported and data is encoded, only the signer's canonical encoding can fail
+        return make_error_code(SignedDataError::NonCanonicalSigner);
+    }
+    return verify_hash(crypto, *digest, *signature, *public_key);
+}
+
+namespace
+{
+
+class SignedDataCategory : public std::error_category
+{
+public:
+    const char* name() const noexcept override
+    {
+        return "vanetza.signed_data";
+    }
+
+    std::string message(int value) const override
+    {
+        switch (static_cast<SignedDataError>(value)) {
+            case SignedDataError::MalformedSignedData:
+                return "malformed signed data";
+            case SignedDataError::UnsupportedHashAlgorithm:
+                return "unsupported hash algorithm";
+            case SignedDataError::UnsupportedSignature:
+                return "unsupported signature";
+            case SignedDataError::NonCanonicalSigner:
+                return "signer certificate has no canonical encoding";
+            case SignedDataError::MissingSignerKey:
+                return "signer certificate carries no usable verification key";
+            default:
+                return "unknown signed data error";
+        }
+    }
+};
+
+} // namespace
+
+const std::error_category& signed_data_category() noexcept
+{
+    static const SignedDataCategory category {};
+    return category;
+}
+
+std::error_code make_error_code(SignedDataError error) noexcept
+{
+    return std::error_code(static_cast<int>(error), signed_data_category());
 }
 
 } // namespace v3

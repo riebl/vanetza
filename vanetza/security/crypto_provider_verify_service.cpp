@@ -18,6 +18,7 @@
 #include <vanetza/security/v3/issuer_lookup.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>
+#include <vanetza/security/v3/signed_data.hpp>
 #include <boost/optional.hpp>
 #include <boost/variant/get.hpp>
 #include <algorithm>
@@ -133,32 +134,20 @@ const Certificate* find_trusted_issuer(const IssuerLookup& issuers, const asn1::
     return issuer;
 }
 
-// verifies a message's signature by its signer's public key
-VerificationReport verify_signature(CryptoProvider& crypto, const SecuredMessage& msg,
-    const asn1::Certificate& signer, const Signature& signature, const PublicKey& key)
+// report of a message's signature verified by its signer's certificate
+VerificationReport signature_report(const expected<bool>& verified)
 {
-    vanetza::asn1::asn1c_error error;
-    const ByteBuffer payload = msg.signing_payload(error);
-    if (error) {
-        // malformed message failing its encoding
-        return VerificationReport::Incompatible_Protocol;
-    }
-
-    const CertificateView signer_view { &signer };
-    const boost::optional<SomeHash> hash = calculate_message_hash(crypto, msg.hash_id(), payload, &signer_view);
-    if (!hash) {
-        // unsupported hash algorithm or a signer certificate without encodable canonical form
-        return VerificationReport::Incompatible_Protocol;
-    }
-
-    const expected<bool> verified = verify_hash(crypto, *hash, signature, key);
     if (verified.has_value()) {
         return *verified ? VerificationReport::Success : VerificationReport::False_Signature;
-    } else if (verified.error() == SecurityModuleError::UnsupportedKeyType) {
-        return VerificationReport::Incompatible_Protocol;
-    } else if (verified.error() == SecurityModuleError::InvalidPublicKey) {
+    }
+
+    const std::error_code& error = verified.error();
+    if (error == SignedDataError::MissingSignerKey || error == SecurityModuleError::InvalidPublicKey) {
         // signer's ticket carries an unusable key
         return VerificationReport::Invalid_Certificate;
+    } else if (error.category() == signed_data_category() || error == SecurityModuleError::UnsupportedKeyType) {
+        // malformed or unsupported message, e.g. an unknown hash algorithm or a signer without canonical form
+        return VerificationReport::Incompatible_Protocol;
     } else {
         return VerificationReport::Configuration_Problem;
     }
@@ -616,7 +605,10 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
         }
     }
 
-    confirm.report = verify_signature(m_crypto, msg, *certificate, *signature, *public_key);
+    const asn1::SignedData* signed_data = get_signed_data(*msg);
+    confirm.report = signed_data ?
+        signature_report(v3::verify_signature(m_crypto, *signed_data, CertificateView { certificate })) :
+        VerificationReport::Unsigned_Message;
     if (confirm.report != VerificationReport::Success) {
         return confirm;
     }

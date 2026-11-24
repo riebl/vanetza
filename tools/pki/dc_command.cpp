@@ -76,7 +76,8 @@ void fetch_ctl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
 
         if (auto cert = ctx.cfg.root_ca->fetch(ctx.hid8)) {
             const auto* signed_data = security::v3::get_signed_data(ctl->raw());
-            bool valid = signed_data && security::v3::verify_signature(*ctx.cfg.crypto, *signed_data, *cert);
+            bool valid = signed_data &&
+                security::v3::verify_signature(*ctx.cfg.crypto, *signed_data, *cert).value_or(false);
             if (valid) {
                 if (dry_flag->as<bool>()) {
                     std::cout << "CTL is valid. Storage unchanged in this dry run.\n";
@@ -142,7 +143,7 @@ void fetch_crl(Context& ctx, CLI::Option* hid8_opt, CLI::Option* dry_flag)
         return;
     }
     const auto* signed_data = security::v3::get_signed_data(crl.raw());
-    if (!signed_data || !security::v3::verify_signature(*ctx.cfg.crypto, *signed_data, *root_cert)) {
+    if (!signed_data || !security::v3::verify_signature(*ctx.cfg.crypto, *signed_data, *root_cert).value_or(false)) {
         std::cout << "CRL cannot be trusted.\n";
         return;
     }

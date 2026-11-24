@@ -103,7 +103,7 @@ TEST_F(SignedDataSignatureV3, verify_signature)
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
     const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
     const v3::SecuredMessage message = sign_message(ticket, key);
-    EXPECT_TRUE(v3::verify_signature(*crypto, *v3::get_signed_data(*message), ticket));
+    EXPECT_TRUE(v3::verify_signature(*crypto, *v3::get_signed_data(*message), ticket).value());
 }
 
 TEST_F(SignedDataSignatureV3, signature_of_other_key_is_not_verified)
@@ -113,5 +113,27 @@ TEST_F(SignedDataSignatureV3, signature_of_other_key_is_not_verified)
     const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
     const v3::Certificate other = v3::make_authorization_ticket(module->public_key(other_key).value(), now);
     const v3::SecuredMessage message = sign_message(ticket, key);
-    EXPECT_FALSE(v3::verify_signature(*crypto, *v3::get_signed_data(*message), other));
+    EXPECT_FALSE(v3::verify_signature(*crypto, *v3::get_signed_data(*message), other).value());
+}
+
+TEST_F(SignedDataSignatureV3, unknown_hash_algorithm_is_unsupported)
+{
+    const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
+    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    v3::SecuredMessage message = sign_message(ticket, key);
+    message->content->choice.signedData->hashId = 42;
+    const expected<bool> verified = v3::verify_signature(*crypto, *v3::get_signed_data(*message), ticket);
+    ASSERT_FALSE(verified.has_value());
+    EXPECT_EQ(v3::SignedDataError::UnsupportedHashAlgorithm, verified.error());
+}
+
+TEST_F(SignedDataSignatureV3, missing_signature_is_unsupported)
+{
+    const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
+    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    v3::SecuredMessage unsigned_message = v3::SecuredMessage::with_signed_data();
+    unsigned_message.set_hash_id(HashAlgorithm::SHA256);
+    const expected<bool> verified = v3::verify_signature(*crypto, *v3::get_signed_data(*unsigned_message), ticket);
+    ASSERT_FALSE(verified.has_value());
+    EXPECT_EQ(v3::SignedDataError::UnsupportedSignature, verified.error());
 }

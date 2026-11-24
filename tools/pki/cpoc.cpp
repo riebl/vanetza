@@ -274,7 +274,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
             }
         }
 
-        if (!security::v3::verify_signature(*context.cfg.crypto, *sdata, *stored_tlm)) {
+        if (!security::v3::verify_signature(*context.cfg.crypto, *sdata, *stored_tlm).value_or(false)) {
             throw VerificationFailure("signature verification of ECTL failed");
         }
 

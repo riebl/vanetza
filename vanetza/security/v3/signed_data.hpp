@@ -1,8 +1,11 @@
 #pragma once
+#include <vanetza/common/expected.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/sha.hpp>
 #include <vanetza/security/v3/asn1_types.hpp>
 #include <boost/optional/optional.hpp>
+#include <system_error>
+#include <type_traits>
 
 namespace vanetza
 {
@@ -66,14 +69,37 @@ boost::optional<SomeHash> calculate_message_hash(
     CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView* signer);
 
 /**
+ * Reasons why signed data cannot be verified
+ */
+enum class SignedDataError
+{
+    MalformedSignedData = 1, // signed data lacks its to-be-signed data or cannot be encoded
+    UnsupportedHashAlgorithm, // hashId names no supported hash algorithm
+    UnsupportedSignature, // signature is no ECDSA signature of a supported curve
+    NonCanonicalSigner, // signer certificate has no canonical encoding
+    MissingSignerKey, // signer certificate carries no usable verification key
+};
+
+const std::error_category& signed_data_category() noexcept;
+std::error_code make_error_code(SignedDataError) noexcept;
+
+/**
  * Verify signature of signed data by a signer's key, neither its certificate chain nor validity is checked
  * \param crypto crypto provider verifying the signature
  * \param data signed data
  * \param signer certificate of signer
- * \return true if signature is valid
+ * \return true for a valid, false for an invalid signature, or error
  */
-bool verify_signature(CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView& signer);
+expected<bool> verify_signature(CryptoProvider& crypto, const asn1::SignedData& data, const CertificateView& signer);
 
 } // namespace v3
 } // namespace security
 } // namespace vanetza
+
+namespace std
+{
+
+template<>
+struct is_error_code_enum<vanetza::security::v3::SignedDataError> : true_type {};
+
+} // namespace std

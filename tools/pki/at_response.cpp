@@ -40,7 +40,7 @@ AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const
         throw DecodingFailure("authorization response PSID is not SCR");
     }
 
-    if (!security::v3::verify_signature(crypto, sd, aa_certificate)) {
+    if (!security::v3::verify_signature(crypto, sd, aa_certificate).value_or(false)) {
         throw VerificationFailure("authorization response signature does not verify against AA certificate");
     }
 

@@ -40,7 +40,7 @@ EnrolmentResponse parse_enrolment_response(CryptoProvider& crypto, const ByteBuf
         throw DecodingFailure("enrolment response PSID is not SCR");
     }
 
-    if (!security::v3::verify_signature(crypto, sd, ea_certificate)) {
+    if (!security::v3::verify_signature(crypto, sd, ea_certificate).value_or(false)) {
         throw VerificationFailure("enrolment response signature does not verify against EA certificate");
     }
 
