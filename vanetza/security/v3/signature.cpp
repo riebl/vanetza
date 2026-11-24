@@ -1,7 +1,11 @@
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Signature.h)
+#include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/signature.hpp>
+#include <string>
 
 namespace vanetza
 {
@@ -74,6 +78,71 @@ boost::optional<Signature> from_asn1(const asn1::Signature& asn)
     return signature;
 }
 
+
+expected<bool> verify_certificate_signature(
+    CryptoProvider& crypto, const CertificateView& certificate, const CertificateView* issuer)
+{
+    if (!certificate.has_signature()) {
+        return make_error_code(CertificateSignatureError::MissingSignature);
+    }
+    const boost::optional<Signature> signature = certificate.get_signature();
+    if (!signature) {
+        return make_error_code(CertificateSignatureError::UnsupportedSignature);
+    }
+    const boost::optional<PublicKey> key = issuer ? issuer->get_public_key() : certificate.get_public_key();
+    if (!key) {
+        return make_error_code(CertificateSignatureError::MissingIssuerKey);
+    }
+
+    // a usable key implies a supported hash algorithm, thus only the canonical encodings can fail
+    const boost::optional<SomeHash> hash =
+        calculate_certificate_hash(crypto, specified_hash_algorithm(key->type), certificate, issuer);
+    if (!hash) {
+        return make_error_code(CertificateSignatureError::NonCanonicalCertificate);
+    }
+    return verify_hash(crypto, *hash, *signature, *key);
+}
+
+namespace
+{
+
+class CertificateSignatureCategory : public std::error_category
+{
+public:
+    const char* name() const noexcept override
+    {
+        return "vanetza.certificate_signature";
+    }
+
+    std::string message(int value) const override
+    {
+        switch (static_cast<CertificateSignatureError>(value)) {
+            case CertificateSignatureError::MissingSignature:
+                return "certificate carries no signature";
+            case CertificateSignatureError::UnsupportedSignature:
+                return "unsupported certificate signature";
+            case CertificateSignatureError::MissingIssuerKey:
+                return "issuer certificate carries no usable verification key";
+            case CertificateSignatureError::NonCanonicalCertificate:
+                return "certificate has no canonical encoding";
+            default:
+                return "unknown certificate signature error";
+        }
+    }
+};
+
+} // namespace
+
+const std::error_category& certificate_signature_category() noexcept
+{
+    static const CertificateSignatureCategory category {};
+    return category;
+}
+
+std::error_code make_error_code(CertificateSignatureError error) noexcept
+{
+    return std::error_code(static_cast<int>(error), certificate_signature_category());
+}
 
 } // namespace v3
 } // namespace security

@@ -89,6 +89,12 @@ public:
      */
     boost::optional<PublicKey> get_public_key() const;
 
+    // signature of certificate, none if it carries none or one of an unsupported type
+    boost::optional<Signature> get_signature() const;
+
+    // true if certificate carries a signature of any type
+    bool has_signature() const;
+
     /**
      * Get public encryption key
      * \return encryption key if possible

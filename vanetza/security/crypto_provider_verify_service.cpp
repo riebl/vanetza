@@ -18,6 +18,7 @@
 #include <vanetza/security/v3/issuer_lookup.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/signed_data.hpp>
 #include <boost/optional.hpp>
 #include <boost/variant/get.hpp>
@@ -67,48 +68,28 @@ namespace
 bool check_issuer_signature(
     CryptoProvider& crypto, const asn1::Certificate& ticket, const Certificate& issuer, VerifyConfirm& confirm)
 {
-    if (!ticket.signature) {
+    const expected<bool> verified = verify_certificate_signature(crypto, CertificateView { &ticket }, &issuer);
+    if (verified.has_value() && *verified) {
+        return true;
+    } else if (verified.has_value()) {
+        confirm.report = VerificationReport::Invalid_Certificate;
+        confirm.certificate_validity = CertificateInvalidReason::Invalid_Signature;
+    } else if (verified.error() == CertificateSignatureError::MissingSignature) {
         confirm.report = VerificationReport::Invalid_Certificate;
         confirm.certificate_validity = CertificateInvalidReason::Missing_Signature;
-        return false;
-    }
-
-    const boost::optional<Signature> signature = get_signature(ticket);
-    if (!signature) {
+    } else if (verified.error() == CertificateSignatureError::UnsupportedSignature) {
         confirm.report = VerificationReport::Invalid_Certificate;
         confirm.certificate_validity = CertificateInvalidReason::Invalid_Signer;
-        return false;
-    }
-
-    const boost::optional<PublicKey> issuer_key = get_public_key(*issuer.content());
-    if (!issuer_key) {
+    } else if (verified.error() == CertificateSignatureError::NonCanonicalCertificate) {
+        // malformed certificates failing their canonical encoding
+        confirm.report = VerificationReport::Incompatible_Protocol;
+    } else {
         // unusable issuer keys:
         // - the report blames the station's IssuerLookup configuration,
         // - the certificate validity names the cause
         confirm.report = VerificationReport::Configuration_Problem;
         confirm.certificate_validity = CertificateInvalidReason::Unusable_Signer_Key;
-        return false;
     }
-
-    const HashAlgorithm algo = specified_hash_algorithm(issuer_key->type);
-    const boost::optional<SomeHash> hash = calculate_certificate_hash(crypto, algo, CertificateView { &ticket }, &issuer);
-    if (!hash) {
-        // malformed certificates failing their canonical encoding
-        confirm.report = VerificationReport::Incompatible_Protocol;
-        return false;
-    }
-
-    const expected<bool> verified = verify_hash(crypto, *hash, *signature, *issuer_key);
-    if (!verified.has_value()) {
-        confirm.report = VerificationReport::Configuration_Problem;
-        confirm.certificate_validity = CertificateInvalidReason::Unusable_Signer_Key;
-    } else if (!verified.value()) {
-        confirm.report = VerificationReport::Invalid_Certificate;
-        confirm.certificate_validity = CertificateInvalidReason::Invalid_Signature;
-    } else {
-        return true;
-    }
-
     return false;
 }
 

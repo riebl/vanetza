@@ -10,6 +10,7 @@
 #include <vanetza/security/security_module_error.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hash.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -310,25 +311,12 @@ void sign_primary_certificate(
 bool verify_primary_certificate(
     const CertificateView& subject, const CertificateView* issuer, CryptoProvider& crypto)
 {
-    const CertificateView* signer = signing_certificate(subject, issuer);
-    if (!signer) {
+    // the primary layer is an IEEE 1609.2 certificate signature by the issuer named by the subject
+    const CertificateView* signer = subject.issuer_is_self() ? nullptr : issuer;
+    if (!subject.issuer_is_self() && (!issuer || !is_issuer_of(crypto, *issuer, subject))) {
         return false;
     }
-    const boost::optional<Certificate> signer_copy = copy_certificate(*signer);
-    const boost::optional<Certificate> subject_copy = copy_certificate(subject);
-    if (!signer_copy || !subject_copy) {
-        return false;
-    }
-    const auto public_key = v3::get_public_key(*signer_copy->content());
-    const auto signature = v3::get_signature(*subject_copy->content());
-    if (!public_key || !signature || public_key->type != signature->type) {
-        return false;
-    }
-
-    const HashAlgorithm algorithm = v3::specified_hash_algorithm(public_key->type);
-    const boost::optional<SomeHash> digest = calculate_certificate_hash(
-        crypto, algorithm, subject, issuer, SignatureLayer::Primary);
-    return digest && verify_hash(crypto, *digest, *signature, *public_key).value_or(false);
+    return v3::verify_certificate_signature(crypto, subject, signer).value_or(false);
 }
 
 void sign_alternative_certificate(

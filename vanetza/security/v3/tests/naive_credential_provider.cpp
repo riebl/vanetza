@@ -5,6 +5,7 @@
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/tests/implementations.hpp>
 #include <vanetza/security/v3/hash.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/naive_credential_provider.hpp>
 #include <gtest/gtest.h>
 #include <chrono>
@@ -50,8 +51,8 @@ protected:
     // subject names issuer by its digest and carries its signature
     bool issued_by(const Certificate& subject, const Certificate& issuer)
     {
-        const boost::optional<SomeHash> hash = calculate_certificate_hash(*crypto, HashAlgorithm::SHA256, subject, &issuer);
-        return hash && subject.issuer_digest() == issuer.calculate_digest(*crypto) && verifies(subject, *hash, issuer);
+        return subject.issuer_digest() == issuer.calculate_digest(*crypto) &&
+            verify_certificate_signature(*crypto, subject, &issuer).value_or(false);
     }
 
     // IEEE 1609.2 clause 5.3.1.2.2: self-signed certificates hash an empty signer input

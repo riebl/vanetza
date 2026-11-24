@@ -139,6 +139,16 @@ boost::optional<PublicKey> CertificateView::get_public_key() const
     return m_cert ? v3::get_public_key(*m_cert) : boost::none;
 }
 
+boost::optional<Signature> CertificateView::get_signature() const
+{
+    return m_cert ? v3::get_signature(*m_cert) : boost::none;
+}
+
+bool CertificateView::has_signature() const
+{
+    return m_cert && m_cert->signature;
+}
+
 boost::optional<PublicKey> CertificateView::get_public_encryption_key() const
 {
     return m_cert ? v3::get_public_encryption_key(*m_cert) : boost::none;
