@@ -3,7 +3,7 @@
 #include "at_response.hpp"
 #include "certificate.hpp"
 #include "ea_request.hpp"
-#include "encrypted_data.hpp"
+#include "encrypted_request.hpp"
 #include "exception.hpp"
 #include "http.hpp"
 #include "prune_command.hpp"
@@ -300,11 +300,12 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
         throw HttpException("expected application/x-its-response");
     }
 
-    EncryptedData encrypted_response;
+    security::v3::EncryptedData encrypted_response;
     if (!encrypted_response.decode(response.body().data(), response.body().size())) {
         throw DecodingFailure("decoding encrypted AT response failed");
     }
-    ByteBuffer dec_resp = encrypted_response.decrypt(*ctx.cfg.crypto, request.key);
+    ByteBuffer dec_resp = value_or_throw<DecodingFailure>(
+        encrypted_response.decrypt(*ctx.cfg.crypto, request.key), "encrypted authorization response");
 
     AuthorizationResponse at_resp = parse_authorization_response(*ctx.cfg.crypto, dec_resp, auth.aa.certificate);
     if (!check_request_hash(req_hash, at_resp.request_hash)) {

@@ -1,9 +1,11 @@
 #include "ea_request.hpp"
 #include "certificate.hpp"
-#include "encrypted_data.hpp"
+#include "encrypted_request.hpp"
 #include "exception.hpp"
+#include "hashed_id8.hpp"
 #include "psid_ssp.hpp"
 #include "security_module.hpp"
+#include "sha.hpp"
 #include "signed_builder.hpp"
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/security_profile.hpp>
@@ -109,7 +111,7 @@ EncryptedRequest build_enrolment_request(SecurityModule& security, CryptoProvide
 
     ByteBuffer signed_request = build_signed_enrolment_request(security, crypto, params);
 
-    boost::optional<Sha256Hash> ea_cert_sha256 = calculate_recipient_hash(crypto, ea_certificate);
+    boost::optional<Sha256Hash> ea_cert_sha256 = security::v3::calculate_recipient_hash(crypto, ea_certificate);
     boost::optional<HashedId8> ea_hid8 = ea_certificate.calculate_digest(crypto);
     if (!ea_cert_sha256 || !ea_hid8) {
         throw DecodingFailure("EnrolmentRequest: EA certificate has no canonical encoding");
@@ -117,9 +119,9 @@ EncryptedRequest build_enrolment_request(SecurityModule& security, CryptoProvide
     security::Aes128Key key = value_or_throw(security.generate_aes_key(), "AES key generation failed");
     EncryptedSymmetricKey encrypted_key = value_or_throw(security.encrypt_key(ea_enckey, key, *ea_cert_sha256),
         "key encryption failed");
-    EncryptedRequest request { EncryptedData {}, key };
-    request.message.generate_ciphertext(crypto, request.key, signed_request);
-    request.message.add_recipient_info(*ea_hid8, encrypted_key);
+    EncryptedRequest request { security::v3::EncryptedData {}, key };
+    throw_if_error(request.message.encrypt(crypto, request.key, signed_request), "encryption failed");
+    throw_if_error(request.message.add_certificate_recipient(*ea_hid8, encrypted_key), "adding EA recipient failed");
 
     return request;
 }

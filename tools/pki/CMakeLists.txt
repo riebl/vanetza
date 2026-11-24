@@ -24,7 +24,6 @@ add_library(pki_library STATIC
     distribution_centre.cpp
     ea_request.cpp
     ea_response.cpp
-    encrypted_data.cpp
     http.cpp
     canonical_key.cpp
     key_command.cpp

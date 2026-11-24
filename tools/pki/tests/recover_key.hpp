@@ -5,14 +5,15 @@
 #if defined VANETZA_WITH_OPENSSL
 
 #include "certificate.hpp"
-#include "encrypted_data.hpp"
 #include "hashed_id8.hpp"
 #include "keys.hpp"
 #include "security_module.hpp"
+#include "sha.hpp"
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/ecies.hpp>
+#include <vanetza/security/v3/encrypted_data.hpp>
 #include <algorithm>
 #include <stdexcept>
 
@@ -75,7 +76,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
     const ByteBuffer shared_secret = ecdh_shared_secret(recipient_key, ephemeral);
 
     // encrypting an all-zero key reveals the key encryption mask
-    const Sha256Hash info = calculate_recipient_hash(crypto, recipient_certificate).value();
+    const Sha256Hash info = security::v3::calculate_recipient_hash(crypto, recipient_certificate).value();
     const EncryptedSymmetricKey mask =
         security::encrypt_key(crypto, ephemeral, create_byte_view(shared_secret), security::Aes128Key {}, info).value();
     if (encrypted_key->c.size != mask.wrapped_key.size()) {

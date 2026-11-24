@@ -3,7 +3,7 @@
 #include "certificate.hpp"
 #include "ea_request.hpp"
 #include "ea_response.hpp"
-#include "encrypted_data.hpp"
+#include "encrypted_request.hpp"
 #include "exception.hpp"
 #include "hex_string_validator.hpp"
 #include "http.hpp"
@@ -311,11 +311,12 @@ void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, c
         throw HttpException("expected application/x-its-response");
     }
 
-    EncryptedData encrypted_response;
+    security::v3::EncryptedData encrypted_response;
     if (!encrypted_response.decode(response.body().data(), response.body().size())) {
         throw DecodingFailure("decoding encrypted response failed");
     }
-    ByteBuffer dec_resp = encrypted_response.decrypt(*ctx.cfg.crypto, request.key);
+    ByteBuffer dec_resp = value_or_throw<DecodingFailure>(
+        encrypted_response.decrypt(*ctx.cfg.crypto, request.key), "encrypted enrolment response");
 
     EnrolmentResponse ec_resp = parse_enrolment_response(*ctx.cfg.crypto, dec_resp, ea.certificate);
 

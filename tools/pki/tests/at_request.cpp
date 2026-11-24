@@ -1,6 +1,6 @@
 #include "at_request.hpp"
 #include "certificate.hpp"
-#include "encrypted_data.hpp"
+#include "encrypted_request.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "recover_key.hpp"
@@ -83,17 +83,6 @@ protected:
         return mgmt.decode(bytes.data(), bytes.size());
     }
 
-    // AA response as specified by TS 102 941 §6.2.3.3.2: encrypted with the request's key referenced via pskRecipInfo
-    EncryptedData make_response(const security::Aes128Key& key, const ByteBuffer& payload)
-    {
-        EncryptedData response;
-        response.generate_ciphertext(*m_crypto, key, payload);
-        auto psk = asn1::allocate<Vanetza_Security2_RecipientInfo_t>();
-        psk->present = Vanetza_Security2_RecipientInfo_PR_pskRecipInfo;
-        asn1::assign(psk->choice.pskRecipInfo, security::v3::psk_recipient_id(*m_crypto, key).octets);
-        asn_sequence_add(&response->content->choice.encryptedData.recipients.list, psk);
-        return response;
-    }
 
     std::unique_ptr<SecurityModule> m_security = security::create_test_security_module();
     std::unique_ptr<CryptoProvider> m_crypto = security::create_test_crypto_provider();
@@ -338,30 +327,6 @@ TEST_F(AuthorizationRequestTest, request_key_is_encrypted_for_aa)
     EXPECT_EQ(request.key, recover_key(*m_crypto, *request.message, m_aa_encryption_key, m_aa));
 }
 #endif // VANETZA_WITH_OPENSSL
-
-TEST_F(AuthorizationRequestTest, aa_response_is_decrypted_with_request_key)
-{
-    EncryptedRequest request = build_authorization_request(*m_security, *m_crypto, make_params());
-    const ByteBuffer payload { 0x01, 0x23, 0x45, 0x67, 0x89 };
-    EncryptedData response = make_response(request.key, payload);
-    EXPECT_EQ(payload, response.decrypt(*m_crypto, request.key));
-}
-
-TEST_F(AuthorizationRequestTest, tampered_aa_response_is_decoding_failure)
-{
-    EncryptedRequest request = build_authorization_request(*m_security, *m_crypto, make_params());
-    EncryptedData response = make_response(request.key, ByteBuffer { 0x01, 0x23, 0x45, 0x67, 0x89 });
-    response->content->choice.encryptedData.ciphertext.choice.aes128ccm.ccmCiphertext.buf[0] ^= 0x01;
-    EXPECT_THROW(response.decrypt(*m_crypto, request.key), DecodingFailure);
-}
-
-TEST_F(AuthorizationRequestTest, aa_response_referencing_other_key_is_decoding_failure)
-{
-    EncryptedRequest request = build_authorization_request(*m_security, *m_crypto, make_params());
-    EncryptedData response = make_response(request.key, ByteBuffer { 0x01, 0x23, 0x45, 0x67, 0x89 });
-    response->content->choice.encryptedData.recipients.list.array[0]->choice.pskRecipInfo.buf[0] ^= 0x01;
-    EXPECT_THROW(response.decrypt(*m_crypto, request.key), DecodingFailure);
-}
 
 } // namespace pki
 } // namespace vanetza

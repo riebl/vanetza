@@ -1,6 +1,6 @@
 #include "at_request.hpp"
 #include "certificate.hpp"
-#include "encrypted_data.hpp"
+#include "encrypted_request.hpp"
 #include "exception.hpp"
 #include "hashed_id8.hpp"
 #include "psid_ssp.hpp"
@@ -20,6 +20,7 @@
 #include <vanetza/security/v3/public_key.hpp>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace vanetza
 {
@@ -54,7 +55,7 @@ void encrypt_into(DataEncrypted_t& dest, SecurityModule& security,
 {
     PublicKey enc_key = value_or_throw<DecodingFailure>(recipient_certificate.get_public_encryption_key(),
         "recipient certificate has no encryption key");
-    boost::optional<Sha256Hash> recipient_hash = calculate_recipient_hash(crypto, recipient_certificate);
+    boost::optional<Sha256Hash> recipient_hash = security::v3::calculate_recipient_hash(crypto, recipient_certificate);
     boost::optional<HashedId8> recipient_digest = recipient_certificate.calculate_digest(crypto);
     if (!recipient_hash || !recipient_digest) {
         throw DecodingFailure("recipient certificate has no canonical encoding");
@@ -63,9 +64,11 @@ void encrypt_into(DataEncrypted_t& dest, SecurityModule& security,
     EncryptedSymmetricKey encrypted_key = value_or_throw(security.encrypt_key(enc_key, key, *recipient_hash),
         "key encryption failed");
 
-    EncryptedData::init(dest);
-    EncryptedData::set_aes_ccm_ciphertext(dest, crypto, key, plaintext);
-    EncryptedData::append_recipient_info(dest, encrypted_key, *recipient_digest);
+    security::v3::EncryptedData encrypted;
+    throw_if_error(encrypted.encrypt(crypto, key, plaintext), "encryption failed");
+    throw_if_error(encrypted.add_certificate_recipient(*recipient_digest, encrypted_key), "adding recipient failed");
+    // both are EtsiTs103097Data, thus dest takes over the encrypted content
+    std::swap(dest, *encrypted);
 }
 
 void validate(const AuthorizationRequestParameters& p)
@@ -180,7 +183,7 @@ EncryptedRequest build_authorization_request(
 
     PublicKey aa_enc_key = value_or_throw<DecodingFailure>(params.aa_certificate->get_public_encryption_key(),
         "AuthorizationRequest: AA certificate has no encryption key");
-    boost::optional<Sha256Hash> aa_hash = calculate_recipient_hash(crypto, *params.aa_certificate);
+    boost::optional<Sha256Hash> aa_hash = security::v3::calculate_recipient_hash(crypto, *params.aa_certificate);
     boost::optional<HashedId8> aa_hid8 = params.aa_certificate->calculate_digest(crypto);
     if (!aa_hash || !aa_hid8) {
         throw DecodingFailure("AuthorizationRequest: AA certificate has no canonical encoding");
@@ -189,9 +192,9 @@ EncryptedRequest build_authorization_request(
     EncryptedSymmetricKey encrypted_key = value_or_throw(security.encrypt_key(aa_enc_key, key, *aa_hash),
         "key encryption failed");
 
-    EncryptedRequest request { EncryptedData {}, key };
-    request.message.generate_ciphertext(crypto, request.key, plaintext);
-    request.message.add_recipient_info(*aa_hid8, encrypted_key);
+    EncryptedRequest request { security::v3::EncryptedData {}, key };
+    throw_if_error(request.message.encrypt(crypto, request.key, plaintext), "encryption failed");
+    throw_if_error(request.message.add_certificate_recipient(*aa_hid8, encrypted_key), "adding AA recipient failed");
     return request;
 }
 

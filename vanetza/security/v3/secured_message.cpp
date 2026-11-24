@@ -30,19 +30,6 @@ namespace v3
 namespace
 {
 
-// COER encoding of a pre-shared AES-128 key as SymmetricEncryptionKey (IEEE 1609.2 PreSharedKeyRecipientInfo)
-ByteBuffer encode_symmetric_key(const std::uint8_t* key, std::size_t length)
-{
-    asn1::asn1c_oer_wrapper<asn1::SymmetricEncryptionKey> psk_key(asn_DEF_Vanetza_Security2_SymmetricEncryptionKey);
-    asn1::SymmetricEncryptionKey* psk_key_ptr = &(*psk_key);
-    CHOICE_variant_set_presence(
-        &asn_DEF_Vanetza_Security2_SymmetricEncryptionKey,
-        psk_key_ptr,
-        Vanetza_Security2_SymmetricEncryptionKey_PR_aes128Ccm);
-    OCTET_STRING_fromBuf(&psk_key_ptr->choice.aes128Ccm, reinterpret_cast<const char*>(key), length);
-    return psk_key.encode();
-}
-
 const asn1::SignedData* get_signed_data(const asn1::EtsiTs103097Data* data)
 {
     return data ? v3::get_signed_data(*data) : nullptr;
@@ -566,12 +553,6 @@ const asn1::Certificate* get_certificate(const SecuredMessage::SignerIdentifier&
         }
     };
     return boost::apply_visitor(visitor(), identifier);
-}
-
-HashedId8 psk_recipient_id(CryptoProvider& crypto, const Aes128Key& key)
-{
-    const ByteBuffer bytes = encode_symmetric_key(key.octets.data(), key.octets.size());
-    return create_hashed_id8(crypto.calculate_sha256_hash(bytes.data(), bytes.size()));
 }
 
 } // namespace v3

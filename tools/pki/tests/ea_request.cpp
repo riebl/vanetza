@@ -1,6 +1,6 @@
 #include "ea_request.hpp"
 #include "certificate.hpp"
-#include "encrypted_data.hpp"
+#include "encrypted_request.hpp"
 #include "hashed_id8.hpp"
 #include "recover_key.hpp"
 #include <vanetza/asn1/security_profile.hpp>

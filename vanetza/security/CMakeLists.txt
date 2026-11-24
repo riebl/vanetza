@@ -71,6 +71,7 @@ add_vanetza_component(security
     v3/certificate_validator.cpp
     v3/distance.cpp
     v3/ecc_point.cpp
+    v3/encrypted_data.cpp
     v3/geometry.cpp
     v3/hash.cpp
     v3/hashed_id.cpp
