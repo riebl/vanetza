@@ -15,8 +15,7 @@ namespace persistence
  */
 enum class PersistenceError
 {
-    MalformedContent = 1, // content does not encode the expected data
-    ContentMismatch, // well-formed content does not match where it is stored, e.g. a key file's name
+    MalformedContent = 1, // content does not hold the expected data, e.g. undecodable or inconsistent with its location
     EncodingFailure, // data cannot be encoded for storage
 };
 

@@ -162,7 +162,7 @@ TEST_F(FilesystemCredentialStorageTest, unreadable_key_file_is_error)
     EXPECT_FALSE(is_not_found(fetched));
 }
 
-TEST_F(FilesystemCredentialStorageTest, key_file_of_other_key_type_is_content_mismatch)
+TEST_F(FilesystemCredentialStorageTest, key_file_of_other_key_type_is_malformed_content)
 {
     FilesystemCredentialStorage storage = FilesystemCredentialStorage::open(root).value();
     const PublicKey p256 = test_public_key(KeyType::NistP256);
@@ -171,7 +171,7 @@ TEST_F(FilesystemCredentialStorageTest, key_file_of_other_key_type_is_content_mi
 
     vanetza::expected<PrivateKey> fetched = storage.fetch(p256);
     ASSERT_TRUE(fetched.has_error());
-    EXPECT_EQ(vanetza::security::persistence::PersistenceError::ContentMismatch, fetched.error());
+    EXPECT_EQ(vanetza::security::persistence::PersistenceError::MalformedContent, fetched.error());
 }
 
 TEST_F(FilesystemCredentialStorageTest, malformed_public_key_is_invalid_argument)

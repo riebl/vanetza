@@ -23,8 +23,6 @@ public:
         switch (static_cast<PersistenceError>(value)) {
             case PersistenceError::MalformedContent:
                 return "malformed content";
-            case PersistenceError::ContentMismatch:
-                return "content does not match its storage location";
             case PersistenceError::EncodingFailure:
                 return "data cannot be encoded for storage";
             default:

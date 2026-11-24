@@ -80,7 +80,8 @@ expected<PrivateKey> FilesystemCredentialStorage::fetch(const PublicKey& pub)
     if (!keys) {
         return keys.error();
     } else if (keys->private_key.type != pub.type) {
-        return make_error_code(PersistenceError::ContentMismatch);
+        // key file holds a key of other type than its name
+        return make_error_code(PersistenceError::MalformedContent);
     }
     return keys->private_key;
 }
