@@ -134,7 +134,7 @@ expected<bool> PsaCryptoProvider::verify(const Sha384Hash& digest, const Signatu
     return verify_digest(PSA_ALG_SHA_384, digest.octets.data(), digest.octets.size(), signature, key);
 }
 
-expected<AesCcmCiphertext> PsaCryptoProvider::encrypt_aes_ccm(const Aes128Key& key, const ByteBuffer& plaintext)
+expected<AesCcmCiphertext> PsaCryptoProvider::encrypt_aes_ccm(const Aes128Key& key, const byte_view_range& plaintext)
 {
     std::error_code error = psa::initialization_error();
     if (error) {
@@ -166,7 +166,7 @@ expected<AesCcmCiphertext> PsaCryptoProvider::encrypt_aes_ccm(const Aes128Key& k
     return encrypted;
 }
 
-expected<ByteBuffer> PsaCryptoProvider::decrypt_aes_ccm(const Aes128Key& key, const AesCcmCiphertext& encrypted)
+expected<ByteBuffer> PsaCryptoProvider::decrypt_aes_ccm(const Aes128Key& key, const AesCcmCiphertextView& encrypted)
 {
     // authentication tag follows the encrypted payload
     if (encrypted.ciphertext.size() < auth_tag_length) {

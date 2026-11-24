@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/common/byte_view.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -33,8 +34,28 @@ bool operator!=(const Aes128Key& lhs, const Aes128Key& rhs);
 struct AesCcmCiphertext
 {
     static constexpr std::size_t nonce_length = 12;
-    std::array<std::uint8_t, nonce_length> nonce;
+    using Nonce = std::array<std::uint8_t, nonce_length>;
+    Nonce nonce;
     ByteBuffer ciphertext; // including authentication tag
+};
+
+/**
+ * AES-CCM encrypted data viewed without ownership, e.g. inside a decoded message
+ */
+struct AesCcmCiphertextView
+{
+    AesCcmCiphertextView(const AesCcmCiphertext& encrypted) :
+        nonce(encrypted.nonce), ciphertext(create_byte_view(encrypted.ciphertext))
+    {
+    }
+
+    AesCcmCiphertextView(const AesCcmCiphertext::Nonce& nonce, const byte_view_range& ciphertext) :
+        nonce(nonce), ciphertext(ciphertext)
+    {
+    }
+
+    AesCcmCiphertext::Nonce nonce;
+    byte_view_range ciphertext; // including authentication tag
 };
 
 } // namespace security

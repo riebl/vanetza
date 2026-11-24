@@ -6,6 +6,7 @@
 #include <memory>
 
 using vanetza::ByteBuffer;
+using vanetza::create_byte_view;
 using vanetza::expected;
 using namespace vanetza::security;
 
@@ -46,7 +47,7 @@ TEST_F(OpenSslCryptoProviderTest, is_builtin_default)
 TEST_F(OpenSslCryptoProviderTest, tampered_ciphertext_is_reported_with_openssl_error)
 {
     const Aes128Key key {};
-    expected<AesCcmCiphertext> ciphertext = crypto.encrypt_aes_ccm(key, ByteBuffer(10, 0x5A));
+    expected<AesCcmCiphertext> ciphertext = crypto.encrypt_aes_ccm(key, create_byte_view(ByteBuffer(10, 0x5A)));
     ASSERT_TRUE(ciphertext.has_value());
     ciphertext->ciphertext.back() ^= 0x01; // authentication tag
     expected<ByteBuffer> decrypted = crypto.decrypt_aes_ccm(key, *ciphertext);

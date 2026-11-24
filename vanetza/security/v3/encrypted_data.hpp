@@ -1,5 +1,6 @@
 #pragma once
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/expected.hpp>
 #include <vanetza/security/hashed_id.hpp>
 #include <vanetza/security/sha.hpp>
@@ -43,7 +44,11 @@ public:
     EncryptedData();
 
     // encrypt plaintext by key, crypto provider errors pass through
-    std::error_code encrypt(CryptoProvider&, const Aes128Key&, const ByteBuffer& plaintext);
+    std::error_code encrypt(CryptoProvider&, const Aes128Key&, const byte_view_range& plaintext);
+    std::error_code encrypt(CryptoProvider& crypto, const Aes128Key& key, const ByteBuffer& plaintext)
+    {
+        return encrypt(crypto, key, create_byte_view(plaintext));
+    }
 
     // add recipient whose certificate's encryption key decrypts the symmetric key
     std::error_code add_certificate_recipient(const HashedId8& certificate, const EncryptedSymmetricKey&);

@@ -46,12 +46,12 @@ expected<bool> BackendCryptoProvider::verify(const Sha384Hash& digest, const Sig
     return m_backend.verify_digest(key, ByteBuffer(digest.octets.begin(), digest.octets.end()), signature);
 }
 
-expected<AesCcmCiphertext> BackendCryptoProvider::encrypt_aes_ccm(const Aes128Key&, const ByteBuffer&)
+expected<AesCcmCiphertext> BackendCryptoProvider::encrypt_aes_ccm(const Aes128Key&, const byte_view_range&)
 {
     return std::make_error_code(std::errc::operation_not_supported);
 }
 
-expected<ByteBuffer> BackendCryptoProvider::decrypt_aes_ccm(const Aes128Key&, const AesCcmCiphertext&)
+expected<ByteBuffer> BackendCryptoProvider::decrypt_aes_ccm(const Aes128Key&, const AesCcmCiphertextView&)
 {
     return std::make_error_code(std::errc::operation_not_supported);
 }

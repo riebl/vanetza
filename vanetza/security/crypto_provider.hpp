@@ -48,7 +48,7 @@ public:
      * \param plaintext payload
      * \return ciphertext or error, see SecurityModuleError for conditions
      */
-    virtual expected<AesCcmCiphertext> encrypt_aes_ccm(const Aes128Key& key, const ByteBuffer& plaintext) = 0;
+    virtual expected<AesCcmCiphertext> encrypt_aes_ccm(const Aes128Key& key, const byte_view_range& plaintext) = 0;
 
     /**
      * Decrypt AES-CCM ciphertext
@@ -56,7 +56,7 @@ public:
      * \param ciphertext encrypted payload
      * \return payload or error, see SecurityModuleError for conditions
      */
-    virtual expected<ByteBuffer> decrypt_aes_ccm(const Aes128Key& key, const AesCcmCiphertext& ciphertext) = 0;
+    virtual expected<ByteBuffer> decrypt_aes_ccm(const Aes128Key& key, const AesCcmCiphertextView& ciphertext) = 0;
 
     /**
      * Calculate HMAC-SHA256 (RFC 2104), e.g. for keyTag of an authorization request (ETSI TS 102 941 §6.2.3.3.1)

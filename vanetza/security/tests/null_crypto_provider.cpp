@@ -32,12 +32,12 @@ expected<bool> NullCryptoProvider::verify(const Sha384Hash&, const Signature&, c
     return std::make_error_code(std::errc::operation_not_supported);
 }
 
-expected<AesCcmCiphertext> NullCryptoProvider::encrypt_aes_ccm(const Aes128Key&, const ByteBuffer&)
+expected<AesCcmCiphertext> NullCryptoProvider::encrypt_aes_ccm(const Aes128Key&, const byte_view_range&)
 {
     return std::make_error_code(std::errc::operation_not_supported);
 }
 
-expected<ByteBuffer> NullCryptoProvider::decrypt_aes_ccm(const Aes128Key&, const AesCcmCiphertext&)
+expected<ByteBuffer> NullCryptoProvider::decrypt_aes_ccm(const Aes128Key&, const AesCcmCiphertextView&)
 {
     return std::make_error_code(std::errc::operation_not_supported);
 }

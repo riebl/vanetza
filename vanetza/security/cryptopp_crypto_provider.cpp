@@ -66,7 +66,7 @@ expected<bool> CryptoppCryptoProvider::verify(
 }
 
 expected<AesCcmCiphertext> CryptoppCryptoProvider::encrypt_aes_ccm(
-    const Aes128Key& key, const ByteBuffer& plaintext)
+    const Aes128Key& key, const byte_view_range& plaintext)
 {
     AesCcmCiphertext encrypted;
     if (!cryptopp::generate_random(encrypted.nonce.data(), encrypted.nonce.size())) {
@@ -84,7 +84,7 @@ expected<AesCcmCiphertext> CryptoppCryptoProvider::encrypt_aes_ccm(
 }
 
 expected<ByteBuffer> CryptoppCryptoProvider::decrypt_aes_ccm(
-    const Aes128Key& key, const AesCcmCiphertext& encrypted)
+    const Aes128Key& key, const AesCcmCiphertextView& encrypted)
 {
     // authentication tag follows the encrypted payload
     if (encrypted.ciphertext.size() < auth_tag_length) {

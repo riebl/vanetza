@@ -1,6 +1,5 @@
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/byte_view.hpp>
-#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include VANETZA_ASN1_SECURITY_HEADER(RecipientInfo.h)
@@ -105,7 +104,7 @@ EncryptedData::EncryptedData()
     m_struct->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData;
 }
 
-std::error_code EncryptedData::encrypt(CryptoProvider& crypto, const Aes128Key& key, const ByteBuffer& plaintext)
+std::error_code EncryptedData::encrypt(CryptoProvider& crypto, const Aes128Key& key, const byte_view_range& plaintext)
 {
     const expected<AesCcmCiphertext> encrypted = crypto.encrypt_aes_ccm(key, plaintext);
     if (!encrypted) {
@@ -158,12 +157,12 @@ expected<ByteBuffer> EncryptedData::decrypt(CryptoProvider& crypto, const Aes128
         return make_error_code(EncryptedDataError::MissingPskRecipient);
     }
 
-    AesCcmCiphertext ciphertext;
-    if (aes_ccm->nonce.size != ciphertext.nonce.size()) {
+    AesCcmCiphertext::Nonce nonce;
+    if (aes_ccm->nonce.size != nonce.size()) {
         return make_error_code(EncryptedDataError::MalformedNonce);
     }
-    std::copy_n(aes_ccm->nonce.buf, ciphertext.nonce.size(), ciphertext.nonce.begin());
-    ciphertext.ciphertext = vanetza::asn1::to_byte_buffer(aes_ccm->ccmCiphertext);
+    std::copy_n(aes_ccm->nonce.buf, nonce.size(), nonce.begin());
+    const AesCcmCiphertextView ciphertext { nonce, vanetza::asn1::create_byte_view(aes_ccm->ccmCiphertext) };
     return crypto.decrypt_aes_ccm(key, ciphertext);
 }
 

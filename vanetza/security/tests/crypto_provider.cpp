@@ -362,7 +362,7 @@ TEST_P(CryptoProviderTest, mac_vector7)
 
 TEST_P(CryptoProviderTest, aes_ccm_decrypts_own_ciphertext)
 {
-    expected<AesCcmCiphertext> ciphertext = crypto->encrypt_aes_ccm(key, plaintext);
+    expected<AesCcmCiphertext> ciphertext = crypto->encrypt_aes_ccm(key, create_byte_view(plaintext));
     ASSERT_TRUE(ciphertext.has_value());
     EXPECT_NE(plaintext, ciphertext->ciphertext);
     expected<ByteBuffer> decrypted = crypto->decrypt_aes_ccm(key, *ciphertext);
@@ -372,8 +372,8 @@ TEST_P(CryptoProviderTest, aes_ccm_decrypts_own_ciphertext)
 
 TEST_P(CryptoProviderTest, aes_ccm_encrypts_with_fresh_nonces)
 {
-    expected<AesCcmCiphertext> first = crypto->encrypt_aes_ccm(key, plaintext);
-    expected<AesCcmCiphertext> second = crypto->encrypt_aes_ccm(key, plaintext);
+    expected<AesCcmCiphertext> first = crypto->encrypt_aes_ccm(key, create_byte_view(plaintext));
+    expected<AesCcmCiphertext> second = crypto->encrypt_aes_ccm(key, create_byte_view(plaintext));
     ASSERT_TRUE(first.has_value());
     ASSERT_TRUE(second.has_value());
     EXPECT_NE(first->nonce, second->nonce);
@@ -381,7 +381,7 @@ TEST_P(CryptoProviderTest, aes_ccm_encrypts_with_fresh_nonces)
 
 TEST_P(CryptoProviderTest, aes_ccm_rejects_tampered_ciphertext)
 {
-    expected<AesCcmCiphertext> ciphertext = crypto->encrypt_aes_ccm(key, plaintext);
+    expected<AesCcmCiphertext> ciphertext = crypto->encrypt_aes_ccm(key, create_byte_view(plaintext));
     ASSERT_TRUE(ciphertext.has_value());
 
     const struct

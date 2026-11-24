@@ -14,8 +14,8 @@ public:
     Sha384Hash calculate_sha384_hash(const std::uint8_t* buffer, std::size_t length) override;
     expected<bool> verify(const Sha256Hash&, const Signature&, const PublicKey&) override;
     expected<bool> verify(const Sha384Hash&, const Signature&, const PublicKey&) override;
-    expected<AesCcmCiphertext> encrypt_aes_ccm(const Aes128Key&, const ByteBuffer& plaintext) override;
-    expected<ByteBuffer> decrypt_aes_ccm(const Aes128Key&, const AesCcmCiphertext&) override;
+    expected<AesCcmCiphertext> encrypt_aes_ccm(const Aes128Key&, const byte_view_range& plaintext) override;
+    expected<ByteBuffer> decrypt_aes_ccm(const Aes128Key&, const AesCcmCiphertextView&) override;
     expected<Sha256Hmac> calculate_hmac_sha256(const byte_view_range& key, const byte_view_range& data) override;
 
 private:
