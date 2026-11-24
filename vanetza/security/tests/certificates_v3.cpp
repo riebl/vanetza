@@ -3,6 +3,7 @@
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
+#include <vanetza/security/v3/public_key.hpp>
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -17,55 +18,13 @@ namespace v3
 namespace
 {
 
-void assign_compressed(asn1::EccP256CurvePoint& point, const PublicKey& key)
-{
-    switch (key.compression) {
-        case KeyCompression::Y0:
-            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
-            vanetza::asn1::assign(point.choice.compressed_y_0, key.x);
-            break;
-        case KeyCompression::Y1:
-            point.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1;
-            vanetza::asn1::assign(point.choice.compressed_y_1, key.x);
-            break;
-        default:
-            throw std::invalid_argument("public key of certificate is not compressed");
-    }
-}
-
-void assign_compressed(asn1::EccP384CurvePoint& point, const PublicKey& key)
-{
-    switch (key.compression) {
-        case KeyCompression::Y0:
-            point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_0;
-            vanetza::asn1::assign(point.choice.compressed_y_0, key.x);
-            break;
-        case KeyCompression::Y1:
-            point.present = Vanetza_Security2_EccP384CurvePoint_PR_compressed_y_1;
-            vanetza::asn1::assign(point.choice.compressed_y_1, key.x);
-            break;
-        default:
-            throw std::invalid_argument("public key of certificate is not compressed");
-    }
-}
-
+// verification key of a compressed public key, thus the certificate is canonical
 void assign_verification_key(asn1::PublicVerificationKey& verification_key, const PublicKey& key)
 {
-    switch (key.type) {
-        case KeyType::NistP256:
-            verification_key.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaNistP256;
-            assign_compressed(verification_key.choice.ecdsaNistP256, key);
-            break;
-        case KeyType::BrainpoolP256r1:
-            verification_key.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP256r1;
-            assign_compressed(verification_key.choice.ecdsaBrainpoolP256r1, key);
-            break;
-        case KeyType::BrainpoolP384r1:
-            verification_key.present = Vanetza_Security2_PublicVerificationKey_PR_ecdsaBrainpoolP384r1;
-            assign_compressed(verification_key.choice.ecdsaBrainpoolP384r1, key);
-            break;
-        default:
-            throw std::invalid_argument("unsupported key type of certificate");
+    if (key.compression != KeyCompression::Y0 && key.compression != KeyCompression::Y1) {
+        throw std::invalid_argument("public key of certificate is not compressed");
+    } else if (!assign(verification_key, key)) {
+        throw std::invalid_argument("unsupported key type of certificate");
     }
 }
 
