@@ -400,6 +400,16 @@ TEST_F(CryptoProviderVerifyServiceTest, unsupported_issuer_identifier_is_incompa
     EXPECT_EQ(VerificationReport::Incompatible_Protocol, service->verify(message).report);
 }
 
+TEST_F(CryptoProviderVerifyServiceTest, unsupported_signature_type_is_incompatible)
+{
+    v3::SecuredMessage message = sign_message(ticket, ticket_key);
+    auto& signature = message->content->choice.signedData->signature;
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_Signature, &signature);
+    // SM2 is an IEEE 1609.2 signature type unsupported by Vanetza
+    signature.present = Vanetza_Security2_Signature_PR_sm2Signature;
+    EXPECT_EQ(VerificationReport::Incompatible_Protocol, service->verify(message).report);
+}
+
 TEST_F(CryptoProviderVerifyServiceTest, unencodable_message_is_incompatible)
 {
     v3::SecuredMessage message = sign_message(ticket, ticket_key);

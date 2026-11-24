@@ -511,12 +511,6 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
     }
     // TODO further generation time checks depending on application profile
 
-    auto signature = msg.signature();
-    if (!signature) {
-        confirm.report = VerificationReport::Unsigned_Message;
-        return confirm;
-    }
-
     // a non-conforming signer identifier leaves the signer unknown
     const boost::optional<SignerIdentifier> signer_identifier = msg.signer_identifier();
 
