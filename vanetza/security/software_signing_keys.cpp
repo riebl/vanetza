@@ -116,10 +116,7 @@ std::error_code SoftwareSigningKeys::visit_keys(SigningKeyVisitor& visitor)
         return std::error_code(); // without credential storage no keys are stored
     }
     PublicKeyDerivation derivation(*this, visitor);
-    if (m_credential_storage->visit(derivation)) {
-        return make_error_code(SecurityModuleError::ModuleFailure);
-    }
-    return std::error_code();
+    return m_credential_storage->visit(derivation);
 }
 
 expected<PrivateKey> SoftwareSigningKeys::export_key(const KeyReference& reference)
@@ -134,10 +131,7 @@ expected<PrivateKey> SoftwareSigningKeys::export_key(const KeyReference& referen
 
 std::error_code SoftwareSigningKeys::store_credential(const PublicKey& pub_key, const PrivateKey& priv_key)
 {
-    if (m_credential_storage && m_credential_storage->store(pub_key, priv_key)) {
-        return make_error_code(SecurityModuleError::ModuleFailure);
-    }
-    return {};
+    return m_credential_storage ? m_credential_storage->store(pub_key, priv_key) : std::error_code {};
 }
 
 expected<KeyReference> SoftwareSigningKeys::find_key(const PublicKey& key)
@@ -148,8 +142,7 @@ expected<KeyReference> SoftwareSigningKeys::find_key(const PublicKey& key)
 
     const expected<PrivateKey> priv_key = m_credential_storage->fetch(key);
     if (!priv_key) {
-        return make_error_code(priv_key.error() == SecurityModuleError::KeyNotFound ?
-            SecurityModuleError::KeyNotFound : SecurityModuleError::ModuleFailure);
+        return priv_key.error();
     }
 
     // credential storage holds signing keys only, thus any valid key is usable for signing

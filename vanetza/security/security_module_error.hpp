@@ -13,13 +13,14 @@ namespace security
  *
  * Modules without native error codes report these directly via make_error_code().
  * Modules with native error codes map them to these conditions by their own error category.
- * Operating system errors, i.e. codes of std::system_category(), are equivalent to ModuleFailure.
+ * Errors of other origin, e.g. of a credential storage, pass through unchanged,
+ * callers match the specific conditions and treat any other error as a failure.
  */
 enum class SecurityModuleError
 {
     InvalidKeyReference = 1, // module cannot interpret the key reference
     UnsupportedKeyType, // module does not support the requested curve
-    ModuleFailure, // module malfunctioned, e.g. a failed OpenSSL or hardware call
+    ModuleFailure, // module malfunctioned without more specific information, e.g. a failed OpenSSL or hardware call
     KeyNotFound, // module has no key stored for the given public key
     InvalidPublicKey, // public key is no valid point of its curve
     DecryptionFailure, // ciphertext cannot be decrypted, e.g. its authentication tag mismatches

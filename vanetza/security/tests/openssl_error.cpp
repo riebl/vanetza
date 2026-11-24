@@ -52,7 +52,7 @@ TEST(OpenSslError, error_has_given_condition)
     EXPECT_EQ(std::extent<decltype(conditions)>::value, category_names.size());
 }
 
-// operating system failures are module failures whatever the failed operation means
+// operating system failures pass through as errno whatever the failed operation means
 TEST(OpenSslError, system_error_is_taken_as_errno)
 {
     ERR_clear_error();
@@ -60,7 +60,7 @@ TEST(OpenSslError, system_error_is_taken_as_errno)
 
     const std::error_code error = take_openssl_error(SecurityModuleError::DecryptionFailure);
     EXPECT_EQ(std::error_code(ENOENT, std::system_category()), error);
-    EXPECT_EQ(SecurityModuleError::ModuleFailure, error);
+    EXPECT_NE(SecurityModuleError::DecryptionFailure, error);
 }
 
 // OpenSSL queues a system error without errno if a failed system call did not set errno
