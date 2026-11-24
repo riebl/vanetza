@@ -15,7 +15,7 @@ TEST(FnDsa512Backend, signature_by_created_key_verifies)
     const ByteBuffer data { 1, 2, 3, 4 };
     expected<pqc::Signature> signature = backend->sign(key->reference, data);
     ASSERT_TRUE(signature.has_value());
-    EXPECT_TRUE(backend->verify(key->public_key, data, *signature));
+    EXPECT_TRUE(backend->verify(key->public_key, data, *signature).value());
 }
 
 TEST(FnDsa512Backend, reference_of_wrong_size_is_invalid)

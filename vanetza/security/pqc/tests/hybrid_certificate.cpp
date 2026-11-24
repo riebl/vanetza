@@ -203,14 +203,14 @@ TEST(HybridCertificate, fndsa512_backend_rejects_invalid_material_sizes)
 
     EXPECT_EQ(pqc::fndsa512_public_key_size, key.public_key.bytes.size());
     EXPECT_EQ(pqc::fndsa512_signature_size, signature.bytes.size());
-    EXPECT_TRUE(backend->verify(key.public_key, message, signature));
+    EXPECT_TRUE(backend->verify(key.public_key, message, signature).value());
 
     pqc::PublicKey short_key { ByteBuffer(1, 0) };
     KeyReference invalid_reference { ByteBuffer(1, 0) };
     pqc::Signature short_signature { ByteBuffer(1, 0) };
     EXPECT_EQ(SecurityModuleError::InvalidKeyReference, backend->sign(invalid_reference, message).error());
-    EXPECT_FALSE(backend->verify(short_key, message, signature));
-    EXPECT_FALSE(backend->verify(key.public_key, message, short_signature));
+    EXPECT_FALSE(backend->verify(short_key, message, signature).value());
+    EXPECT_FALSE(backend->verify(key.public_key, message, short_signature).value());
 }
 
 TEST(HybridCertificate, material_roundtrips_through_oer)

@@ -2,7 +2,6 @@
 #include <vanetza/security/security_module_error.hpp>
 #include <oqs/oqs.h>
 #include <memory>
-#include <stdexcept>
 
 namespace vanetza
 {
@@ -16,19 +15,15 @@ namespace
 
 using OqsSignature = std::unique_ptr<OQS_SIG, decltype(&OQS_SIG_free)>;
 
+// signature context, nullptr if liboqs lacks Falcon-padded-512 or its parameters mismatch the ASN.1 profile
 OqsSignature create_signature_context()
 {
     OqsSignature context { OQS_SIG_new(OQS_SIG_alg_falcon_padded_512), OQS_SIG_free };
-    if (!context) {
-        throw std::runtime_error("liboqs does not provide Falcon-padded-512");
-    }
-
-    if (context->length_public_key != fndsa512_public_key_size ||
+    if (context && (context->length_public_key != fndsa512_public_key_size ||
             context->length_secret_key != fndsa512_private_key_size ||
-            context->length_signature != fndsa512_signature_size) {
-        throw std::runtime_error("liboqs Falcon-padded-512 parameters do not match the ASN.1 profile");
+            context->length_signature != fndsa512_signature_size)) {
+        context.reset();
     }
-
     return context;
 }
 
@@ -38,6 +33,9 @@ public:
     expected<SigningKey> create_signing_key() override
     {
         auto context = create_signature_context();
+        if (!context) {
+            return make_error_code(SecurityModuleError::ModuleFailure);
+        }
         SigningKey key;
         key.reference.data.resize(fndsa512_private_key_size);
         key.public_key.bytes.resize(fndsa512_public_key_size);
@@ -59,6 +57,9 @@ private:
         }
 
         auto context = create_signature_context();
+        if (!context) {
+            return make_error_code(SecurityModuleError::ModuleFailure);
+        }
         Signature signature;
         signature.bytes.resize(fndsa512_signature_size);
         std::size_t signature_size = 0;
@@ -71,7 +72,8 @@ private:
         return signature;
     }
 
-    bool do_verify(const PublicKey& public_key, const byte_view_range& data, const Signature& signature) override
+    expected<bool> do_verify(
+        const PublicKey& public_key, const byte_view_range& data, const Signature& signature) override
     {
         if (public_key.bytes.size() != fndsa512_public_key_size ||
                 signature.bytes.size() != fndsa512_signature_size) {
@@ -79,6 +81,9 @@ private:
         }
 
         auto context = create_signature_context();
+        if (!context) {
+            return make_error_code(SecurityModuleError::ModuleFailure);
+        }
         return OQS_SIG_verify(
             context.get(), data.data(), data.size(), signature.bytes.data(),
             signature.bytes.size(), public_key.bytes.data()) == OQS_SUCCESS;

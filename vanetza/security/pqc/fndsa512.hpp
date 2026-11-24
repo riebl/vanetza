@@ -72,14 +72,14 @@ public:
      * \param key public key of signer
      * \param data signed data
      * \param signature signature of data
-     * \return true if signature is valid
+     * \return true for a valid, false for an invalid signature or error, see SecurityModuleError for conditions
      */
-    bool verify(const PublicKey& key, const byte_view_range& data, const Signature& signature)
+    expected<bool> verify(const PublicKey& key, const byte_view_range& data, const Signature& signature)
     {
         return do_verify(key, data, signature);
     }
 
-    bool verify(const PublicKey& key, const ByteBuffer& data, const Signature& signature)
+    expected<bool> verify(const PublicKey& key, const ByteBuffer& data, const Signature& signature)
     {
         return do_verify(key, create_byte_view(data), signature);
     }
@@ -89,7 +89,7 @@ public:
 private:
     // implementations of the sign() and verify() facades
     virtual expected<Signature> do_sign(const KeyReference& key, const byte_view_range& data) = 0;
-    virtual bool do_verify(const PublicKey& key, const byte_view_range& data, const Signature& signature) = 0;
+    virtual expected<bool> do_verify(const PublicKey& key, const byte_view_range& data, const Signature& signature) = 0;
 };
 
 /**

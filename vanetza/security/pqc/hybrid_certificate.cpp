@@ -343,7 +343,7 @@ void sign_alternative_certificate(
     } else if (!signature) {
         throw std::runtime_error("FN-DSA-512 signing failed");
     }
-    if (!backend.verify(*public_key, octets(*digest), *signature)) {
+    if (!backend.verify(*public_key, octets(*digest), *signature).value_or(false)) {
         throw std::invalid_argument(
             "FN-DSA-512 private key does not match the issuer certificate public key");
     }
@@ -368,12 +368,7 @@ bool verify_alternative_certificate(
     if (!digest) {
         return false;
     }
-    try {
-        return backend.verify(*public_key, octets(*digest), *signature);
-    } catch (const std::exception&) {
-        // FN-DSA backend reports an unusable liboqs configuration by exception
-        return false;
-    }
+    return backend.verify(*public_key, octets(*digest), *signature).value_or(false);
 }
 
 } // namespace pqc
