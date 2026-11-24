@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <vanetza/common/manual_runtime.hpp>
 #include <vanetza/common/stored_position_provider.hpp>
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/crypto_provider_verify_service.hpp>
 #include <vanetza/security/security_module.hpp>
@@ -120,8 +121,7 @@ TEST(SecuredMessageV3, sign_and_verify)
     StoredPositionProvider position_provider;
     ManualRuntime runtime { Clock::at("2024-08-12 11:30") };
     v3::NaiveCredentialProvider credentials { *module, *crypto };
-    const std::error_code error = credentials.issue_certificates(runtime.now());
-    ASSERT_FALSE(error) << error.message();
+    ASSERT_SUCCESS(credentials.issue_certificates(runtime.now()));
     v3::CertificateCache cache { *crypto };
     v3::DefaultSignHeaderPolicy sign_header_policy { runtime, *crypto, position_provider, cache };
     v3::NullCertificateValidator cert_validator;

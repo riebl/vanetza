@@ -1,3 +1,4 @@
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/persistence/error.hpp>
 #include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/persistence/tests/temporary_file.hpp>
@@ -92,7 +93,7 @@ TEST_F(PersistenceVisitFilesTest, regular_files_of_extension)
         visited.insert(path.filename().string());
         return true;
     });
-    EXPECT_FALSE(error);
+    EXPECT_SUCCESS(error);
     EXPECT_EQ((std::set<std::string> { "a.pem", "b.pem" }), visited);
 }
 
@@ -103,7 +104,7 @@ TEST_F(PersistenceVisitFilesTest, false_stops_visiting)
         ++visits;
         return false;
     });
-    EXPECT_FALSE(error);
+    EXPECT_SUCCESS(error);
     EXPECT_EQ(1, visits);
 }
 

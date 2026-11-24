@@ -15,6 +15,7 @@
 #include <vanetza/security/v3/trust_store.hpp>
 #include <gtest/gtest.h>
 #include <vanetza/asn1/support/OCTET_STRING.h>
+#include <vanetza/common/tests/error_code.hpp>
 #include <cstring>
 #include <memory>
 
@@ -52,8 +53,7 @@ public:
             GTEST_SKIP() << "no crypto provider or security module built in";
         }
         credentials = std::make_unique<NaiveCredentialProvider>(*security, *crypto);
-        const std::error_code error = credentials->issue_certificates(runtime.now());
-        ASSERT_FALSE(error) << error.message();
+        ASSERT_SUCCESS(credentials->issue_certificates(runtime.now()));
         ASSERT_TRUE(credentials->root_certificate() && credentials->aa_certificate());
         ASSERT_TRUE(credentials->signing_credential(aid::CA)) << "ticket permits CA";
 

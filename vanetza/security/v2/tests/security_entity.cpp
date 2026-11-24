@@ -2,6 +2,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/manual_runtime.hpp>
 #include <vanetza/common/stored_position_provider.hpp>
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/crypto_provider_verify_service.hpp>
 #include <vanetza/security/delegating_security_entity.hpp>
@@ -114,8 +115,7 @@ protected:
         expected_payload[OsiLayer::Transport] = ByteBuffer {89, 27, 1, 4, 18, 85};
 
         chain = std::make_unique<TestChain>(*module, *crypto);
-        const std::error_code error = chain->issue(runtime.now());
-        ASSERT_FALSE(error) << error.message();
+        ASSERT_SUCCESS(chain->issue(runtime.now()));
         trust_store.insert(chain->root_certificate());
         cert_cache.insert(chain->aa_certificate());
 
@@ -233,8 +233,7 @@ TEST_F(SecurityEntityTest, mutual_acceptance_impl)
         ASSERT_TRUE(signer_module && signer_crypto && verifier_crypto);
 
         TestChain signer_chain(*signer_module, *signer_crypto);
-        const std::error_code error = signer_chain.issue(runtime.now());
-        ASSERT_FALSE(error) << error.message();
+        ASSERT_SUCCESS(signer_chain.issue(runtime.now()));
         trust_store.insert(signer_chain.root_certificate());
         cert_cache.insert(signer_chain.aa_certificate());
 

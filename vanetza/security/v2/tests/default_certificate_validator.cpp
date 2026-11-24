@@ -1,4 +1,5 @@
 #include <vanetza/common/manual_runtime.hpp>
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/tests/null_crypto_provider.hpp>
@@ -35,8 +36,7 @@ protected:
             GTEST_SKIP() << "no crypto provider or security module built in";
         }
         chain = std::make_unique<TestChain>(*security, *crypto);
-        const std::error_code error = chain->issue(runtime.now());
-        ASSERT_FALSE(error) << error.message();
+        ASSERT_SUCCESS(chain->issue(runtime.now()));
 
         trust_store.insert(chain->root_certificate());
         cert_cache.insert(chain->aa_certificate());

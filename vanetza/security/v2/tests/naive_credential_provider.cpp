@@ -1,4 +1,5 @@
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/memory_credential_storage.hpp>
 #include <vanetza/security/security_module.hpp>
@@ -30,7 +31,7 @@ protected:
     {
         auto provider = std::make_unique<NaiveCredentialProvider>(security, *crypto);
         const std::error_code error = provider->issue_certificates(now);
-        EXPECT_FALSE(error) << error.message();
+        EXPECT_SUCCESS(error);
         return error ? nullptr : std::move(provider);
     }
 
