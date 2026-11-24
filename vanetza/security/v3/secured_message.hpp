@@ -13,11 +13,11 @@
 #include <vanetza/security/signature.hpp>
 #include <vanetza/security/v3/asn1_types.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/secured_data.hpp>
 #include <vanetza/security/v3/signer_identifier.hpp>
 
 #include <boost/optional/optional_fwd.hpp>
 #include <boost/variant/variant_fwd.hpp>
-#include <array>
 #include <cstdint>
 #include <list>
 
@@ -32,17 +32,14 @@ struct Aes128Key;
 namespace v3
 {
 
-struct SecuredMessage : public asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>
+struct SecuredMessage : public SecuredData
 {
     using Time64 = std::uint64_t;
     using SignerIdentifier = v3::SignerIdentifier;
 
-    SecuredMessage();
     static SecuredMessage with_signed_data();
     static SecuredMessage with_signed_data_hash();
-    static SecuredMessage with_encrypted_data();
 
-    uint8_t protocol_version() const;
     ItsAid its_aid() const;
     PacketVariant payload() const;
 
@@ -58,8 +55,6 @@ struct SecuredMessage : public asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>
      */
     boost::optional<HashedId8> certificate_id() const;
 
-    bool is_signed() const;
-    bool is_encrypted() const;
     boost::optional<Time64> generation_time() const;
     boost::optional<Signature> signature() const;
     // signer of signed data, none for other content or a non-conforming signer identifier
@@ -90,18 +85,6 @@ struct SecuredMessage : public asn1::asn1c_oer_wrapper<asn1::EtsiTs103097Data>
     void set_signer_identifier(const HashedId8&);
     void set_signer_identifier(const Certificate&);
     void set_requested_certificate(const Certificate&);
-
-    void get_aes_ccm_ciphertext(ByteBuffer& ccm_ciphertext, std::array<uint8_t, 12>& nonce) const;
-    void set_aes_ccm_ciphertext(const ByteBuffer& ccm_ciphertext, const std::array<uint8_t, 12>& nonce);
-    void set_cert_recip_info(const HashedId8& recipient_id,
-                             const std::array<uint8_t, 16>& ecies_ciphertext,
-                             const std::array<uint8_t, 16>& ecies_tag,
-                             const PublicKey& ecies_pub_key);
-
-    /**
-     * \deprecated unused, recipient matching is to be provided by a function with CryptoProvider
-     */
-    bool check_psk_match(const std::array<uint8_t, 16>& psk) const;
 };
 
 /**
