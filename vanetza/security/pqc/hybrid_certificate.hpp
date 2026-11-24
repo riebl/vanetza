@@ -6,6 +6,8 @@
 #include <vanetza/security/pqc/fndsa512.hpp>
 #include <vanetza/security/sha.hpp>
 #include <boost/optional/optional.hpp>
+#include <system_error>
+#include <type_traits>
 
 namespace vanetza
 {
@@ -40,12 +42,27 @@ enum class MaterialState
     Inconsistent,
 };
 
+/**
+ * Reasons why a hybrid certificate cannot be signed
+ */
+enum class HybridCertificateError
+{
+    MissingIssuer = 1, // issuer certificate is required but missing
+    MissingIssuerKey, // issuer certificate lacks the verification key
+    KeyMismatch, // signing key does not match the issuer certificate
+    UncomputableHash, // certificate hash is not computable
+    MalformedMaterial, // key or signature of invalid size or type
+};
+
+const std::error_category& hybrid_certificate_category() noexcept;
+std::error_code make_error_code(HybridCertificateError) noexcept;
+
 boost::optional<PublicKey> get_alternative_public_key(const v3::CertificateView&);
 boost::optional<Signature> get_alternative_signature(const v3::CertificateView&);
 MaterialState alternative_material_state(const v3::CertificateView&);
 
-void set_alternative_public_key(v3::Certificate&, const PublicKey&);
-void set_alternative_signature(v3::Certificate&, const Signature&);
+std::error_code set_alternative_public_key(v3::Certificate&, const PublicKey&);
+std::error_code set_alternative_signature(v3::Certificate&, const Signature&);
 void clear_alternative_public_key(v3::Certificate&);
 void clear_alternative_signature(v3::Certificate&);
 
@@ -64,14 +81,14 @@ boost::optional<SomeHash> calculate_certificate_hash(
     const v3::CertificateView* issuer, SignatureLayer);
 
 /** Sign or verify the outer, classical certificate signature. */
-void sign_primary_certificate(
+std::error_code sign_primary_certificate(
     v3::Certificate&, const v3::CertificateView* issuer, CryptoProvider&, SecurityModule&,
     const KeyReference& issuer_key);
 bool verify_primary_certificate(
     const v3::CertificateView&, const v3::CertificateView* issuer, CryptoProvider&);
 
 /** Sign or verify the inner FN-DSA-512 certificate signature. */
-void sign_alternative_certificate(
+std::error_code sign_alternative_certificate(
     v3::Certificate&, const v3::CertificateView* issuer, CryptoProvider&, Backend&, const KeyReference& issuer_key);
 bool verify_alternative_certificate(
     const v3::CertificateView&, const v3::CertificateView* issuer, CryptoProvider&, Backend&);
@@ -79,3 +96,11 @@ bool verify_alternative_certificate(
 } // namespace pqc
 } // namespace security
 } // namespace vanetza
+
+namespace std
+{
+
+template<>
+struct is_error_code_enum<vanetza::security::pqc::HybridCertificateError> : true_type {};
+
+} // namespace std

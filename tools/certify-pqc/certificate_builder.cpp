@@ -12,6 +12,7 @@
 #include <array>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace vanetza
@@ -25,6 +26,14 @@ namespace certificate_builder
 
 namespace
 {
+
+// signing failures abort building a certificate
+void require(std::error_code error, const char* action)
+{
+    if (error) {
+        throw std::runtime_error(std::string(action) + " failed: " + error.message());
+    }
+}
 
 void assign_octets(OCTET_STRING_t& destination, const void* source, std::size_t size)
 {
@@ -225,7 +234,7 @@ v3::Certificate build_ecc_root_certificate(
     certificate.add_app_permission(aid::CRL, ByteBuffer { 1 });
     certificate.add_app_permission(aid::CTL, ByteBuffer { 0x18 });
 
-    sign_primary_certificate(certificate, nullptr, crypto, module, subject_key);
+    require(sign_primary_certificate(certificate, nullptr, crypto, module, subject_key), "ECC certificate signing");
     return canonical_certificate(std::move(certificate));
 }
 
@@ -242,9 +251,10 @@ v3::Certificate build_hybrid_root_certificate(
     certificate.add_app_permission(aid::CRL, ByteBuffer { 1 });
     certificate.add_app_permission(aid::CTL, ByteBuffer { 0x18 });
 
-    set_alternative_public_key(certificate, subject_pqc_key.public_key);
-    sign_alternative_certificate(certificate, nullptr, crypto, pqc_backend, subject_pqc_key.reference);
-    sign_primary_certificate(certificate, nullptr, crypto, module, subject_key);
+    require(set_alternative_public_key(certificate, subject_pqc_key.public_key), "setting the FN-DSA-512 public key");
+    require(sign_alternative_certificate(certificate, nullptr, crypto, pqc_backend, subject_pqc_key.reference),
+        "FN-DSA-512 certificate signing");
+    require(sign_primary_certificate(certificate, nullptr, crypto, module, subject_key), "ECC certificate signing");
     return canonical_certificate(std::move(certificate));
 }
 
@@ -261,7 +271,9 @@ v3::Certificate build_ecc_authorization_authority_certificate(
     add_issue_permissions(certificate, parameters.application_ids);
     set_encryption_key(certificate, subject_key);
 
-    sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key);
+    require(sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key),
+
+        "ECC certificate signing");
     return canonical_certificate(std::move(certificate));
 }
 
@@ -279,9 +291,11 @@ v3::Certificate build_hybrid_authorization_authority_certificate(
     add_issue_permissions(certificate, parameters.application_ids);
     set_encryption_key(certificate, subject_key);
 
-    set_alternative_public_key(certificate, subject_pqc_key);
-    sign_alternative_certificate(certificate, &issuer_certificate, crypto, pqc_backend, issuer_pqc_key);
-    sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key);
+    require(set_alternative_public_key(certificate, subject_pqc_key), "setting the FN-DSA-512 public key");
+    require(sign_alternative_certificate(certificate, &issuer_certificate, crypto, pqc_backend, issuer_pqc_key),
+        "FN-DSA-512 certificate signing");
+    require(sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key),
+        "ECC certificate signing");
     return canonical_certificate(std::move(certificate));
 }
 
@@ -297,7 +311,9 @@ v3::Certificate build_ecc_authorization_ticket(
     certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
     add_application_permissions(certificate, parameters.application_ids);
 
-    sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key);
+    require(sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key),
+
+        "ECC certificate signing");
     return canonical_certificate(std::move(certificate));
 }
 
@@ -314,8 +330,11 @@ v3::Certificate build_hybrid_authorization_ticket(
     certificate->toBeSigned.id.present = Vanetza_Security2_CertificateId_PR_none;
     add_application_permissions(certificate, parameters.application_ids);
 
-    sign_alternative_certificate(certificate, &issuer_certificate, crypto, pqc_backend, issuer_pqc_key);
-    sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key);
+    require(sign_alternative_certificate(certificate, &issuer_certificate, crypto, pqc_backend, issuer_pqc_key),
+
+        "FN-DSA-512 certificate signing");
+    require(sign_primary_certificate(certificate, &issuer_certificate, crypto, module, issuer_key),
+        "ECC certificate signing");
     return canonical_certificate(std::move(certificate));
 }
 

@@ -2,6 +2,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
 #include VANETZA_ASN1_SECURITY_HEADER(PsidGroupPermissions.h)
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/ecc_point.hpp>
 #include <vanetza/security/pqc/fndsa512.hpp>
@@ -124,33 +125,33 @@ struct Chain
 
         root = make_certificate(*crypto, ecc_public_key(root_ecc_key), nullptr, true);
         if (hybrid_material) {
-            pqc::set_alternative_public_key(root, root_pqc_pair.public_key);
+            EXPECT_SUCCESS(pqc::set_alternative_public_key(root, root_pqc_pair.public_key));
             sign_hybrid(root, nullptr, root_ecc_key, root_pqc_pair.reference);
         } else {
-            pqc::sign_primary_certificate(root, nullptr, *crypto, *security, root_ecc_key);
+            EXPECT_SUCCESS(pqc::sign_primary_certificate(root, nullptr, *crypto, *security, root_ecc_key));
         }
 
         aa = make_certificate(*crypto, ecc_public_key(aa_ecc_key), &root, true);
         if (hybrid_material) {
-            pqc::set_alternative_public_key(aa, aa_pqc_pair.public_key);
+            EXPECT_SUCCESS(pqc::set_alternative_public_key(aa, aa_pqc_pair.public_key));
             sign_hybrid(aa, &root, root_ecc_key, root_pqc_pair.reference);
         } else {
-            pqc::sign_primary_certificate(aa, &root, *crypto, *security, root_ecc_key);
+            EXPECT_SUCCESS(pqc::sign_primary_certificate(aa, &root, *crypto, *security, root_ecc_key));
         }
 
         at = make_certificate(*crypto, ecc_public_key(at_ecc_key), &aa, false);
         if (hybrid_material) {
             sign_hybrid(at, &aa, aa_ecc_key, aa_pqc_pair.reference);
         } else {
-            pqc::sign_primary_certificate(at, &aa, *crypto, *security, aa_ecc_key);
+            EXPECT_SUCCESS(pqc::sign_primary_certificate(at, &aa, *crypto, *security, aa_ecc_key));
         }
     }
 
     void sign_hybrid(
         Certificate& subject, const Certificate* issuer, const KeyReference& ecc_key, const KeyReference& pqc_key)
     {
-        pqc::sign_alternative_certificate(subject, issuer, *crypto, *pqc_backend, pqc_key);
-        pqc::sign_primary_certificate(subject, issuer, *crypto, *security, ecc_key);
+        EXPECT_SUCCESS(pqc::sign_alternative_certificate(subject, issuer, *crypto, *pqc_backend, pqc_key));
+        EXPECT_SUCCESS(pqc::sign_primary_certificate(subject, issuer, *crypto, *security, ecc_key));
     }
 
     PublicKey ecc_public_key(const KeyReference& key)
@@ -297,11 +298,9 @@ TEST(HybridCertificate, signing_rejects_mismatched_alternative_private_key)
     const auto unrelated_key_pair = chain.pqc_backend->create_signing_key().value();
     pqc::clear_alternative_signature(chain.at);
 
-    EXPECT_THROW(
+    EXPECT_EQ(pqc::HybridCertificateError::KeyMismatch,
         pqc::sign_alternative_certificate(
-            chain.at, &chain.aa, *chain.crypto, *chain.pqc_backend,
-            unrelated_key_pair.reference),
-        std::invalid_argument);
+            chain.at, &chain.aa, *chain.crypto, *chain.pqc_backend, unrelated_key_pair.reference));
     EXPECT_FALSE(pqc::get_alternative_signature(chain.at));
 }
 
@@ -312,9 +311,8 @@ TEST(HybridCertificate, signing_rejects_unusable_alternative_key_reference)
     truncated.data.pop_back();
     pqc::clear_alternative_signature(chain.at);
 
-    EXPECT_THROW(
-        pqc::sign_alternative_certificate(chain.at, &chain.aa, *chain.crypto, *chain.pqc_backend, truncated),
-        std::invalid_argument);
+    EXPECT_EQ(SecurityModuleError::InvalidKeyReference,
+        pqc::sign_alternative_certificate(chain.at, &chain.aa, *chain.crypto, *chain.pqc_backend, truncated));
     EXPECT_FALSE(pqc::get_alternative_signature(chain.at));
 }
 
@@ -323,9 +321,8 @@ TEST(HybridCertificate, signing_rejects_mismatched_primary_private_key)
     Chain chain;
     const KeyReference unrelated_key = chain.security->create_signing_key(KeyType::NistP256).value();
 
-    EXPECT_THROW(
-        pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, unrelated_key),
-        std::invalid_argument);
+    EXPECT_EQ(pqc::HybridCertificateError::KeyMismatch,
+        pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, unrelated_key));
     EXPECT_TRUE(pqc::verify_primary_certificate(
         chain.at, &chain.aa, *chain.crypto));
 }
@@ -336,9 +333,8 @@ TEST(HybridCertificate, signing_rejects_unusable_primary_key_reference)
     KeyReference truncated = chain.aa_ecc_key;
     truncated.data.pop_back();
 
-    EXPECT_THROW(
-        pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, truncated),
-        std::invalid_argument);
+    EXPECT_EQ(SecurityModuleError::InvalidKeyReference,
+        pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, truncated));
     EXPECT_TRUE(pqc::verify_primary_certificate(chain.at, &chain.aa, *chain.crypto));
 }
 
@@ -348,14 +344,15 @@ TEST(HybridCertificate, primary_signature_covers_alternative_signature)
     auto signature = pqc::get_alternative_signature(chain.at);
     ASSERT_TRUE(signature);
     signature->bytes.front() ^= 0x01;
-    pqc::set_alternative_signature(chain.at, *signature);
+    EXPECT_SUCCESS(pqc::set_alternative_signature(chain.at, *signature));
 
     EXPECT_FALSE(pqc::verify_alternative_certificate(
         chain.at, &chain.aa, *chain.crypto, *chain.pqc_backend));
     EXPECT_FALSE(pqc::verify_primary_certificate(chain.at, &chain.aa, *chain.crypto));
 
-    pqc::sign_primary_certificate(
-        chain.at, &chain.aa, *chain.crypto, *chain.security, chain.aa_ecc_key);
+    EXPECT_SUCCESS(
+
+        pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, chain.aa_ecc_key));
     EXPECT_TRUE(pqc::verify_primary_certificate(chain.at, &chain.aa, *chain.crypto));
     EXPECT_FALSE(pqc::verify_alternative_certificate(
         chain.at, &chain.aa, *chain.crypto, *chain.pqc_backend));
@@ -407,8 +404,8 @@ TEST(HybridCertificate, hybrid_policy_rejects_incomplete_authority_material)
 {
     Chain chain;
     pqc::clear_alternative_signature(chain.aa);
-    pqc::sign_primary_certificate(
-        chain.aa, &chain.root, *chain.crypto, *chain.security, chain.root_ecc_key);
+    EXPECT_SUCCESS(
+        pqc::sign_primary_certificate(chain.aa, &chain.root, *chain.crypto, *chain.security, chain.root_ecc_key));
 
     chain.at = make_certificate(*chain.crypto, chain.ecc_public_key(chain.at_ecc_key), &chain.aa, false);
     chain.sign_hybrid(chain.at, &chain.aa, chain.aa_ecc_key, chain.aa_pqc_pair.reference);
@@ -427,9 +424,9 @@ TEST(HybridCertificate, classical_policy_still_verifies_outer_signature)
     auto signature = pqc::get_alternative_signature(chain.at);
     ASSERT_TRUE(signature);
     signature->bytes.front() ^= 0x01;
-    pqc::set_alternative_signature(chain.at, *signature);
-    pqc::sign_primary_certificate(
-        chain.at, &chain.aa, *chain.crypto, *chain.security, chain.aa_ecc_key);
+    EXPECT_SUCCESS(pqc::set_alternative_signature(chain.at, *signature));
+    EXPECT_SUCCESS(
+        pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, chain.aa_ecc_key));
 
     EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
         validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridRequired));
@@ -462,7 +459,7 @@ TEST(HybridCertificate, every_policy_rejects_a_broken_primary_signature)
 TEST(HybridCertificate, authorization_ticket_rejects_alternative_public_key)
 {
     Chain chain;
-    pqc::set_alternative_public_key(chain.at, chain.aa_pqc_pair.public_key);
+    EXPECT_SUCCESS(pqc::set_alternative_public_key(chain.at, chain.aa_pqc_pair.public_key));
     EXPECT_EQ(pqc::MaterialState::Inconsistent,
         pqc::alternative_material_state(chain.at));
 }
@@ -471,8 +468,8 @@ TEST(HybridCertificate, unsupported_alternative_choice_is_not_treated_as_absent)
 {
     Chain chain;
     set_unsupported_alternative_signature(chain.at);
-    pqc::sign_primary_certificate(
-        chain.at, &chain.aa, *chain.crypto, *chain.security, chain.aa_ecc_key);
+    EXPECT_SUCCESS(
+        pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, chain.aa_ecc_key));
 
     EXPECT_EQ(pqc::MaterialState::Inconsistent,
         pqc::alternative_material_state(chain.at));

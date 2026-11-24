@@ -1,5 +1,6 @@
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
 #include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(PublicVerificationKey.h)
@@ -11,8 +12,7 @@
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/signature.hpp>
-#include <limits>
-#include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace vanetza
@@ -28,26 +28,16 @@ using v3::CertificateView;
 namespace
 {
 
+// copy of a view's certificate, none for a malformed or empty view
 boost::optional<Certificate> copy_certificate(const CertificateView& view)
 {
-    try {
-        Certificate certificate;
-        if (certificate.decode(view.encode())) {
-            return certificate;
-        }
-    } catch (const std::exception&) {
-        // A malformed or empty view cannot expose hybrid certificate data.
+    vanetza::asn1::asn1c_error error;
+    const ByteBuffer encoded = view.encode(error);
+    Certificate certificate;
+    if (!error && certificate.decode(encoded)) {
+        return certificate;
     }
     return boost::none;
-}
-
-Certificate copy_certificate_or_throw(const CertificateView& view)
-{
-    auto certificate = copy_certificate(view);
-    if (!certificate) {
-        throw std::invalid_argument("certificate cannot be encoded and decoded");
-    }
-    return std::move(*certificate);
 }
 
 boost::optional<PublicKey> extract_alternative_public_key(const Certificate& certificate)
@@ -74,22 +64,13 @@ boost::optional<Signature> extract_alternative_signature(const Certificate& cert
         boost::optional<Signature> { std::move(result) } : boost::none;
 }
 
-void assign_octets(OCTET_STRING_t& destination, const ByteBuffer& source)
-{
-    if (source.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
-            OCTET_STRING_fromBuf(&destination,
-                reinterpret_cast<const char*>(source.data()),
-                static_cast<int>(source.size())) != 0) {
-        throw std::runtime_error("cannot allocate ASN.1 octet string");
-    }
-}
-
-void set_primary_signature(
+std::error_code set_primary_signature(
     Certificate& certificate, const ::vanetza::security::Signature& signature)
 {
-    if (signature.r.size() != key_length(signature.type) ||
-            signature.s.size() != key_length(signature.type)) {
-        throw std::invalid_argument("ECC certificate signature has an invalid size");
+    // reject before modifying the certificate, key_length is zero for unsupported types
+    const std::size_t length = key_length(signature.type);
+    if (length == 0 || signature.r.size() != length || signature.s.size() != length) {
+        return make_error_code(HybridCertificateError::MalformedMaterial);
     }
 
     if (certificate->signature) {
@@ -117,17 +98,18 @@ void set_primary_signature(
             s = &certificate->signature->choice.ecdsaBrainpoolP384r1Signature.sSig;
             break;
         default:
-            throw std::invalid_argument("unsupported ECC certificate signature type");
+            return make_error_code(HybridCertificateError::MalformedMaterial);
     }
 
     if (r256) {
         r256->present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-        assign_octets(r256->choice.x_only, signature.r);
+        vanetza::asn1::assign(r256->choice.x_only, signature.r);
     } else {
         r384->present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-        assign_octets(r384->choice.x_only, signature.r);
+        vanetza::asn1::assign(r384->choice.x_only, signature.r);
     }
-    assign_octets(*s, signature.s);
+    vanetza::asn1::assign(*s, signature.s);
+    return {};
 }
 
 // certificate whose key signs subject, nullptr if a non-self-signed subject lacks its issuer
@@ -205,32 +187,32 @@ MaterialState alternative_material_state(const CertificateView& view)
     return MaterialState::Inconsistent;
 }
 
-void set_alternative_public_key(Certificate& certificate, const PublicKey& key)
+std::error_code set_alternative_public_key(Certificate& certificate, const PublicKey& key)
 {
     if (key.bytes.size() != fndsa512_public_key_size) {
-        throw std::invalid_argument("FN-DSA-512 public key has an invalid size");
+        return make_error_code(HybridCertificateError::MalformedMaterial);
     }
     clear_alternative_public_key(certificate);
     certificate->toBeSigned.altVerificationKey =
         vanetza::asn1::allocate<v3::asn1::PublicVerificationKey>();
     certificate->toBeSigned.altVerificationKey->present =
         Vanetza_Security2_PublicVerificationKey_PR_fnDsa512;
-    assign_octets(certificate->toBeSigned.altVerificationKey->choice.fnDsa512, key.bytes);
+    vanetza::asn1::assign(certificate->toBeSigned.altVerificationKey->choice.fnDsa512, key.bytes);
+    return {};
 }
 
-void set_alternative_signature(Certificate& certificate, const Signature& signature)
+std::error_code set_alternative_signature(Certificate& certificate, const Signature& signature)
 {
     if (signature.bytes.size() != fndsa512_signature_size) {
-        throw std::invalid_argument("FN-DSA-512 signature has an invalid size");
+        return make_error_code(HybridCertificateError::MalformedMaterial);
     }
     clear_alternative_signature(certificate);
     certificate->toBeSigned.altSignatureValue =
         vanetza::asn1::allocate<v3::asn1::Signature>();
     certificate->toBeSigned.altSignatureValue->present =
         Vanetza_Security2_Signature_PR_fnDsa512Signature;
-    assign_octets(
-        certificate->toBeSigned.altSignatureValue->choice.fnDsa512Signature,
-        signature.bytes);
+    vanetza::asn1::assign(certificate->toBeSigned.altSignatureValue->choice.fnDsa512Signature, signature.bytes);
+    return {};
 }
 
 void clear_alternative_public_key(Certificate& certificate)
@@ -273,39 +255,43 @@ boost::optional<SomeHash> calculate_certificate_hash(
     return v3::calculate_message_hash(crypto, algorithm, *tbs, signer);
 }
 
-void sign_primary_certificate(
+std::error_code sign_primary_certificate(
     Certificate& subject, const CertificateView* issuer, CryptoProvider& crypto, SecurityModule& module,
     const KeyReference& issuer_key)
 {
     const CertificateView* signer = signing_certificate(subject, issuer);
     if (!signer) {
-        throw std::invalid_argument("issuer certificate is required for a non-self-signed certificate");
+        return make_error_code(HybridCertificateError::MissingIssuer);
     }
-    const auto public_key = v3::get_public_key(*copy_certificate_or_throw(*signer).content());
-    const auto issuer_public_key = module.public_key(issuer_key);
-    if (!issuer_public_key && issuer_public_key.error() == SecurityModuleError::InvalidKeyReference) {
-        throw std::invalid_argument("ECC key reference is unusable");
-    } else if (!issuer_public_key) {
-        throw std::runtime_error("ECC public key query failed");
-    } else if (!public_key || public_key->type != issuer_public_key->type) {
-        throw std::invalid_argument("ECC private key does not match the issuer certificate key type");
+    const boost::optional<::vanetza::security::PublicKey> public_key = signer->get_public_key();
+    if (!public_key) {
+        return make_error_code(HybridCertificateError::MissingIssuerKey);
+    }
+    const expected<::vanetza::security::PublicKey> issuer_public_key = module.public_key(issuer_key);
+    if (!issuer_public_key) {
+        return issuer_public_key.error();
+    } else if (public_key->type != issuer_public_key->type) {
+        return make_error_code(HybridCertificateError::KeyMismatch);
     }
 
     const HashAlgorithm algorithm = v3::specified_hash_algorithm(public_key->type);
     const boost::optional<SomeHash> digest = calculate_certificate_hash(
         crypto, algorithm, subject, issuer, SignatureLayer::Primary);
     if (!digest) {
-        throw std::invalid_argument("certificate hash is not computable, e.g. for a non-matching issuer");
+        return make_error_code(HybridCertificateError::UncomputableHash);
     }
-    const auto signature = module.sign(octets(*digest), issuer_key);
+    const expected<::vanetza::security::Signature> signature = module.sign(octets(*digest), issuer_key);
     if (!signature) {
-        throw std::runtime_error("ECC signing failed");
+        return signature.error();
     }
-    if (!verify_hash(crypto, *digest, *signature, *public_key).value_or(false)) {
-        throw std::invalid_argument(
-            "ECC private key does not match the issuer certificate public key");
+    // the signing key has to be the issuer certificate's key
+    const expected<bool> verified = verify_hash(crypto, *digest, *signature, *public_key);
+    if (!verified.has_value()) {
+        return verified.error();
+    } else if (!*verified) {
+        return make_error_code(HybridCertificateError::KeyMismatch);
     }
-    set_primary_signature(subject, *signature);
+    return set_primary_signature(subject, *signature);
 }
 
 bool verify_primary_certificate(
@@ -319,35 +305,36 @@ bool verify_primary_certificate(
     return v3::verify_certificate_signature(crypto, subject, signer).value_or(false);
 }
 
-void sign_alternative_certificate(
+std::error_code sign_alternative_certificate(
     Certificate& subject, const CertificateView* issuer, CryptoProvider& crypto, Backend& backend,
     const KeyReference& issuer_key)
 {
     const CertificateView* signer = signing_certificate(subject, issuer);
     if (!signer) {
-        throw std::invalid_argument("issuer certificate is required for a non-self-signed certificate");
+        return make_error_code(HybridCertificateError::MissingIssuer);
     }
-    const auto public_key = get_alternative_public_key(*signer);
+    const boost::optional<PublicKey> public_key = get_alternative_public_key(*signer);
     if (!public_key) {
-        throw std::invalid_argument("issuer certificate has no FN-DSA-512 alternative key");
+        return make_error_code(HybridCertificateError::MissingIssuerKey);
     }
 
     const boost::optional<SomeHash> digest = calculate_certificate_hash(
         crypto, HashAlgorithm::SHA256, subject, issuer, SignatureLayer::Alternative);
     if (!digest) {
-        throw std::invalid_argument("certificate hash is not computable, e.g. for a non-matching issuer");
+        return make_error_code(HybridCertificateError::UncomputableHash);
     }
     const expected<Signature> signature = backend.sign(issuer_key, octets(*digest));
-    if (!signature && signature.error() == SecurityModuleError::InvalidKeyReference) {
-        throw std::invalid_argument("FN-DSA-512 key reference is unusable");
-    } else if (!signature) {
-        throw std::runtime_error("FN-DSA-512 signing failed");
+    if (!signature) {
+        return signature.error();
     }
-    if (!backend.verify(*public_key, octets(*digest), *signature).value_or(false)) {
-        throw std::invalid_argument(
-            "FN-DSA-512 private key does not match the issuer certificate public key");
+    // the signing key has to be the issuer certificate's alternative key
+    const expected<bool> verified = backend.verify(*public_key, octets(*digest), *signature);
+    if (!verified.has_value()) {
+        return verified.error();
+    } else if (!*verified) {
+        return make_error_code(HybridCertificateError::KeyMismatch);
     }
-    set_alternative_signature(subject, *signature);
+    return set_alternative_signature(subject, *signature);
 }
 
 bool verify_alternative_certificate(
@@ -369,6 +356,49 @@ bool verify_alternative_certificate(
         return false;
     }
     return backend.verify(*public_key, octets(*digest), *signature).value_or(false);
+}
+
+namespace
+{
+
+class HybridCertificateCategory : public std::error_category
+{
+public:
+    const char* name() const noexcept override
+    {
+        return "vanetza.hybrid_certificate";
+    }
+
+    std::string message(int value) const override
+    {
+        switch (static_cast<HybridCertificateError>(value)) {
+            case HybridCertificateError::MissingIssuer:
+                return "issuer certificate is required for a non-self-signed certificate";
+            case HybridCertificateError::MissingIssuerKey:
+                return "issuer certificate lacks the key to verify the signature";
+            case HybridCertificateError::KeyMismatch:
+                return "signing key does not match the issuer certificate";
+            case HybridCertificateError::UncomputableHash:
+                return "certificate hash is not computable";
+            case HybridCertificateError::MalformedMaterial:
+                return "key or signature of invalid size or unsupported type";
+            default:
+                return "unknown hybrid certificate error";
+        }
+    }
+};
+
+} // namespace
+
+const std::error_category& hybrid_certificate_category() noexcept
+{
+    static const HybridCertificateCategory category {};
+    return category;
+}
+
+std::error_code make_error_code(HybridCertificateError error) noexcept
+{
+    return std::error_code(static_cast<int>(error), hybrid_certificate_category());
 }
 
 } // namespace pqc
