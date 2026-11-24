@@ -35,27 +35,6 @@ OqsSignature create_signature_context()
 class OqsBackend final : public Backend
 {
 public:
-    KeyPair generate_key_pair() override
-    {
-        expected<SigningKey> key = create_signing_key();
-        if (!key) {
-            throw std::runtime_error("liboqs failed to generate an FN-DSA-512 key pair");
-        }
-        return KeyPair { key->public_key, PrivateKey { key->reference.data } };
-    }
-
-    Signature sign(const PrivateKey& private_key, const ByteBuffer& data) override
-    {
-        expected<Signature> signature = do_sign(KeyReference { private_key.bytes }, create_byte_view(data));
-        if (signature) {
-            return *signature;
-        } else if (signature.error() == SecurityModuleError::InvalidKeyReference) {
-            throw std::invalid_argument("FN-DSA-512 private key has an invalid size");
-        } else {
-            throw std::runtime_error("liboqs failed to create an FN-DSA-512 signature");
-        }
-    }
-
     expected<SigningKey> create_signing_key() override
     {
         auto context = create_signature_context();

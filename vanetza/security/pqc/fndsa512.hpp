@@ -23,22 +23,9 @@ struct PublicKey
     ByteBuffer bytes;
 };
 
-/** \deprecated exposes private key, use KeyReference */
-struct PrivateKey
-{
-    ByteBuffer bytes;
-};
-
 struct Signature
 {
     ByteBuffer bytes;
-};
-
-/** \deprecated exposes private key, use SigningKey */
-struct KeyPair
-{
-    PublicKey public_key;
-    PrivateKey private_key;
 };
 
 /** Private key held by a Backend and its public key */
@@ -58,11 +45,6 @@ struct SigningKey
 class Backend
 {
 public:
-    /** \deprecated exposes private key, use create_signing_key() */
-    virtual KeyPair generate_key_pair() = 0;
-    /** \deprecated exposes private key, use sign(const KeyReference&, const byte_view_range&) */
-    virtual Signature sign(const PrivateKey&, const ByteBuffer& data) = 0;
-
     /**
      * Create a key pair for signing
      * \return reference to created private key and its public key or error, see SecurityModuleError for conditions

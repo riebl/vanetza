@@ -197,21 +197,20 @@ v3::CertificateValidator::Verdict validate(
 TEST(HybridCertificate, fndsa512_backend_rejects_invalid_material_sizes)
 {
     auto backend = pqc::create_fndsa512_backend();
-    const auto key_pair = backend->generate_key_pair();
+    const pqc::SigningKey key = backend->create_signing_key().value();
     const ByteBuffer message { 1, 2, 3, 4 };
-    const auto signature = backend->sign(key_pair.private_key, message);
+    const pqc::Signature signature = backend->sign(key.reference, message).value();
 
-    EXPECT_EQ(pqc::fndsa512_public_key_size, key_pair.public_key.bytes.size());
-    EXPECT_EQ(pqc::fndsa512_private_key_size, key_pair.private_key.bytes.size());
+    EXPECT_EQ(pqc::fndsa512_public_key_size, key.public_key.bytes.size());
     EXPECT_EQ(pqc::fndsa512_signature_size, signature.bytes.size());
-    EXPECT_TRUE(backend->verify(key_pair.public_key, message, signature));
+    EXPECT_TRUE(backend->verify(key.public_key, message, signature));
 
     pqc::PublicKey short_key { ByteBuffer(1, 0) };
-    pqc::PrivateKey short_private_key { ByteBuffer(1, 0) };
+    KeyReference invalid_reference { ByteBuffer(1, 0) };
     pqc::Signature short_signature { ByteBuffer(1, 0) };
-    EXPECT_THROW(backend->sign(short_private_key, message), std::invalid_argument);
+    EXPECT_EQ(SecurityModuleError::InvalidKeyReference, backend->sign(invalid_reference, message).error());
     EXPECT_FALSE(backend->verify(short_key, message, signature));
-    EXPECT_FALSE(backend->verify(key_pair.public_key, message, short_signature));
+    EXPECT_FALSE(backend->verify(key.public_key, message, short_signature));
 }
 
 TEST(HybridCertificate, material_roundtrips_through_oer)
