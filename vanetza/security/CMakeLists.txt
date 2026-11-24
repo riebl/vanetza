@@ -21,6 +21,7 @@ add_vanetza_component(security
     memory_credential_storage.cpp
     public_key.cpp
     persistence.cpp
+    persistence/error.cpp
     pem.cpp
     peer_request_tracker.cpp
     secured_message.cpp
@@ -99,7 +100,6 @@ target_link_libraries(security PRIVATE geodesy)
 if(VANETZA_WITH_PERSISTENCE)
     set_property(TARGET security APPEND PROPERTY SOURCES
         persistence/certificate.cpp
-        persistence/error.cpp
         persistence/file.cpp
         persistence/filesystem_credential_storage.cpp
         persistence/key_reference.cpp

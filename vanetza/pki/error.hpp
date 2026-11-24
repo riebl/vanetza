@@ -9,7 +9,11 @@ namespace pki
 {
 
 /**
- * Errors of PKI trust material, failures of file operations are reported by codes of the generic category
+ * Error conditions of PKI trust material
+ *
+ * PKI operations report these directly via make_error_code().
+ * Errors of storage operations pass through unchanged, a missing file is equivalent to NotFound
+ * and malformed persistent content (PersistenceError::MalformedContent) is equivalent to DecodingFailure.
  */
 enum class Error
 {
@@ -22,10 +26,10 @@ enum class Error
     NoAuthorizationAuthority, // CTL lists no Authorization Authority for the Root CA
     MissingEncryptionKey, // certificate carries no encryption key
     NotFound, // no such item is stored, e.g. a missing file
-    EncodingFailure, // message cannot be encoded
 };
 
 const std::error_category& pki_category() noexcept;
+std::error_condition make_error_condition(Error) noexcept;
 std::error_code make_error_code(Error) noexcept;
 
 } // namespace pki
@@ -35,6 +39,6 @@ namespace std
 {
 
 template<>
-struct is_error_code_enum<vanetza::pki::Error> : true_type {};
+struct is_error_condition_enum<vanetza::pki::Error> : true_type {};
 
 } // namespace std

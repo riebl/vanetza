@@ -1,4 +1,5 @@
 #include <vanetza/pki/error.hpp>
+#include <vanetza/security/persistence/error.hpp>
 #include <string>
 
 namespace vanetza
@@ -37,11 +38,19 @@ public:
                 return "certificate carries no encryption key";
             case Error::NotFound:
                 return "not found";
-            case Error::EncodingFailure:
-                return "encoding failed";
             default:
                 return "unknown PKI error";
         }
+    }
+
+    bool equivalent(const std::error_code& code, int condition) const noexcept override
+    {
+        if (code == std::errc::no_such_file_or_directory) {
+            return condition == static_cast<int>(Error::NotFound);
+        } else if (code == security::persistence::PersistenceError::MalformedContent) {
+            return condition == static_cast<int>(Error::DecodingFailure);
+        }
+        return std::error_category::equivalent(code, condition);
     }
 };
 
@@ -51,6 +60,11 @@ const std::error_category& pki_category() noexcept
 {
     static const PkiCategory category {};
     return category;
+}
+
+std::error_condition make_error_condition(Error error) noexcept
+{
+    return std::error_condition(static_cast<int>(error), pki_category());
 }
 
 std::error_code make_error_code(Error error) noexcept

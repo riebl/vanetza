@@ -2,7 +2,7 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/hexstring.hpp>
 #include <vanetza/pki/error.hpp>
-#include <vanetza/pki/filesystem_storage.hpp>
+#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <system_error>
 
@@ -34,16 +34,16 @@ CertificateFilesystemStorage::CertificateFilesystemStorage(std::shared_ptr<Crypt
 
 expected<Certificate> CertificateFilesystemStorage::fetch(const HashedId8& id) const
 {
-    return read_item<Certificate>(filename(id));
+    return security::persistence::read_item<Certificate>(filename(id));
 }
 
 std::error_code CertificateFilesystemStorage::store(const Certificate& cert)
 {
     const boost::optional<HashedId8> id = cert.calculate_digest(*m_crypto);
     if (!id) {
-        return Error::MissingDigest;
+        return make_error_code(Error::MissingDigest);
     }
-    return write_item(filename(*id), cert);
+    return security::persistence::write_item(filename(*id), cert);
 }
 
 std::error_code CertificateFilesystemStorage::erase(const HashedId8& id)

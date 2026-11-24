@@ -3,7 +3,7 @@
 #include <vanetza/pki/certificate_storage.hpp>
 #include <vanetza/pki/error.hpp>
 #ifdef VANETZA_PKI_WITH_PERSISTENCE
-#include <vanetza/pki/filesystem_storage.hpp>
+#include <vanetza/security/persistence/file.hpp>
 #endif
 #include <vanetza/pki/trust_list_storage.hpp>
 #include <vanetza/security/v3/certificate.hpp>
@@ -43,7 +43,7 @@ ByteBuffer CertificateTrustList::encode(asn1::asn1c_error& error) const
 #ifdef VANETZA_PKI_WITH_PERSISTENCE
 expected<CertificateTrustList> CertificateTrustList::from_file(const std::filesystem::path& path)
 {
-    return read_item<CertificateTrustList>(path);
+    return security::persistence::read_item<CertificateTrustList>(path);
 }
 #endif
 

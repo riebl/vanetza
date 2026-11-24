@@ -2,7 +2,7 @@
 #include <vanetza/common/hexstring.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
-#include <vanetza/pki/filesystem_storage.hpp>
+#include <vanetza/security/persistence/file.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <system_error>
 
@@ -34,14 +34,14 @@ std::error_code TrustListFilesystemStorage::store(const CertificateTrustList& ct
 {
     const boost::optional<HashedId8> id = ctl.get_hashed_id8(*m_crypto);
     if (!id) {
-        return Error::MissingDigest;
+        return make_error_code(Error::MissingDigest);
     }
-    return write_item(filename(*id), ctl);
+    return security::persistence::write_item(filename(*id), ctl);
 }
 
 expected<CertificateTrustList> TrustListFilesystemStorage::fetch(const HashedId8& id) const
 {
-    return read_item<CertificateTrustList>(filename(id));
+    return security::persistence::read_item<CertificateTrustList>(filename(id));
 }
 
 std::filesystem::path TrustListFilesystemStorage::filename(const HashedId8& id) const

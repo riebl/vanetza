@@ -2,9 +2,8 @@
 #include <vanetza/common/hexstring.hpp>
 #include <vanetza/pki/certificate_revocation_list.hpp>
 #include <vanetza/pki/error.hpp>
-#include <vanetza/pki/filesystem_storage.hpp>
-#include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/persistence/file.hpp>
+#include <vanetza/security/crypto_provider.hpp>
 #include <system_error>
 
 namespace vanetza
@@ -54,7 +53,7 @@ std::error_code CrlFilesystemStore::store(const CertificateRevocationList& crl)
     if (!issuer) {
         return issuer.error();
     }
-    return write_item(filename(*issuer), crl);
+    return security::persistence::write_item(filename(*issuer), crl);
 }
 
 bool CrlFilesystemStore::is_revoked(const security::HashedId8& issuer, const security::HashedId8& cert) const

@@ -4,7 +4,7 @@
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/error.hpp>
 #ifdef VANETZA_PKI_WITH_PERSISTENCE
-#include <vanetza/pki/filesystem_storage.hpp>
+#include <vanetza/security/persistence/file.hpp>
 #endif
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -42,7 +42,7 @@ ByteBuffer CertificateRevocationList::encode(asn1::asn1c_error& error) const
 #ifdef VANETZA_PKI_WITH_PERSISTENCE
 expected<CertificateRevocationList> CertificateRevocationList::from_file(const std::filesystem::path& path)
 {
-    return read_item<CertificateRevocationList>(path);
+    return security::persistence::read_item<CertificateRevocationList>(path);
 }
 #endif
 
