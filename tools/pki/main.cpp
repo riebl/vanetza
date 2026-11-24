@@ -11,10 +11,10 @@
 #include "station.hpp"
 #include "xdg.hpp"
 #include <vanetza/pki/certificate_filesystem_storage.hpp>
-#include <vanetza/pki/credential_filesystem_storage.hpp>
 #include <vanetza/pki/station_config_filesystem.hpp>
 #include <vanetza/pki/trust_list_filesystem_storage.hpp>
 #include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/persistence/filesystem_credential_storage.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <CLI/CLI.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
@@ -65,8 +65,8 @@ int main(int argc, char** argv)
         vanetza::security::SecurityModuleDependencies dependencies;
         const std::filesystem::path keys_dir = config.data_path / "keys";
         dependencies.credential_storage = [keys_dir]() {
-            return std::make_unique<CredentialFilesystemStorage>(
-                opened(CredentialFilesystemStorage::open(keys_dir), keys_dir));
+            return std::make_unique<vanetza::security::persistence::FilesystemCredentialStorage>(
+                opened(vanetza::security::persistence::FilesystemCredentialStorage::open(keys_dir), keys_dir));
         };
         config.security = vanetza::security::create_security_module(security_module, dependencies);
         if (!config.security) {

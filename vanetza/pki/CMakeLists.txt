@@ -13,7 +13,6 @@ target_link_libraries(pki PUBLIC asn1 asn1_security_r2 common security)
 if(VANETZA_WITH_PERSISTENCE)
     set_property(TARGET pki APPEND PROPERTY SOURCES
         certificate_filesystem_storage.cpp
-        credential_filesystem_storage.cpp
         crl_store.cpp
         station_config_filesystem.cpp
         trust_list_filesystem_storage.cpp)

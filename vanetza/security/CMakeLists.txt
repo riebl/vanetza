@@ -101,6 +101,7 @@ if(VANETZA_WITH_PERSISTENCE)
         persistence/certificate.cpp
         persistence/error.cpp
         persistence/file.cpp
+        persistence/filesystem_credential_storage.cpp
         persistence/key_reference.cpp
         persistence/private_key.cpp
         persistence/public_key.cpp)
