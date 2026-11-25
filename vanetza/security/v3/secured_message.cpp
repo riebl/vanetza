@@ -204,49 +204,13 @@ void SecuredMessage::set_dummy_signature()
     }
 }
 
-void SecuredMessage::set_signature(const Signature& signature)
+bool SecuredMessage::set_signature(const Signature& signature)
 {
-    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
-        asn1::SignedData* signed_data = m_struct->content->choice.signedData;
-        if (signed_data) {
-            // Reset the signature structure
-            asn1::reset(signed_data->signature);
-
-            // Set the signature type to ECDSA NIST P256
-            switch (signature.type)
-            {
-            case vanetza::security::KeyType::NistP256:
-                signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-                // Initialize rSig and sSig part of the signature
-
-                // Check the type (x_only, y-1, y-0 or uncompressed ??????)
-                signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-                vanetza::asn1::assign(signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only,
-                    signature.r);
-                vanetza::asn1::assign(signed_data->signature.choice.ecdsaNistP256Signature.sSig, signature.s);
-                break;
-            case vanetza::security::KeyType::BrainpoolP256r1 :
-                signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
-                // Check the type (x_only, y-1, y-0 or uncompressed ??????)
-                signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only,
-                    signature.r);
-                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP256r1Signature.sSig, signature.s);
-                break;
-            case vanetza::security::KeyType::BrainpoolP384r1 :
-                signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
-                // Check the type (x_only, y-1, y-0 or uncompressed ??????)
-                signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only,
-                    signature.r);
-                vanetza::asn1::assign(signed_data->signature.choice.ecdsaBrainpoolP384r1Signature.sSig, signature.s);
-                break;
-            default:
-                this->set_dummy_signature();
-                break;
-            }
-        }
+    if (m_struct->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData &&
+            m_struct->content->choice.signedData) {
+        return assign(m_struct->content->choice.signedData->signature, signature);
     }
+    return false;
 }
 
 void SecuredMessage::set_signature(const SomeEcdsaSignature& signature)

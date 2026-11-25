@@ -67,48 +67,15 @@ boost::optional<Signature> extract_alternative_signature(const Certificate& cert
 std::error_code set_primary_signature(
     Certificate& certificate, const ::vanetza::security::Signature& signature)
 {
-    // reject before modifying the certificate, key_length is zero for unsupported types
-    const std::size_t length = key_length(signature.type);
-    if (length == 0 || signature.r.size() != length || signature.s.size() != length) {
+    // build aside to leave the certificate untouched on failure
+    auto asn = vanetza::asn1::make_unique<v3::asn1::Signature>();
+    if (!v3::assign(*asn, signature)) {
         return make_error_code(HybridCertificateError::MalformedMaterial);
     }
-
     if (certificate->signature) {
         vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, certificate->signature);
     }
-    certificate->signature = vanetza::asn1::allocate<v3::asn1::Signature>();
-
-    v3::asn1::EccP256CurvePoint* r256 = nullptr;
-    v3::asn1::EccP384CurvePoint* r384 = nullptr;
-    OCTET_STRING_t* s = nullptr;
-    switch (signature.type) {
-        case KeyType::NistP256:
-            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-            r256 = &certificate->signature->choice.ecdsaNistP256Signature.rSig;
-            s = &certificate->signature->choice.ecdsaNistP256Signature.sSig;
-            break;
-        case KeyType::BrainpoolP256r1:
-            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
-            r256 = &certificate->signature->choice.ecdsaBrainpoolP256r1Signature.rSig;
-            s = &certificate->signature->choice.ecdsaBrainpoolP256r1Signature.sSig;
-            break;
-        case KeyType::BrainpoolP384r1:
-            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
-            r384 = &certificate->signature->choice.ecdsaBrainpoolP384r1Signature.rSig;
-            s = &certificate->signature->choice.ecdsaBrainpoolP384r1Signature.sSig;
-            break;
-        default:
-            return make_error_code(HybridCertificateError::MalformedMaterial);
-    }
-
-    if (r256) {
-        r256->present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-        vanetza::asn1::assign(r256->choice.x_only, signature.r);
-    } else {
-        r384->present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-        vanetza::asn1::assign(r384->choice.x_only, signature.r);
-    }
-    vanetza::asn1::assign(*s, signature.s);
+    certificate->signature = asn.release();
     return {};
 }
 

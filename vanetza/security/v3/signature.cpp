@@ -1,3 +1,4 @@
+#include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Signature.h)
@@ -52,6 +53,44 @@ ByteBuffer get_x_coordinate(const asn1::EccP384CurvePoint& point)
 
 
 } // namespace
+
+bool assign(asn1::Signature& asn, const Signature& signature)
+{
+    const std::size_t length = key_length(signature.type);
+    if (length == 0 || signature.r.size() > length || signature.s.size() > length) {
+        return false;
+    }
+
+    vanetza::asn1::reset(asn);
+    OCTET_STRING_t* r = nullptr;
+    OCTET_STRING_t* s = nullptr;
+    switch (signature.type) {
+        case KeyType::NistP256:
+            asn.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
+            asn.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
+            r = &asn.choice.ecdsaNistP256Signature.rSig.choice.x_only;
+            s = &asn.choice.ecdsaNistP256Signature.sSig;
+            break;
+        case KeyType::BrainpoolP256r1:
+            asn.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
+            asn.choice.ecdsaBrainpoolP256r1Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
+            r = &asn.choice.ecdsaBrainpoolP256r1Signature.rSig.choice.x_only;
+            s = &asn.choice.ecdsaBrainpoolP256r1Signature.sSig;
+            break;
+        case KeyType::BrainpoolP384r1:
+            asn.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
+            asn.choice.ecdsaBrainpoolP384r1Signature.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
+            r = &asn.choice.ecdsaBrainpoolP384r1Signature.rSig.choice.x_only;
+            s = &asn.choice.ecdsaBrainpoolP384r1Signature.sSig;
+            break;
+        default:
+            return false;
+    }
+    // lengths are checked already
+    vanetza::asn1::assign_left_padded(*r, create_byte_view(signature.r), length);
+    vanetza::asn1::assign_left_padded(*s, create_byte_view(signature.s), length);
+    return true;
+}
 
 boost::optional<Signature> from_asn1(const asn1::Signature& asn)
 {

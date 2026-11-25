@@ -11,6 +11,7 @@
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/hash.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/signed_data.hpp>
 #include <stdexcept>
 
@@ -22,40 +23,10 @@ namespace pki
 namespace
 {
 
-// Map a Signature into the asn1c Vanetza_Security2_Signature_t representation.
 void copy_signature(const Signature& from, Vanetza_Security2_Signature_t& to)
 {
-    bool copied = false;
-    switch (from.type) {
-        case KeyType::NistP256: {
-            to.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-            auto& ecdsa = to.choice.ecdsaNistP256Signature;
-            ecdsa.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-            copied = asn1::assign_left_padded(ecdsa.rSig.choice.x_only, create_byte_view(from.r), 32) &&
-                     asn1::assign_left_padded(ecdsa.sSig, create_byte_view(from.s), 32);
-            break;
-        }
-        case KeyType::BrainpoolP256r1: {
-            to.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
-            auto& ecdsa = to.choice.ecdsaBrainpoolP256r1Signature;
-            ecdsa.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-            copied = asn1::assign_left_padded(ecdsa.rSig.choice.x_only, create_byte_view(from.r), 32) &&
-                     asn1::assign_left_padded(ecdsa.sSig, create_byte_view(from.s), 32);
-            break;
-        }
-        case KeyType::BrainpoolP384r1: {
-            to.present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
-            auto& ecdsa = to.choice.ecdsaBrainpoolP384r1Signature;
-            ecdsa.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-            copied = asn1::assign_left_padded(ecdsa.rSig.choice.x_only, create_byte_view(from.r), 48) &&
-                     asn1::assign_left_padded(ecdsa.sSig, create_byte_view(from.s), 48);
-            break;
-        }
-        default:
-            throw std::runtime_error("unknown key type");
-    }
-    if (!copied) {
-        throw std::runtime_error("signature components exceed their length");
+    if (!security::v3::assign(to, from)) {
+        throw std::runtime_error("signature of unsupported key type or exceeding length");
     }
 }
 

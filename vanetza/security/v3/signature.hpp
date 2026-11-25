@@ -28,6 +28,14 @@ class CertificateView;
 boost::optional<Signature> from_asn1(const asn1::Signature& signature);
 
 /**
+ * Assign an ECDSA signature of a curve supported by IEEE 1609.2, components are left-padded to the curve's length
+ * \param asn ASN.1 signature, left untouched on failure
+ * \param signature ECDSA signature
+ * \return false for other key types or components exceeding the curve's length
+ */
+bool assign(asn1::Signature& asn, const Signature& signature);
+
+/**
  * Reasons why a certificate's signature cannot be verified
  */
 enum class CertificateSignatureError

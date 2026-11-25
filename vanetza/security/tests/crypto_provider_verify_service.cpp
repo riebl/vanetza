@@ -23,6 +23,7 @@
 #include <vanetza/security/v3/issuer_memory_lookup.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <boost/variant/get.hpp>
 #include <gtest/gtest.h>
 #include <memory>
@@ -40,41 +41,11 @@ public:
     Verdict valid_for_signing(const v3::CertificateView&, ItsAid) override { return Verdict::Untrusted; }
 };
 
-void assign(Vanetza_Security2_EcdsaP256Signature_t& ecdsa, const Signature& signature)
-{
-    ecdsa.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-    vanetza::asn1::assign(ecdsa.rSig.choice.x_only, signature.r);
-    vanetza::asn1::assign(ecdsa.sSig, signature.s);
-}
-
-void assign(Vanetza_Security2_EcdsaP384Signature_t& ecdsa, const Signature& signature)
-{
-    ecdsa.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_x_only;
-    vanetza::asn1::assign(ecdsa.rSig.choice.x_only, signature.r);
-    vanetza::asn1::assign(ecdsa.sSig, signature.s);
-}
-
 void set_signature(v3::Certificate& certificate, const Signature& signature)
 {
     vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, certificate->signature);
     certificate->signature = vanetza::asn1::allocate<v3::asn1::Signature>();
-    auto& choice = certificate->signature->choice;
-    switch (signature.type) {
-        case KeyType::NistP256:
-            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-            assign(choice.ecdsaNistP256Signature, signature);
-            break;
-        case KeyType::BrainpoolP256r1:
-            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP256r1Signature;
-            assign(choice.ecdsaBrainpoolP256r1Signature, signature);
-            break;
-        case KeyType::BrainpoolP384r1:
-            certificate->signature->present = Vanetza_Security2_Signature_PR_ecdsaBrainpoolP384r1Signature;
-            assign(choice.ecdsaBrainpoolP384r1Signature, signature);
-            break;
-        default:
-            FAIL() << "unsupported signature type";
-    }
+    ASSERT_TRUE(v3::assign(*certificate->signature, signature));
 }
 
 v2::Certificate v2_certificate(v2::SubjectType type)

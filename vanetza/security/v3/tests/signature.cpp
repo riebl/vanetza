@@ -31,6 +31,67 @@ TEST(SignatureV3, signature_from_asn1)
     EXPECT_EQ(ByteBuffer(32, 0x02), signature->s);
 }
 
+TEST(SignatureV3, assign_signature_round_trip)
+{
+    for (KeyType type : { KeyType::NistP256, KeyType::BrainpoolP256r1, KeyType::BrainpoolP384r1 }) {
+        Signature signature;
+        signature.type = type;
+        signature.r = ByteBuffer(key_length(type), 0x01);
+        signature.s = ByteBuffer(key_length(type), 0x02);
+
+        v3::asn1::Signature asn {};
+        ASSERT_TRUE(v3::assign(asn, signature));
+        const boost::optional<Signature> converted = v3::from_asn1(asn);
+        asn1::reset(asn);
+        ASSERT_TRUE(converted);
+        EXPECT_EQ(type, converted->type);
+        EXPECT_EQ(signature.r, converted->r);
+        EXPECT_EQ(signature.s, converted->s);
+    }
+}
+
+TEST(SignatureV3, assign_signature_pads_short_components)
+{
+    Signature signature;
+    signature.type = KeyType::NistP256;
+    signature.r = ByteBuffer(31, 0x01);
+    signature.s = ByteBuffer(30, 0x02);
+
+    v3::asn1::Signature asn {};
+    ASSERT_TRUE(v3::assign(asn, signature));
+    const boost::optional<Signature> converted = v3::from_asn1(asn);
+    asn1::reset(asn);
+    ASSERT_TRUE(converted);
+    ByteBuffer padded_r(32, 0x01);
+    padded_r.front() = 0x00;
+    ByteBuffer padded_s(32, 0x02);
+    padded_s[0] = padded_s[1] = 0x00;
+    EXPECT_EQ(padded_r, converted->r);
+    EXPECT_EQ(padded_s, converted->s);
+}
+
+TEST(SignatureV3, assign_signature_rejects_unsupported_without_change)
+{
+    Signature valid;
+    valid.type = KeyType::NistP256;
+    valid.r = ByteBuffer(32, 0x01);
+    valid.s = ByteBuffer(32, 0x02);
+    v3::asn1::Signature asn {};
+    ASSERT_TRUE(v3::assign(asn, valid));
+
+    Signature unspecified = valid;
+    unspecified.type = KeyType::Unspecified;
+    EXPECT_FALSE(v3::assign(asn, unspecified));
+    Signature oversized = valid;
+    oversized.r = ByteBuffer(33, 0x01);
+    EXPECT_FALSE(v3::assign(asn, oversized));
+
+    const boost::optional<Signature> unchanged = v3::from_asn1(asn);
+    asn1::reset(asn);
+    ASSERT_TRUE(unchanged);
+    EXPECT_EQ(valid.r, unchanged->r);
+}
+
 TEST(SignatureV3, signature_from_asn1_takes_x_of_uncompressed_r)
 {
     v3::asn1::Signature asn {};

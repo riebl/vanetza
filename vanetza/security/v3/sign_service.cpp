@@ -37,7 +37,10 @@ SignConfirm StraightSignService::sign(SignRequest&& request)
 
     ByteBuffer digest = calculate_message_hash(m_backend, hash_algo, secured_message.signing_payload(), signing_cert);
     Signature signature = m_backend.sign_digest(m_certificates.own_private_key(), digest);
-    secured_message.set_signature(signature);
+    if (!secured_message.set_signature(signature)) {
+        return SignConfirm::failure(SignConfirmError::Unspecified);
+    }
+
     return SignConfirm::success(std::move(secured_message));
 }
 
@@ -80,11 +83,16 @@ SignConfirm SecurityModuleSignService::sign(SignRequest&& request)
         // signer certificate without encodable canonical form
         return SignConfirm::failure(SignConfirmError::Encoding_Failure);
     }
+
     expected<Signature> signature = m_module.sign(octets(*digest), credential->key);
     if (!signature) {
         return SignConfirm::failure(SignConfirmError::Unspecified);
     }
-    secured_message.set_signature(*signature);
+
+    if (!secured_message.set_signature(*signature)) {
+        return SignConfirm::failure(SignConfirmError::Unspecified);
+    }
+
     return SignConfirm::success(std::move(secured_message));
 }
 

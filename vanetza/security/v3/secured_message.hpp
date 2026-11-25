@@ -72,7 +72,8 @@ struct SecuredMessage : public SecuredData
     void set_payload(const ByteBuffer& payload);
     void set_external_payload_hash(const Sha256Hash& hash);
     void set_hash_id(HashAlgorithm);
-    void set_signature(const Signature& signature);
+    // false for a message without signed data or an unsupported signature
+    bool set_signature(const Signature& signature);
     std::list<HashedId3> get_inline_p2pcd_request() const;
     void set_inline_p2pcd_request(std::list<HashedId3> requests);
     void add_inline_p2pcd_request(HashedId3 unkown_certificate_digest);
