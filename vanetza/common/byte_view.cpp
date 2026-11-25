@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cassert>
 #include <limits>
+#include <utility>
 
 namespace vanetza
 {
@@ -11,38 +12,80 @@ namespace
 {
 
 boost::iterator_range<byte_view_iterator>
-make_safe_range(const ByteBuffer::const_iterator& begin, const ByteBuffer::const_iterator& end)
+make_empty_range() noexcept
+{
+    byte_view_iterator empty;
+    return boost::iterator_range<byte_view_iterator> { empty, empty };
+}
+
+boost::iterator_range<byte_view_iterator>
+make_safe_range(const ByteBuffer::const_iterator& begin, const ByteBuffer::const_iterator& end) noexcept
 {
     if (begin < end) {
         byte_view_iterator vbegin { begin };
         byte_view_iterator vend { std::next(vbegin, std::distance(begin, end)) };
         return boost::iterator_range<byte_view_iterator> { vbegin, vend };
     } else {
-        byte_view_iterator empty;
-        return boost::iterator_range<byte_view_iterator> { empty, empty };
+        return make_empty_range();
     }
 }
 
 }
 
-byte_view_range::byte_view_range() :
-    iterator_range(byte_view_iterator(), byte_view_iterator())
+byte_view_range::byte_view_range() noexcept :
+    iterator_range(make_empty_range())
 {
 }
 
-byte_view_range::byte_view_range(const ByteBuffer::const_iterator& begin, const ByteBuffer::const_iterator& end) :
+byte_view_range::byte_view_range(
+    const ByteBuffer::const_iterator& begin, const ByteBuffer::const_iterator& end) noexcept :
     iterator_range(make_safe_range(begin, end))
 {
 }
 
-byte_view_range::byte_view_range(const byte_view_iterator& begin, const byte_view_iterator& end) :
+byte_view_range::byte_view_range(const byte_view_iterator& begin, const byte_view_iterator& end) noexcept :
     iterator_range(begin, end)
 {
 }
 
-byte_view_range::byte_view_range(ByteBuffer&& _buffer) :
+byte_view_range::byte_view_range(ByteBuffer&& _buffer) noexcept :
     iterator_range(make_safe_range(_buffer.begin(), _buffer.end())), buffer(std::move(_buffer))
 {
+}
+
+byte_view_range::byte_view_range(const byte_view_range& other) :
+    iterator_range(other), buffer(other.buffer)
+{
+    if (!buffer.empty()) {
+        static_cast<range_type&>(*this) = make_safe_range(buffer.begin(), buffer.end());
+    }
+}
+
+byte_view_range& byte_view_range::operator=(const byte_view_range& other)
+{
+    byte_view_range copy { other };
+    swap(copy);
+    return *this;
+}
+
+byte_view_range::byte_view_range(byte_view_range&& other) noexcept :
+    byte_view_range()
+{
+    swap(other);
+}
+
+byte_view_range& byte_view_range::operator=(byte_view_range&& other) noexcept
+{
+    byte_view_range moved { std::move(other) };
+    swap(moved);
+    return *this;
+}
+
+void byte_view_range::swap(byte_view_range& other) noexcept
+{
+    // swapped buffers keep their storage, thus both ranges stay valid
+    std::swap(static_cast<range_type&>(*this), static_cast<range_type&>(other));
+    buffer.swap(other.buffer);
 }
 
 ByteBuffer::const_pointer byte_view_range::data() const

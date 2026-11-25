@@ -147,7 +147,17 @@ public:
     /**
      * Construct empty view
      */
-    byte_view_range();
+    byte_view_range() noexcept;
+
+    // copy semantics
+    byte_view_range(const byte_view_range&);
+    byte_view_range& operator=(const byte_view_range&);
+
+    // move semantics
+    byte_view_range(byte_view_range&&) noexcept;
+    byte_view_range& operator=(byte_view_range&&) noexcept;
+
+    void swap(byte_view_range&) noexcept;
 
     /**
      * Construct new view from iterator pair.
@@ -155,15 +165,15 @@ public:
      * \param end end iterator of view
      * \note View is valid as long as passed iterators are valid
      */
-    byte_view_range(const ByteBuffer::const_iterator&, const ByteBuffer::const_iterator&);
-    byte_view_range(const byte_view_iterator&, const byte_view_iterator&);
+    byte_view_range(const ByteBuffer::const_iterator&, const ByteBuffer::const_iterator&) noexcept;
+    byte_view_range(const byte_view_iterator&, const byte_view_iterator&) noexcept;
 
     /**
      * Create new view and take ownership of passed buffer
      * \param buffer pass buffer via rvalue
      * \note View is valid without limitation
      */
-    explicit byte_view_range(ByteBuffer&&);
+    explicit byte_view_range(ByteBuffer&&) noexcept;
 
     /**
      * Get pointer to start of contiguous buffer memory
