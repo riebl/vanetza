@@ -199,3 +199,33 @@ TEST(asn1c_wrapper, copy_invalid_choice) {
     original.present = static_cast<HighFrequencyContainer_PR>(42);
     EXPECT_THROW(copy(asn_DEF_HighFrequencyContainer, &original), asn1c_exception);
 }
+
+TEST(asn1c_wrapper, decode_keeps_struct_in_place) {
+    test_oer_wrapper source(asn_DEF_VanetzaTest);
+    source->field = 2;
+    OCTET_STRING_fromString(&source->string, "78");
+    const vanetza::ByteBuffer encoded = source.encode();
+
+    test_oer_wrapper wrapper(asn_DEF_VanetzaTest);
+    wrapper->field = 1;
+    OCTET_STRING_fromString(&wrapper->string, "123456");
+    const VanetzaTest_t* before = wrapper.content();
+    ASSERT_TRUE(wrapper.decode(encoded));
+    EXPECT_EQ(before, wrapper.content());
+    EXPECT_EQ(source, wrapper);
+}
+
+TEST(asn1c_wrapper, failed_decode_leaves_struct_unchanged) {
+    test_oer_wrapper source(asn_DEF_VanetzaTest);
+    source->field = 2;
+    OCTET_STRING_fromString(&source->string, "78");
+    vanetza::ByteBuffer truncated = source.encode();
+    truncated.pop_back();
+
+    test_oer_wrapper wrapper(asn_DEF_VanetzaTest);
+    wrapper->field = 1;
+    OCTET_STRING_fromString(&wrapper->string, "123456");
+    const test_oer_wrapper original = wrapper;
+    EXPECT_FALSE(wrapper.decode(truncated));
+    EXPECT_EQ(original, wrapper);
+}

@@ -193,6 +193,19 @@ public:
     }
 
 protected:
+    template<typename Decoder>
+    void decode_with(Decoder decoder, asn1c_error& ec)
+    {
+        // decode into a fresh struct
+        asn1c_type* decoded = nullptr;
+        decoder(reinterpret_cast<void**>(&decoded), ec);
+        if (!ec) {
+            // swap into place when successful
+            std::swap(*m_struct, *decoded);
+        }
+        vanetza::asn1::free(m_type, decoded);
+    }
+
     asn1c_type* m_struct;
     asn_TYPE_descriptor_t& m_type;
 };
@@ -234,18 +247,23 @@ public:
      */
     bool decode(const ByteBuffer& buffer)
     {
-        return vanetza::asn1::decode_per(base::m_type, (void**)&(base::m_struct), buffer);
+        asn1c_error ec;
+        decode(buffer, ec);
+        return !ec;
     }
 
     bool decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end)
     {
-        if (begin == end) return false;
-        return vanetza::asn1::decode_per(base::m_type, (void**)&(base::m_struct), &(*begin), std::distance(begin, end));
+        asn1c_error ec;
+        decode(begin, end, ec);
+        return !ec;
     }
 
     bool decode(const void* buffer, std::size_t len)
     {
-        return vanetza::asn1::decode_per(base::m_type, (void**)&(base::m_struct), buffer, len);
+        asn1c_error ec;
+        decode(buffer, len, ec);
+        return !ec;
     }
 
     /**
@@ -258,8 +276,7 @@ public:
     void decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end, asn1c_error& ec)
     {
         if (begin != end) {
-            vanetza::asn1::decode_per(
-                base::m_type, (void**)&(base::m_struct), &(*begin), std::distance(begin, end), ec);
+            decode(&(*begin), std::distance(begin, end), ec);
         } else {
             ec = asn1c_error(ErrorCode::DecodeIncomplete, &(base::m_type));
         }
@@ -267,7 +284,9 @@ public:
 
     void decode(const void* buffer, std::size_t len, asn1c_error& ec)
     {
-        vanetza::asn1::decode_per(base::m_type, (void**)&(base::m_struct), buffer, len, ec);
+        base::decode_with([&](void** decoded, asn1c_error& error) {
+            vanetza::asn1::decode_per(base::m_type, decoded, buffer, len, error);
+        }, ec);
     }
 
     /**
@@ -325,18 +344,23 @@ public:
      */
     bool decode(const ByteBuffer& buffer)
     {
-        return vanetza::asn1::decode_oer(base::m_type, (void**)&(base::m_struct), buffer);
+        asn1c_error ec;
+        decode(buffer, ec);
+        return !ec;
     }
 
     bool decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end)
     {
-        if (begin == end) return false;
-        return vanetza::asn1::decode_oer(base::m_type, (void**)&(base::m_struct), &(*begin), std::distance(begin, end));
+        asn1c_error ec;
+        decode(begin, end, ec);
+        return !ec;
     }
 
     bool decode(const void* buffer, std::size_t len)
     {
-        return vanetza::asn1::decode_oer(base::m_type, (void**)&(base::m_struct), buffer, len);
+        asn1c_error ec;
+        decode(buffer, len, ec);
+        return !ec;
     }
 
     /**
@@ -349,8 +373,7 @@ public:
     void decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end, asn1c_error& ec)
     {
         if (begin != end) {
-            vanetza::asn1::decode_oer(
-                base::m_type, (void**)&(base::m_struct), &(*begin), std::distance(begin, end), ec);
+            decode(&(*begin), std::distance(begin, end), ec);
         } else {
             ec = asn1c_error(ErrorCode::DecodeIncomplete, &(base::m_type));
         }
@@ -358,7 +381,9 @@ public:
 
     void decode(const void* buffer, std::size_t len, asn1c_error& ec)
     {
-        vanetza::asn1::decode_oer(base::m_type, (void**)&(base::m_struct), buffer, len, ec);
+        base::decode_with([&](void** decoded, asn1c_error& error) {
+            vanetza::asn1::decode_oer(base::m_type, decoded, buffer, len, error);
+        }, ec);
     }
 
     /**
@@ -411,18 +436,23 @@ public:
      */
     bool decode(const ByteBuffer& buffer)
     {
-        return vanetza::asn1::decode_xer(base::m_type, (void**)&(base::m_struct), buffer);
+        asn1c_error ec;
+        decode(buffer, ec);
+        return !ec;
     }
 
     bool decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end)
     {
-        if (begin == end) return false;
-        return vanetza::asn1::decode_xer(base::m_type, (void**)&(base::m_struct), &(*begin), std::distance(begin, end));
+        asn1c_error ec;
+        decode(begin, end, ec);
+        return !ec;
     }
 
     bool decode(const void* buffer, std::size_t len)
     {
-        return vanetza::asn1::decode_xer(base::m_type, (void**)&(base::m_struct), buffer, len);
+        asn1c_error ec;
+        decode(buffer, len, ec);
+        return !ec;
     }
 
     /**
@@ -435,8 +465,7 @@ public:
     void decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end, asn1c_error& ec)
     {
         if (begin != end) {
-            vanetza::asn1::decode_xer(
-                base::m_type, (void**)&(base::m_struct), &(*begin), std::distance(begin, end), ec);
+            decode(&(*begin), std::distance(begin, end), ec);
         } else {
             ec = asn1c_error(ErrorCode::DecodeIncomplete, &(base::m_type));
         }
@@ -444,7 +473,9 @@ public:
 
     void decode(const void* buffer, std::size_t len, asn1c_error& ec)
     {
-        vanetza::asn1::decode_xer(base::m_type, (void**)&(base::m_struct), buffer, len, ec);
+        base::decode_with([&](void** decoded, asn1c_error& error) {
+            vanetza::asn1::decode_xer(base::m_type, decoded, buffer, len, error);
+        }, ec);
     }
 
     /**
