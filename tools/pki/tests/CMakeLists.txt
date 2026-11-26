@@ -1,6 +1,6 @@
 include(UseGTest)
 
-set(_pki_test_libraries pki_library)
+set(_pki_test_libraries pki_library security_test)
 if(VANETZA_WITH_OPENSSL)
     # reference implementation of the ECIES recipient side, see openssl_ecdh.hpp
     list(APPEND _pki_test_libraries OpenSSL::Crypto)

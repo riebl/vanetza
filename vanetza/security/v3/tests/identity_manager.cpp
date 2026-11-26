@@ -74,7 +74,7 @@ protected:
     // adds a new authorization ticket valid for 168 hours from start to the pool
     HashedId8 add_ticket_valid_from(Clock::time_point start)
     {
-        const v3::Certificate ticket = v3::make_authorization_ticket(next_ticket_key(), start);
+        const v3::Certificate ticket = v3::make_test_authorization_ticket(next_ticket_key(), start);
         EXPECT_TRUE(pool.add(v3::Credential { ticket, KeyReference {} }));
         return ticket.calculate_digest(*crypto).value();
     }

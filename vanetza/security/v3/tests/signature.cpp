@@ -135,13 +135,13 @@ protected:
     std::unique_ptr<SecurityModule> module = create_test_security_module();
     const Clock::time_point now = Clock::at("2026-11-24 12:00");
     const KeyReference aa_key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate aa = v3::make_authorization_authority(module->public_key(aa_key).value(), now);
+    const v3::Certificate aa = v3::make_test_authorization_authority(module->public_key(aa_key).value(), now);
 };
 
 TEST_F(CertificateSignatureV3, issued_certificate_is_verified)
 {
     const KeyReference ticket_key = module->create_signing_key(KeyType::NistP256).value();
-    v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(ticket_key).value(), now);
+    v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(ticket_key).value(), now);
     sign(ticket, &aa, aa_key);
     EXPECT_TRUE(v3::verify_certificate_signature(*crypto, ticket, &aa).value());
 }
@@ -149,15 +149,15 @@ TEST_F(CertificateSignatureV3, issued_certificate_is_verified)
 TEST_F(CertificateSignatureV3, certificate_of_other_issuer_is_not_verified)
 {
     const KeyReference other_key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate other = v3::make_authorization_authority(module->public_key(other_key).value(), now);
-    v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(aa_key).value(), now);
+    const v3::Certificate other = v3::make_test_authorization_authority(module->public_key(other_key).value(), now);
+    v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(aa_key).value(), now);
     sign(ticket, &aa, aa_key);
     EXPECT_FALSE(v3::verify_certificate_signature(*crypto, ticket, &other).value());
 }
 
 TEST_F(CertificateSignatureV3, self_signed_certificate_is_verified)
 {
-    v3::Certificate root = v3::make_authorization_authority(module->public_key(aa_key).value(), now);
+    v3::Certificate root = v3::make_test_authorization_authority(module->public_key(aa_key).value(), now);
     sign(root, nullptr, aa_key);
     EXPECT_TRUE(v3::verify_certificate_signature(*crypto, root, nullptr).value());
     // a self-signed signature covers an empty signer input, not the certificate itself as issuer

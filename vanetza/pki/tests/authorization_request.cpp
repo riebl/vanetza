@@ -11,9 +11,9 @@
 #include <vanetza/pki/authorization_request.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/tests/recover_key.hpp>
-#include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/psid_ssp.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
@@ -55,15 +55,19 @@ protected:
         const EcKeyPair ea_encryption = test_key_pair(KeyType::NistP256, 1);
         m_ea_encryption_key = ea_encryption.private_key;
         const PublicKey ea_encrypt = compress(ea_encryption.public_key);
-        m_ea = build_stub_certificate(compress(test_public_key(KeyType::NistP256, 0)), &ea_encrypt);
+        security::v3::TestCertificateParameters ea_parameters;
+        ea_parameters.encryption_key = &ea_encrypt;
+        m_ea = security::v3::make_test_certificate(compress(test_public_key(KeyType::NistP256, 0)), ea_parameters);
 
         const EcKeyPair aa_encryption = test_key_pair(KeyType::NistP256, 3);
         m_aa_encryption_key = aa_encryption.private_key;
         const PublicKey aa_encrypt = compress(aa_encryption.public_key);
-        m_aa = build_stub_certificate(compress(test_public_key(KeyType::NistP256, 2)), &aa_encrypt);
+        security::v3::TestCertificateParameters aa_parameters;
+        aa_parameters.encryption_key = &aa_encrypt;
+        m_aa = security::v3::make_test_certificate(compress(test_public_key(KeyType::NistP256, 2)), aa_parameters);
 
         m_ec_key = m_security->create_signing_key(KeyType::NistP256).value();
-        m_ec = build_stub_certificate(m_security->public_key(m_ec_key).value());
+        m_ec = security::v3::make_test_certificate(m_security->public_key(m_ec_key).value());
     }
 
     AuthorizationRequestParameters make_params()
@@ -156,7 +160,7 @@ TEST_F(AuthorizationRequestTest, default_includes_pop_signed_envelope)
 TEST_F(AuthorizationRequestTest, brainpool_p384_keys_sign_with_sha384)
 {
     m_ec_key = m_security->create_signing_key(KeyType::BrainpoolP384r1).value();
-    m_ec = build_stub_certificate(m_security->public_key(m_ec_key).value());
+    m_ec = security::v3::make_test_certificate(m_security->public_key(m_ec_key).value());
     auto params = make_params();
     params.pop_signer_key = m_security->create_signing_key(KeyType::BrainpoolP384r1).value();
     params.verification_key = m_security->public_key(params.pop_signer_key).value();

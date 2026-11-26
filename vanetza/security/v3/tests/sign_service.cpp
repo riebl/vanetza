@@ -61,7 +61,7 @@ TEST_F(SecurityModuleSignServiceTest, message_is_signed_with_credential_key)
     ScopedKeyPair key_pair { *module, *key };
     expected<PublicKey> public_key = module->public_key(*key);
     ASSERT_TRUE(public_key.has_value());
-    const v3::Certificate ticket = v3::make_authorization_ticket(*public_key, runtime.now());
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(*public_key, runtime.now());
     v3::StaticCredentialProvider credentials { ticket, *key };
     v3::SecurityModuleSignService sign_service { *module, *crypto, credentials, sign_header_policy, cert_validator };
 
@@ -89,7 +89,7 @@ TEST_F(SecurityModuleSignServiceTest, message_without_ticket_permission_is_not_s
     expected<PublicKey> public_key = module->public_key(*key);
     ASSERT_TRUE(public_key.has_value());
     // ticket permits DENM but not CAM
-    v3::StaticCredentialProvider credentials { v3::make_authorization_ticket(*public_key, runtime.now()), *key };
+    v3::StaticCredentialProvider credentials { v3::make_test_authorization_ticket(*public_key, runtime.now()), *key };
     v3::SecurityModuleSignService sign_service { *module, *crypto, credentials, sign_header_policy, cert_validator };
 
     SignRequest request = make_denm_request();
@@ -107,7 +107,7 @@ TEST_F(SecurityModuleSignServiceTest, signing_failure_is_reported)
     expected<PublicKey> public_key = module->public_key(*key);
     ASSERT_TRUE(public_key.has_value());
     // the module cannot sign with an empty key reference
-    const v3::Certificate ticket = v3::make_authorization_ticket(*public_key, runtime.now());
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(*public_key, runtime.now());
     v3::StaticCredentialProvider credentials { ticket, KeyReference {} };
     v3::SecurityModuleSignService sign_service { *module, *crypto, credentials, sign_header_policy, cert_validator };
 

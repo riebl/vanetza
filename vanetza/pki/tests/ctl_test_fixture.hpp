@@ -12,6 +12,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -19,16 +20,22 @@
 #include <vanetza/security/v3/signature.hpp>
 #include <gtest/gtest.h>
 #include <cstdint>
-#include <cstdlib>
-#include <cstring>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace vanetza
 {
 namespace pki
 {
+
+// entry certificate created like v3::make_test_certificate, thus tests derive the same HashedId8 from a key
+inline void populate_certificate(Vanetza_Security2_EtsiTs103097Certificate_t& entry, const security::PublicKey& key)
+{
+    security::v3::Certificate certificate = security::v3::make_test_certificate(key);
+    std::swap(entry, *certificate);
+}
 
 // Builds an RCA-signed CTL message. Internal: fills an EtsiTs102941Data with a
 // CtlFormat, OER-encodes it, wraps in a signed message with the issuer's
@@ -54,7 +61,7 @@ public:
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_aa;
         auto& aa = cmd->choice.add.choice.aa;
-        populate_stub_cert(aa.aaCertificate, key, "test-aa");
+        populate_certificate(aa.aaCertificate, key);
         OCTET_STRING_fromBuf(&aa.accessPoint, url.data(), url.size());
         asn_sequence_add(&m_data->content.choice.certificateTrustListRca.ctlCommands, cmd);
         return *this;
@@ -66,7 +73,7 @@ public:
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_ea;
         auto& ea = cmd->choice.add.choice.ea;
-        populate_stub_cert(ea.eaCertificate, key, "test-ea");
+        populate_certificate(ea.eaCertificate, key);
         OCTET_STRING_fromBuf(&ea.aaAccessPoint, aa_access_point.data(), aa_access_point.size());
         // itsAccessPoint left null (OPTIONAL)
         asn_sequence_add(&m_data->content.choice.certificateTrustListRca.ctlCommands, cmd);
@@ -150,26 +157,6 @@ public:
     }
 
 private:
-    static void populate_stub_cert(Vanetza_Security2_EtsiTs103097Certificate_t& cert, const security::PublicKey& key,
-        const char* name)
-    {
-        cert.version = 3;
-        cert.type = Vanetza_Security2_CertificateType_explicit;
-        cert.issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
-        cert.issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
-
-        auto& tbs = cert.toBeSigned;
-        tbs.id.present = Vanetza_Security2_CertificateId_PR_name;
-        OCTET_STRING_fromBuf(&tbs.id.choice.name, name, std::strlen(name));
-        tbs.cracaId.buf = static_cast<std::uint8_t*>(std::calloc(3, 1));
-        tbs.cracaId.size = 3;
-        tbs.crlSeries = 0;
-        tbs.validityPeriod.start = security::v3::convert_time32(Clock::time_point {});
-        tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
-        tbs.validityPeriod.duration.choice.hours = 24;
-        tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
-        EXPECT_TRUE(security::v3::assign(tbs.verifyKeyIndicator.choice.verificationKey, key));
-    }
 
     security::HashedId8 m_issuer;
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> m_data { asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data };
@@ -204,8 +191,7 @@ public:
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_rca;
         auto& rca = cmd->choice.add.choice.rca;
-        // Name matches build_stub_certificate so tests can derive the same HashedId8.
-        populate_stub_cert(rca.selfsignedRootCa, key, "test-cert");
+        populate_certificate(rca.selfsignedRootCa, key);
         asn_sequence_add(&m_data->content.choice.certificateTrustListTlm.ctlCommands, cmd);
         return *this;
     }
@@ -216,7 +202,7 @@ public:
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_tlm;
         auto& tlm = cmd->choice.add.choice.tlm;
-        populate_stub_cert(tlm.selfSignedTLMCertificate, key, "test-cert");
+        populate_certificate(tlm.selfSignedTLMCertificate, key);
         OCTET_STRING_fromBuf(&tlm.accessPoint, cpoc_url.data(), cpoc_url.size());
         asn_sequence_add(&m_data->content.choice.certificateTrustListTlm.ctlCommands, cmd);
         return *this;
@@ -273,26 +259,6 @@ public:
     }
 
 private:
-    static void populate_stub_cert(Vanetza_Security2_EtsiTs103097Certificate_t& cert, const security::PublicKey& key,
-        const char* name)
-    {
-        cert.version = 3;
-        cert.type = Vanetza_Security2_CertificateType_explicit;
-        cert.issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
-        cert.issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
-
-        auto& tbs = cert.toBeSigned;
-        tbs.id.present = Vanetza_Security2_CertificateId_PR_name;
-        OCTET_STRING_fromBuf(&tbs.id.choice.name, name, std::strlen(name));
-        tbs.cracaId.buf = static_cast<std::uint8_t*>(std::calloc(3, 1));
-        tbs.cracaId.size = 3;
-        tbs.crlSeries = 0;
-        tbs.validityPeriod.start = security::v3::convert_time32(Clock::time_point {});
-        tbs.validityPeriod.duration.present = Vanetza_Security2_Duration_PR_hours;
-        tbs.validityPeriod.duration.choice.hours = 24;
-        tbs.verifyKeyIndicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_verificationKey;
-        EXPECT_TRUE(security::v3::assign(tbs.verifyKeyIndicator.choice.verificationKey, key));
-    }
 
     security::HashedId8 m_issuer;
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> m_data { asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data };

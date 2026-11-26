@@ -126,7 +126,7 @@ TEST_F(EncryptedDataV3, rejects_unsupported_recipient_key)
 TEST_F(EncryptedDataV3, recipient_hash_of_canonical_certificate)
 {
     const PublicKey key = test_public_key(KeyType::NistP256);
-    const v3::Certificate canonical = v3::make_authorization_ticket(compress(key), Clock::time_point {});
+    const v3::Certificate canonical = v3::make_test_authorization_ticket(compress(key), Clock::time_point {});
     v3::Certificate uncompressed = canonical;
     ASSERT_TRUE(v3::assign(uncompressed->toBeSigned.verifyKeyIndicator.choice.verificationKey, key));
     ASSERT_FALSE(uncompressed.is_canonical());
@@ -155,7 +155,7 @@ protected:
     v3::Certificate recipient(const PublicKey* encryption_key)
     {
         v3::Certificate certificate =
-            v3::make_authorization_ticket(compress(test_public_key(KeyType::NistP256)), Clock::time_point {});
+            v3::make_test_authorization_ticket(compress(test_public_key(KeyType::NistP256)), Clock::time_point {});
         if (encryption_key) {
             certificate->toBeSigned.encryptionKey = asn1::allocate<v3::asn1::PublicEncryptionKey>();
             EXPECT_TRUE(v3::assign(*certificate->toBeSigned.encryptionKey, *encryption_key));

@@ -3,11 +3,11 @@
 #include "hashed_id8.hpp"
 #include "time.hpp"
 #include <vanetza/pki/certificate_filesystem_storage.hpp>
-#include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/pki/tests/stub_station_configuration.hpp>
 #include <vanetza/security/memory_credential_storage.hpp>
 #include <vanetza/security/persistence/tests/unique_test_directory.hpp>
 #include <vanetza/security/public_key.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <gtest/gtest.h>
@@ -19,6 +19,7 @@
 #include <vector>
 
 using vanetza::Clock;
+using vanetza::security::v3::make_test_certificate;
 
 namespace vanetza
 {
@@ -86,7 +87,7 @@ protected:
     // Stub certificate of key, expired at current_time()
     Certificate expired_certificate(const PublicKey& key)
     {
-        return build_stub_certificate(key, nullptr, current_time() - std::chrono::hours(48), std::chrono::hours(1));
+        return make_test_certificate(key, { current_time() - std::chrono::hours(48), std::chrono::hours(1) });
     }
 
     // Run the prune command line, e.g. "expired --dry-run".
@@ -192,10 +193,9 @@ TEST_F(PruneTestFixture, prune_expired_picks_certs_with_valid_until_in_past)
 {
     PublicKey live = next_test_pubkey();
     PublicKey dead = next_test_pubkey();
-    cfg.enrolment_credentials->store(build_stub_certificate(live, nullptr, at_offset(std::chrono::seconds(0)),
-        std::chrono::hours(1)));
-    auto dead_cert = build_stub_certificate(dead, nullptr, at_offset(std::chrono::seconds(-86400)),
-        std::chrono::hours(1));
+    cfg.enrolment_credentials->store(
+        make_test_certificate(live, { at_offset(std::chrono::seconds(0)), std::chrono::hours(1) }));
+    auto dead_cert = make_test_certificate(dead, { at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1) });
     cfg.enrolment_credentials->store(dead_cert);
 
     RecordingExpiredVisitor v;
@@ -232,7 +232,7 @@ TEST_F(PruneTestFixture, prune_expired_reports_role_given_by_store)
 TEST_F(PruneTestFixture, prune_expired_skips_station_referenced_without_force)
 {
     PublicKey ec_key = next_test_pubkey();
-    auto ec = build_stub_certificate(ec_key, nullptr, at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1));
+    auto ec = make_test_certificate(ec_key, { at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1) });
     HashedId8 ec_id = ec.calculate_digest(*cfg.crypto).value();
     cfg.enrolment_credentials->store(ec);
     station().set_ec_identifier(ec_id);
@@ -248,7 +248,7 @@ TEST_F(PruneTestFixture, prune_expired_skips_station_referenced_without_force)
 TEST_F(PruneTestFixture, prune_expired_force_removes_station_referenced)
 {
     PublicKey ec_key = next_test_pubkey();
-    auto ec = build_stub_certificate(ec_key, nullptr, at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1));
+    auto ec = make_test_certificate(ec_key, { at_offset(std::chrono::seconds(-86400)), std::chrono::hours(1) });
     HashedId8 ec_id = ec.calculate_digest(*cfg.crypto).value();
     cfg.enrolment_credentials->store(ec);
     station().set_ec_identifier(ec_id);
@@ -269,8 +269,8 @@ TEST_F(PruneTestFixture, prune_expired_force_removes_station_referenced)
 TEST_F(PruneTestFixture, prune_expired_keeps_not_yet_valid_certs)
 {
     PublicKey future = next_test_pubkey();
-    cfg.enrolment_credentials->store(build_stub_certificate(future, nullptr, at_offset(std::chrono::seconds(86400)),
-        std::chrono::hours(1)));
+    cfg.enrolment_credentials->store(
+        make_test_certificate(future, { at_offset(std::chrono::seconds(86400)), std::chrono::hours(1) }));
 
     RecordingExpiredVisitor v;
     prune_expired(cfg, Clock::time_point(NOW), false, v);
@@ -322,7 +322,7 @@ TEST_F(PruneTestFixture, prune_orphans_emits_only_unreferenced_keys)
     const PublicKey orphan_key = create_module_key();
 
     // EC cert references ec_key; orphan_key has no cert
-    cfg.enrolment_credentials->store(build_stub_certificate(ec_key));
+    cfg.enrolment_credentials->store(make_test_certificate(ec_key));
 
     RecordingOrphansVisitor v;
     prune_orphans(cfg, v);
@@ -347,7 +347,7 @@ TEST_F(PruneTestFixture, prune_orphans_visitor_may_discard_orphans)
 {
     const PublicKey ec_key = create_module_key();
     const PublicKey orphan_key = create_module_key();
-    cfg.enrolment_credentials->store(build_stub_certificate(ec_key));
+    cfg.enrolment_credentials->store(make_test_certificate(ec_key));
 
     DiscardingOrphansVisitor v(*cfg.security);
     prune_orphans(cfg, v);
@@ -376,7 +376,7 @@ TEST_F(PruneTestFixture, prune_orphans_fails_if_keys_cannot_be_listed)
 
 TEST_F(PruneTestFixture, prune_orphans_empty_when_all_referenced)
 {
-    cfg.enrolment_credentials->store(build_stub_certificate(create_module_key()));
+    cfg.enrolment_credentials->store(make_test_certificate(create_module_key()));
 
     RecordingOrphansVisitor v;
     prune_orphans(cfg, v);

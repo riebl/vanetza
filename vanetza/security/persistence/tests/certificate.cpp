@@ -43,7 +43,7 @@ v3::Certificate authorization_ticket()
     key.type = KeyType::NistP256;
     key.compression = KeyCompression::Y1;
     key.x = security::buffer_from_hexstring("6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296");
-    return v3::make_authorization_ticket(key, Clock::at("2026-11-14 12:00"));
+    return v3::make_test_authorization_ticket(key, Clock::at("2026-11-14 12:00"));
 }
 
 } // namespace

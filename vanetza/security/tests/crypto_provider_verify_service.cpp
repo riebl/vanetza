@@ -76,10 +76,10 @@ protected:
             GTEST_SKIP() << "no crypto provider or security module built in";
         }
         aa_key = create_key(KeyType::NistP256);
-        aa = v3::make_authorization_authority(public_key(aa_key), start);
+        aa = v3::make_test_authorization_authority(public_key(aa_key), start);
         ASSERT_TRUE(issuers.insert(aa));
         ticket_key = create_key(KeyType::NistP256);
-        ticket = v3::make_authorization_ticket(public_key(ticket_key), start);
+        ticket = v3::make_test_authorization_ticket(public_key(ticket_key), start);
         issue(ticket, aa, aa_key);
         service = std::make_unique<CryptoProviderVerifyService>(runtime, *crypto, positioning);
         service->use_issuer_lookup(&issuers);
@@ -233,7 +233,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unsupported_hash_algorithm_is_incompatib
 TEST_F(CryptoProviderVerifyServiceTest, ticket_of_sha384_issuer_is_verified)
 {
     const KeyReference key = create_key(KeyType::BrainpoolP384r1);
-    const v3::Certificate authority = v3::make_authorization_authority(public_key(key), start);
+    const v3::Certificate authority = v3::make_test_authorization_authority(public_key(key), start);
     ASSERT_TRUE(issuers.insert(authority));
     issue(ticket, authority, key);
     EXPECT_EQ(VerificationReport::Success, service->verify(sign_message(ticket, ticket_key)).report);
@@ -253,7 +253,7 @@ TEST_F(CryptoProviderVerifyServiceTest, ticket_of_unknown_issuer_is_rejected)
 TEST_F(CryptoProviderVerifyServiceTest, ticket_is_accepted_without_issuers)
 {
     CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
-    const v3::Certificate unissued = v3::make_authorization_ticket(public_key(ticket_key), start);
+    const v3::Certificate unissued = v3::make_test_authorization_ticket(public_key(ticket_key), start);
     EXPECT_EQ(VerificationReport::Success, verifier.verify(sign_message(unissued, ticket_key)).report);
 }
 
@@ -319,13 +319,13 @@ TEST_F(CryptoProviderVerifyServiceTest, ticket_of_falsely_signed_message_is_not_
 TEST_F(CryptoProviderVerifyServiceTest, unusable_signer_key_is_invalid_certificate)
 {
     CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
-    const v3::Certificate unusable = v3::make_authorization_ticket(unusable_public_key(), start);
+    const v3::Certificate unusable = v3::make_test_authorization_ticket(unusable_public_key(), start);
     EXPECT_EQ(VerificationReport::Invalid_Certificate, verifier.verify(sign_message(unusable, ticket_key)).report);
 }
 
 TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_configuration_problem)
 {
-    const v3::Certificate unusable = v3::make_authorization_authority(unusable_public_key(), start);
+    const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
     ASSERT_TRUE(issuers.insert(unusable));
     issue(ticket, unusable, aa_key);
     EXPECT_EQ(VerificationReport::Configuration_Problem, service->verify(sign_message(ticket, ticket_key)).report);
@@ -333,7 +333,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_configuration_pro
 
 TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_unusable_signer_key)
 {
-    const v3::Certificate unusable = v3::make_authorization_authority(unusable_public_key(), start);
+    const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
     ASSERT_TRUE(issuers.insert(unusable));
     issue(ticket, unusable, aa_key);
     const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
@@ -344,7 +344,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_unusable_signer_k
 TEST_F(CryptoProviderVerifyServiceTest, issuer_without_verification_key_is_configuration_problem)
 {
     // implicit certificates carry a reconstruction value instead of a verification key
-    v3::Certificate implicit = v3::make_authorization_authority(public_key(aa_key), start);
+    v3::Certificate implicit = v3::make_test_authorization_authority(public_key(aa_key), start);
     auto& indicator = implicit->toBeSigned.verifyKeyIndicator;
     vanetza::asn1::reset(asn_DEF_Vanetza_Security2_VerificationKeyIndicator, &indicator);
     indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue;
@@ -408,7 +408,7 @@ TEST_F(CryptoProviderVerifyServiceTest, cam_of_unknown_station_puts_certificate_
     service->use_certificate_cache(&cache);
     service->use_sign_header_policy(&policy);
     // headers are prepared without signing, i.e. the own ticket's key is irrelevant
-    const v3::Certificate own_ticket = v3::make_authorization_ticket(public_key(ticket_key), start);
+    const v3::Certificate own_ticket = v3::make_test_authorization_ticket(public_key(ticket_key), start);
     SignRequest cam;
     cam.its_aid = aid::CA;
     v3::SecuredMessage first_cam = v3::SecuredMessage::with_signed_data();

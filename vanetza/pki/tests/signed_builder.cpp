@@ -3,11 +3,11 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/signed_builder.hpp>
-#include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/security_module_error.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
@@ -44,7 +44,7 @@ protected:
 TEST_F(SignedBuilderTest, signed_payload_for_scr_verifies)
 {
     const KeyReference key = m_security->create_signing_key(KeyType::NistP256).value();
-    const Certificate cert = build_stub_certificate(m_security->public_key(key).value());
+    const Certificate cert = security::v3::make_test_certificate(m_security->public_key(key).value());
 
     const SignedData data =
         create_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
@@ -72,8 +72,8 @@ TEST_F(SignedBuilderTest, signed_payload_without_certificate_is_self_signed)
 TEST_F(SignedBuilderTest, signer_hash_of_canonical_certificate)
 {
     const PublicKey key = security::test_public_key(KeyType::NistP256);
-    const Certificate uncompressed = build_stub_certificate(key);
-    const Certificate canonical = build_stub_certificate(security::compress(key));
+    const Certificate uncompressed = security::v3::make_test_certificate(key);
+    const Certificate canonical = security::v3::make_test_certificate(security::compress(key));
     ASSERT_FALSE(uncompressed.is_canonical());
     ASSERT_TRUE(canonical.is_canonical());
 
@@ -99,7 +99,7 @@ TEST_F(SignedBuilderTest, hash_follows_curve_of_signing_key)
     for (const auto& expectation : expectations) {
         SCOPED_TRACE(security::key_type_name(expectation.first));
         const KeyReference key = m_security->create_signing_key(expectation.first).value();
-        const Certificate cert = build_stub_certificate(m_security->public_key(key).value());
+        const Certificate cert = security::v3::make_test_certificate(m_security->public_key(key).value());
 
         const SignedData data =
             create_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
@@ -113,7 +113,7 @@ TEST_F(SignedBuilderTest, hash_follows_curve_of_signing_key)
 TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
 {
     const KeyReference key = m_security->create_signing_key(KeyType::NistP256).value();
-    const Certificate cert = build_stub_certificate(m_security->public_key(key).value());
+    const Certificate cert = security::v3::make_test_certificate(m_security->public_key(key).value());
 
     const SignedData data =
         create_external_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
@@ -133,7 +133,7 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
 TEST_F(SignedBuilderTest, external_signed_with_brainpool_p384_key_hashes_payload_with_sha384)
 {
     const KeyReference key = m_security->create_signing_key(KeyType::BrainpoolP384r1).value();
-    const Certificate cert = build_stub_certificate(m_security->public_key(key).value());
+    const Certificate cert = security::v3::make_test_certificate(m_security->public_key(key).value());
 
     const SignedData data =
         create_external_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
@@ -155,7 +155,7 @@ TEST_F(SignedBuilderTest, signed_data_is_invalid_for_certificate_with_unusable_k
     unusable.type = KeyType::NistP256;
     unusable.compression = security::KeyCompression::Y0; // canonical certificates have compressed keys
     unusable.x.assign(32, 0xFF); // exceeds field prime
-    const Certificate cert = build_stub_certificate(unusable);
+    const Certificate cert = security::v3::make_test_certificate(unusable);
 
     const KeyReference key = m_security->create_signing_key(KeyType::NistP256).value();
     const SignedData data =

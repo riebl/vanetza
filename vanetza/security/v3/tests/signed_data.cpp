@@ -105,7 +105,7 @@ protected:
 TEST_F(SignedDataSignatureV3, verify_signature)
 {
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(key).value(), now);
     const v3::SecuredMessage message = sign_message(ticket, key);
     EXPECT_TRUE(v3::verify_signature(*crypto, *v3::get_signed_data(*message), ticket).value());
 }
@@ -114,8 +114,8 @@ TEST_F(SignedDataSignatureV3, signature_of_other_key_is_not_verified)
 {
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
     const KeyReference other_key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
-    const v3::Certificate other = v3::make_authorization_ticket(module->public_key(other_key).value(), now);
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(key).value(), now);
+    const v3::Certificate other = v3::make_test_authorization_ticket(module->public_key(other_key).value(), now);
     const v3::SecuredMessage message = sign_message(ticket, key);
     EXPECT_FALSE(v3::verify_signature(*crypto, *v3::get_signed_data(*message), other).value());
 }
@@ -123,7 +123,7 @@ TEST_F(SignedDataSignatureV3, signature_of_other_key_is_not_verified)
 TEST_F(SignedDataSignatureV3, unknown_hash_algorithm_is_unsupported)
 {
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(key).value(), now);
     v3::SecuredMessage message = sign_message(ticket, key);
     message->content->choice.signedData->hashId = 42;
     const expected<bool> verified = v3::verify_signature(*crypto, *v3::get_signed_data(*message), ticket);
@@ -134,7 +134,7 @@ TEST_F(SignedDataSignatureV3, unknown_hash_algorithm_is_unsupported)
 TEST_F(SignedDataSignatureV3, hash_algorithm_of_other_curve_is_unsupported)
 {
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(key).value(), now);
     v3::SecuredMessage message = sign_message(ticket, key);
     message.set_hash_id(HashAlgorithm::SHA384);
     const expected<bool> verified = v3::verify_signature(*crypto, *v3::get_signed_data(*message), ticket);
@@ -145,7 +145,7 @@ TEST_F(SignedDataSignatureV3, hash_algorithm_of_other_curve_is_unsupported)
 TEST_F(SignedDataSignatureV3, missing_signature_is_unsupported)
 {
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(key).value(), now);
     v3::SecuredMessage unsigned_message = v3::SecuredMessage::with_signed_data();
     unsigned_message.set_hash_id(HashAlgorithm::SHA256);
     const expected<bool> verified = v3::verify_signature(*crypto, *v3::get_signed_data(*unsigned_message), ticket);
@@ -157,7 +157,7 @@ class SignedDataBuilderV3 : public SignedDataSignatureV3
 {
 protected:
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
-    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(module->public_key(key).value(), now);
     const ByteBuffer payload { 0x01, 0x02, 0x03 };
 };
 
@@ -191,7 +191,7 @@ TEST_F(SignedDataBuilderV3, self_signed_data_has_self_signer)
 TEST_F(SignedDataBuilderV3, external_payload_hash_replaces_inline_payload)
 {
     const KeyReference p384_key = module->create_signing_key(KeyType::BrainpoolP384r1).value();
-    const v3::Certificate p384_ticket = v3::make_authorization_ticket(module->public_key(p384_key).value(), now);
+    const v3::Certificate p384_ticket = v3::make_test_authorization_ticket(module->public_key(p384_key).value(), now);
     v3::SignedData data;
     data.set_payload(payload);
     const Sha384Hash hash = crypto->calculate_sha384_hash(payload.data(), payload.size());

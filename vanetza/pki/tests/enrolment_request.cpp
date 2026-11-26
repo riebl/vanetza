@@ -7,8 +7,8 @@
 #include <vanetza/pki/enrolment_request.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/tests/recover_key.hpp>
-#include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/psid_ssp.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/signature.hpp>
@@ -290,7 +290,7 @@ TEST_F(EnrolmentRequestTest, outer_digest_signed_when_certificate_provided)
     // Stand-in EC: a verification-key-only stub certificate whose private key
     // the security module can sign with.
     KeyReference ec_key = m_security->create_signing_key(KeyType::NistP256).value();
-    Certificate ec_cert = build_stub_certificate(m_security->public_key(ec_key).value());
+    Certificate ec_cert = security::v3::make_test_certificate(m_security->public_key(ec_key).value());
 
     EnrolmentRequestParameters params;
     params.its_id = "renewal-station"; // would be HashedId8 bytes in real use
@@ -326,7 +326,10 @@ TEST_F(EnrolmentRequestTest, request_key_is_encrypted_for_ea)
     // brainpoolP256r1 complements the NIST P-256 encryption keys of the AT request tests
     const EcKeyPair ea_encryption = test_key_pair(KeyType::BrainpoolP256r1);
     const PublicKey ea_encrypt = compress(ea_encryption.public_key);
-    const Certificate ea = build_stub_certificate(compress(test_public_key(KeyType::NistP256)), &ea_encrypt);
+    security::v3::TestCertificateParameters ea_parameters;
+    ea_parameters.encryption_key = &ea_encrypt;
+    const Certificate ea =
+        security::v3::make_test_certificate(compress(test_public_key(KeyType::NistP256)), ea_parameters);
     EncryptedRequest request = build_enrolment_request(*m_security, *m_crypto, make_params(), ea).value();
 
     EXPECT_EQ(request.key, recover_key(*m_crypto, *request.message, ea_encryption.private_key, ea));

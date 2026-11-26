@@ -1,7 +1,7 @@
 #include <vanetza/pki/certificate_filesystem_storage.hpp>
 #include <vanetza/pki/error.hpp>
-#include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/persistence/tests/unique_test_directory.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -73,7 +73,7 @@ TEST_F(CertificateFilesystemStorageTest, open_fails_for_unusable_directory)
 TEST_F(CertificateFilesystemStorageTest, stored_certificate_is_fetched_and_listed)
 {
     CertificateFilesystemStorage storage = open();
-    const Certificate cert = build_stub_certificate(compress(test_public_key(KeyType::NistP256)));
+    const Certificate cert = security::v3::make_test_certificate(compress(test_public_key(KeyType::NistP256)));
     const HashedId8 id = cert.calculate_digest(*crypto).value();
     ASSERT_FALSE(storage.store(cert));
 
@@ -90,8 +90,8 @@ TEST_F(CertificateFilesystemStorageTest, stored_certificate_is_fetched_and_liste
 TEST_F(CertificateFilesystemStorageTest, visitor_stops_visiting)
 {
     CertificateFilesystemStorage storage = open();
-    ASSERT_FALSE(storage.store(build_stub_certificate(compress(test_public_key(KeyType::NistP256, 0)))));
-    ASSERT_FALSE(storage.store(build_stub_certificate(compress(test_public_key(KeyType::NistP256, 1)))));
+    ASSERT_FALSE(storage.store(security::v3::make_test_certificate(compress(test_public_key(KeyType::NistP256, 0)))));
+    ASSERT_FALSE(storage.store(security::v3::make_test_certificate(compress(test_public_key(KeyType::NistP256, 1)))));
 
     Collector all;
     ASSERT_FALSE(storage.visit(all));
@@ -122,7 +122,7 @@ TEST_F(CertificateFilesystemStorageTest, undecodable_certificate_is_decoding_fai
 TEST_F(CertificateFilesystemStorageTest, erase_of_missing_certificate_is_not_found)
 {
     CertificateFilesystemStorage storage = open();
-    const Certificate cert = build_stub_certificate(compress(test_public_key(KeyType::NistP256)));
+    const Certificate cert = security::v3::make_test_certificate(compress(test_public_key(KeyType::NistP256)));
     const HashedId8 id = cert.calculate_digest(*crypto).value();
     ASSERT_FALSE(storage.store(cert));
 

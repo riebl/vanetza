@@ -2,6 +2,7 @@
 #include <vanetza/common/clock.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <chrono>
 
 namespace vanetza
 {
@@ -10,17 +11,32 @@ namespace security
 namespace v3
 {
 
+// properties of an unsigned test certificate
+struct TestCertificateParameters
+{
+    Clock::time_point start; // begin of validity
+    std::chrono::hours validity = std::chrono::hours(168);
+    const PublicKey* encryption_key = nullptr;
+    bool self_issued = true; // otherwise issued by a fictitious certificate
+};
+
+/**
+ * Create an unsigned explicit test certificate of a verification key without permissions
+ * An uncompressed verification key makes it non-canonical.
+ */
+Certificate make_test_certificate(const PublicKey& verification_key, const TestCertificateParameters& parameters = {});
+
 /**
  * Create an unsigned authorization ticket of a public key permitting DENM for 168 hours.
  * Its issuer is fictitious, i.e. it is no part of a validatable certificate chain.
  */
-Certificate make_authorization_ticket(const PublicKey& key, Clock::time_point start);
+Certificate make_test_authorization_ticket(const PublicKey& key, Clock::time_point start);
 
 /**
  * Create an unsigned authorization authority certificate of a public key permitted to issue any permission.
- * Its issuer is fictitious like the one of make_authorization_ticket.
+ * Its issuer is fictitious like the one of make_test_authorization_ticket.
  */
-Certificate make_authorization_authority(const PublicKey& key, Clock::time_point start);
+Certificate make_test_authorization_authority(const PublicKey& key, Clock::time_point start);
 
 } // namespace v3
 } // namespace security

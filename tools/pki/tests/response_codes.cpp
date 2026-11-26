@@ -1,12 +1,13 @@
 #include "keys.hpp"
 #include "response_codes.hpp"
-#include <vanetza/pki/tests/stub_certificate.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <gtest/gtest.h>
 #include <chrono>
 
 using namespace vanetza::pki;
 using vanetza::Clock;
+using vanetza::security::v3::make_test_certificate;
 
 namespace
 {
@@ -16,7 +17,7 @@ const Clock::time_point now { std::chrono::seconds(1'000'000'000) };
 Certificate ec_valid_until(Clock::time_point end)
 {
     const PublicKey key = compress(test_public_key(KeyType::NistP256));
-    return build_stub_certificate(key, nullptr, end - std::chrono::hours(1), std::chrono::hours(1));
+    return make_test_certificate(key, { end - std::chrono::hours(1), std::chrono::hours(1) });
 }
 
 } // namespace

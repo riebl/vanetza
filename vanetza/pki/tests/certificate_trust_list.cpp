@@ -1,8 +1,8 @@
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/tests/ctl_test_fixture.hpp>
-#include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/pki/trust_list_storage.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -200,7 +200,7 @@ TEST_F(CertificateTrustListTest, processor_records_root_ca_from_tlm_ctl)
 
     // The RCA's HashedId8 is computed from the cert itself (not the issuer).
     // Locate it via the same path the processor uses internally.
-    Certificate stub = build_stub_certificate(rca_key);
+    Certificate stub = security::v3::make_test_certificate(rca_key);
     HashedId8 rca_hid = stub.calculate_digest(*m_crypto).value();
 
     EXPECT_TRUE(processor.get_root_ca(rca_hid));
@@ -215,7 +215,7 @@ TEST_F(CertificateTrustListTest, processor_records_tlm_from_tlm_ctl)
     CertificateTrustListProcessor processor(m_crypto);
     processor.process(ectl);
 
-    Certificate stub = build_stub_certificate(tlm_key);
+    Certificate stub = security::v3::make_test_certificate(tlm_key);
     HashedId8 tlm_hid = stub.calculate_digest(*m_crypto).value();
 
     EXPECT_TRUE(processor.get_trust_list_manager(tlm_hid));
@@ -227,7 +227,7 @@ TEST_F(CertificateTrustListTest, full_tlm_ctl_clears_prior_root_cas)
     PublicKey rca_a_key = compress(test_public_key(KeyType::NistP256, 0));
     PublicKey rca_b_key = compress(test_public_key(KeyType::NistP256, 1));
 
-    Certificate rca_a_stub = build_stub_certificate(rca_a_key);
+    Certificate rca_a_stub = security::v3::make_test_certificate(rca_a_key);
     HashedId8 rca_a_hid = rca_a_stub.calculate_digest(*m_crypto).value();
 
     auto first = TestTlmCtlBuilder(tlm_issuer, true, 1).add_root_ca(rca_a_key).build();
@@ -246,7 +246,7 @@ TEST_F(CertificateTrustListTest, delta_tlm_ctl_can_delete_root_ca)
 {
     HashedId8 tlm_issuer = make_id(0xCD);
     PublicKey rca_key = compress(test_public_key(KeyType::NistP256, 0));
-    Certificate rca_stub = build_stub_certificate(rca_key);
+    Certificate rca_stub = security::v3::make_test_certificate(rca_key);
     HashedId8 rca_hid = rca_stub.calculate_digest(*m_crypto).value();
 
     auto full = TestTlmCtlBuilder(tlm_issuer, true, 1).add_root_ca(rca_key).build();

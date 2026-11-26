@@ -152,7 +152,7 @@ TEST(SecuredMessageV3, certificate_id_is_digest_of_included_certificate)
     key.type = KeyType::NistP256;
     key.compression = KeyCompression::Y0;
     key.x.assign(32, 0x01);
-    const v3::Certificate ticket = v3::make_authorization_ticket(key, Clock::at("2024-08-12 11:30"));
+    const v3::Certificate ticket = v3::make_test_authorization_ticket(key, Clock::at("2024-08-12 11:30"));
     v3::SecuredMessage message = v3::SecuredMessage::with_signed_data();
     message.set_signer_identifier(ticket);
 

@@ -12,9 +12,9 @@
 #include <vanetza/pki/authority_response.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/signed_builder.hpp>
-#include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/security_module.hpp>
+#include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
@@ -42,7 +42,7 @@ void fill_inner(Inner& inner, long code, bool with_certificate)
     asn1::assign(inner.requestHash, ByteBuffer(16, 0xAB));
     if (with_certificate) {
         const Certificate certificate =
-            build_stub_certificate(security::compress(security::test_public_key(KeyType::NistP256)));
+            security::v3::make_test_certificate(security::compress(security::test_public_key(KeyType::NistP256)));
         // the certificate member's shim struct shares the layout of EtsiTs103097Certificate
         inner.certificate = static_cast<decltype(inner.certificate)>(
             asn1::copy(asn_DEF_Vanetza_Security2_EtsiTs103097Certificate, certificate.content()));
@@ -56,7 +56,7 @@ class AuthorityResponseTest : public ::testing::Test
 protected:
     AuthorityResponseTest() :
         m_authority_key(m_security->create_signing_key(KeyType::NistP256).value()),
-        m_authority(build_stub_certificate(m_security->public_key(m_authority_key).value()))
+        m_authority(security::v3::make_test_certificate(m_security->public_key(m_authority_key).value()))
     {
     }
 
@@ -166,7 +166,7 @@ TEST_F(AuthorityResponseTest, other_signer_is_rejected)
     EXPECT_EQ(Error::UnexpectedSigner, parse_enrolment(sign(enrolment_data(), nullptr).encode()).error());
 
     const KeyReference other_key = m_security->create_signing_key(KeyType::NistP256).value();
-    const Certificate other = build_stub_certificate(m_security->public_key(other_key).value());
+    const Certificate other = security::v3::make_test_certificate(m_security->public_key(other_key).value());
     const ByteBuffer data = enrolment_data();
     const security::v3::SignedData by_other =
         create_signed(*m_security, *m_crypto, other_key, &other, create_byte_view(data), m_now).value();
