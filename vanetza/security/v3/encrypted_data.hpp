@@ -15,6 +15,7 @@ namespace security
 {
 
 class CryptoProvider;
+class SecurityModule;
 struct Aes128Key;
 struct EncryptedSymmetricKey;
 
@@ -33,6 +34,8 @@ enum class EncryptedDataError
     MissingPskRecipient, // no pskRecipInfo references the key
     MalformedNonce, // AES-CCM nonce of invalid length
     MalformedData, // data cannot be decoded or carries no encrypted data
+    MissingRecipientKey, // recipient certificate carries no encryption key
+    NonCanonicalRecipient, // recipient certificate has no canonical encoding
 };
 
 const std::error_category& encrypted_data_category() noexcept;
@@ -64,6 +67,18 @@ public:
     // decrypt by a pre-shared key referenced by a pskRecipInfo, crypto provider errors pass through
     expected<ByteBuffer> decrypt(CryptoProvider&, const Aes128Key&) const;
 };
+
+/**
+ * Encrypt plaintext by key for the encryption key of a recipient certificate (IEEE 1609.2 certRecipInfo)
+ * \param security security module encrypting the symmetric key
+ * \param crypto crypto provider encrypting the plaintext
+ * \param key symmetric key, e.g. kept for decrypting a response
+ * \param recipient recipient certificate
+ * \param plaintext encrypted payload
+ * \return encrypted data or error: EncryptedDataError, errors of security module and crypto provider pass through
+ */
+expected<EncryptedData> encrypt_for_recipient(SecurityModule& security, CryptoProvider& crypto, const Aes128Key& key,
+    const CertificateView& recipient, const byte_view_range& plaintext);
 
 // SHA-256 of the canonical recipient certificate, i.e. ECIES parameter P1 (IEEE 1609.2 5.3.5)
 boost::optional<Sha256Hash> calculate_recipient_hash(CryptoProvider&, const CertificateView& recipient);

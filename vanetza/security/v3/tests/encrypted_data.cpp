@@ -4,14 +4,18 @@
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data.h)
 #include VANETZA_ASN1_SECURITY_HEADER(RecipientInfo.h)
+#include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Certificate.h)
+#include VANETZA_ASN1_SECURITY_HEADER(PublicEncryptionKey.h)
 #include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/aes.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/encrypted_symmetric_key.hpp>
+#include <vanetza/security/security_module.hpp>
 #include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/encrypted_data.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/public_key.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <memory>
@@ -142,4 +146,46 @@ TEST_F(EncryptedDataV3, psk_recipient_id_is_digest_of_encoded_key)
     // low-order octets of SHA-256 over the key's COER encoding as SymmetricEncryptionKey, i.e. 0x80 || key
     const HashedId8 expected { 0x56, 0x44, 0x80, 0xde, 0x22, 0xaf, 0xf3, 0x63 };
     EXPECT_EQ(expected, v3::psk_recipient_id(*crypto, fips_key));
+}
+
+class EncryptedDataRecipientV3 : public EncryptedDataV3
+{
+protected:
+    // certificate of a recipient with the given encryption key, none if absent
+    v3::Certificate recipient(const PublicKey* encryption_key)
+    {
+        v3::Certificate certificate =
+            v3::make_authorization_ticket(compress(test_public_key(KeyType::NistP256)), Clock::time_point {});
+        if (encryption_key) {
+            certificate->toBeSigned.encryptionKey = asn1::allocate<v3::asn1::PublicEncryptionKey>();
+            EXPECT_TRUE(v3::assign(*certificate->toBeSigned.encryptionKey, *encryption_key));
+        }
+        return certificate;
+    }
+
+    std::unique_ptr<SecurityModule> security = create_test_security_module();
+};
+
+TEST_F(EncryptedDataRecipientV3, encrypts_for_recipient_certificate)
+{
+    const PublicKey encryption_key = compress(test_public_key(KeyType::NistP256, 1));
+    const v3::Certificate certificate = recipient(&encryption_key);
+    const expected<v3::EncryptedData> data =
+        v3::encrypt_for_recipient(*security, *crypto, key, certificate, create_byte_view(plaintext));
+    ASSERT_TRUE(data.has_value());
+
+    EXPECT_TRUE(data->is_encrypted());
+    const auto& encrypted = (*data)->content->choice.encryptedData;
+    EXPECT_EQ(Vanetza_Security2_SymmetricCiphertext_PR_aes128ccm, encrypted.ciphertext.present);
+    ASSERT_EQ(1, encrypted.recipients.list.count);
+    const v3::asn1::RecipientInfo& info = *encrypted.recipients.list.array[0];
+    ASSERT_EQ(Vanetza_Security2_RecipientInfo_PR_certRecipInfo, info.present);
+    EXPECT_TRUE(info.choice.certRecipInfo.recipientId == certificate.calculate_digest(*crypto));
+    EXPECT_EQ(Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesNistP256, info.choice.certRecipInfo.encKey.present);
+}
+
+TEST_F(EncryptedDataRecipientV3, rejects_recipient_without_encryption_key)
+{
+    EXPECT_EQ(v3::EncryptedDataError::MissingRecipientKey,
+        v3::encrypt_for_recipient(*security, *crypto, key, recipient(nullptr), create_byte_view(plaintext)).error());
 }

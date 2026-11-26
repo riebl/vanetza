@@ -7,6 +7,7 @@
 #include <vanetza/security/aes.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/encrypted_symmetric_key.hpp>
+#include <vanetza/security/security_module.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/encrypted_data.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -45,6 +46,10 @@ public:
                 return "AES-CCM nonce of invalid length";
             case EncryptedDataError::MalformedData:
                 return "data cannot be decoded or carries no encrypted data";
+            case EncryptedDataError::MissingRecipientKey:
+                return "recipient certificate carries no encryption key";
+            case EncryptedDataError::NonCanonicalRecipient:
+                return "recipient certificate has no canonical encoding";
             default:
                 return "unknown encrypted data error";
         }
@@ -177,6 +182,34 @@ expected<ByteBuffer> EncryptedData::decrypt(CryptoProvider& crypto, const Aes128
     std::copy_n(aes_ccm->nonce.buf, nonce.size(), nonce.begin());
     const AesCcmCiphertextView ciphertext { nonce, vanetza::asn1::create_byte_view(aes_ccm->ccmCiphertext) };
     return crypto.decrypt_aes_ccm(key, ciphertext);
+}
+
+expected<EncryptedData> encrypt_for_recipient(SecurityModule& security, CryptoProvider& crypto, const Aes128Key& key,
+    const CertificateView& recipient, const byte_view_range& plaintext)
+{
+    const boost::optional<PublicKey> encryption_key = recipient.get_public_encryption_key();
+    if (!encryption_key) {
+        return make_error_code(EncryptedDataError::MissingRecipientKey);
+    }
+    const boost::optional<Sha256Hash> recipient_hash = calculate_recipient_hash(crypto, recipient);
+    const boost::optional<HashedId8> recipient_id = recipient.calculate_digest(crypto);
+    if (!recipient_hash || !recipient_id) {
+        return make_error_code(EncryptedDataError::NonCanonicalRecipient);
+    }
+    const expected<EncryptedSymmetricKey> encrypted_key = security.encrypt_key(*encryption_key, key, *recipient_hash);
+    if (!encrypted_key) {
+        return encrypted_key.error();
+    }
+
+    EncryptedData data;
+    std::error_code error = data.encrypt(crypto, key, plaintext);
+    if (!error) {
+        error = data.add_certificate_recipient(*recipient_id, *encrypted_key);
+    }
+    if (error) {
+        return error;
+    }
+    return data;
 }
 
 boost::optional<Sha256Hash> calculate_recipient_hash(CryptoProvider& crypto, const CertificateView& recipient)

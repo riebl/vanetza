@@ -38,20 +38,10 @@ namespace
 void encrypt_into(DataEncrypted_t& dest, SecurityModule& security,
     CryptoProvider& crypto, const ByteBuffer& plaintext, const Certificate& recipient_certificate)
 {
-    PublicKey enc_key = value_or_throw<DecodingFailure>(recipient_certificate.get_public_encryption_key(),
-        "recipient certificate has no encryption key");
-    boost::optional<Sha256Hash> recipient_hash = security::v3::calculate_recipient_hash(crypto, recipient_certificate);
-    boost::optional<HashedId8> recipient_digest = recipient_certificate.calculate_digest(crypto);
-    if (!recipient_hash || !recipient_digest) {
-        throw DecodingFailure("recipient certificate has no canonical encoding");
-    }
     security::Aes128Key key = value_or_throw(security.generate_aes_key(), "AES key generation failed");
-    EncryptedSymmetricKey encrypted_key = value_or_throw(security.encrypt_key(enc_key, key, *recipient_hash),
-        "key encryption failed");
-
-    security::v3::EncryptedData encrypted;
-    throw_if_error(encrypted.encrypt(crypto, key, plaintext), "encryption failed");
-    throw_if_error(encrypted.add_certificate_recipient(*recipient_digest, encrypted_key), "adding recipient failed");
+    security::v3::EncryptedData encrypted = value_or_throw<DecodingFailure>(
+        security::v3::encrypt_for_recipient(security, crypto, key, recipient_certificate, create_byte_view(plaintext)),
+        "encryption for recipient");
     // both are EtsiTs103097Data, thus dest takes over the encrypted content
     std::swap(dest, *encrypted);
 }
@@ -168,20 +158,10 @@ EncryptedRequest build_authorization_request(
 
     ByteBuffer plaintext = build_signed_authorization_request(security, crypto, params);
 
-    PublicKey aa_enc_key = value_or_throw<DecodingFailure>(params.aa_certificate->get_public_encryption_key(),
-        "AuthorizationRequest: AA certificate has no encryption key");
-    boost::optional<Sha256Hash> aa_hash = security::v3::calculate_recipient_hash(crypto, *params.aa_certificate);
-    boost::optional<HashedId8> aa_hid8 = params.aa_certificate->calculate_digest(crypto);
-    if (!aa_hash || !aa_hid8) {
-        throw DecodingFailure("AuthorizationRequest: AA certificate has no canonical encoding");
-    }
     security::Aes128Key key = value_or_throw(security.generate_aes_key(), "AES key generation failed");
-    EncryptedSymmetricKey encrypted_key = value_or_throw(security.encrypt_key(aa_enc_key, key, *aa_hash),
-        "key encryption failed");
-
-    EncryptedRequest request { security::v3::EncryptedData {}, key };
-    throw_if_error(request.message.encrypt(crypto, request.key, plaintext), "encryption failed");
-    throw_if_error(request.message.add_certificate_recipient(*aa_hid8, encrypted_key), "adding AA recipient failed");
+    EncryptedRequest request { value_or_throw<DecodingFailure>(
+        security::v3::encrypt_for_recipient(security, crypto, key, *params.aa_certificate, create_byte_view(plaintext)),
+        "AuthorizationRequest: encryption for AA"), key };
     return request;
 }
 
