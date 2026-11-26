@@ -13,6 +13,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/signed_builder.hpp>
+#include <vanetza/security/v3/psid_ssp.hpp>
 #include <vanetza/security/v3/public_key.hpp>
 #include <stdexcept>
 #include <utility>
@@ -55,19 +56,7 @@ public:
             m_struct->requestedSubjectAttributes.appPermissions =
                 asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
         }
-
-        auto psid_ssp = asn1::allocate<Vanetza_Security2_PsidSsp_t>();
-        psid_ssp->psid = perm.psid;
-        if (!perm.ssp.empty()) {
-            psid_ssp->ssp = asn1::allocate<Vanetza_Security2_ServiceSpecificPermissions_t>();
-            psid_ssp->ssp->present = Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp;
-            asn1::assign(psid_ssp->ssp->choice.bitmapSsp, perm.ssp);
-        }
-
-        auto* perms = m_struct->requestedSubjectAttributes.appPermissions;
-        if (asn_sequence_add(perms, psid_ssp) != 0) {
-            throw std::runtime_error("adding app permission to InnerEcRequest failed");
-        }
+        security::v3::append(*m_struct->requestedSubjectAttributes.appPermissions, perm);
     }
 };
 

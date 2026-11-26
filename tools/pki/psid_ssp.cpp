@@ -4,7 +4,7 @@
 
 namespace vanetza
 {
-namespace pki
+namespace security
 {
 
 bool lexical_cast(const std::string& input, PsidSsp& permission)
@@ -36,5 +36,5 @@ bool lexical_cast(const std::string& input, PsidSsp& permission)
     return true;
 }
 
-} // namespace pki
+} // namespace security
 } // namespace vanetza

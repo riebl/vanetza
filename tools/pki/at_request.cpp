@@ -18,6 +18,7 @@
 #include <vanetza/pki/signed_builder.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
+#include <vanetza/security/v3/psid_ssp.hpp>
 #include <vanetza/security/v3/public_key.hpp>
 #include <memory>
 #include <stdexcept>
@@ -30,23 +31,6 @@ namespace pki
 
 namespace
 {
-
-void add_app_permissions(Vanetza_Security2_CertificateSubjectAttributes_t& csa, const std::list<PsidSsp>& permissions)
-{
-    csa.appPermissions = asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
-    for (const auto& perm : permissions) {
-        auto* psid_ssp = asn1::allocate<Vanetza_Security2_PsidSsp_t>();
-        psid_ssp->psid = perm.psid;
-        if (!perm.ssp.empty()) {
-            psid_ssp->ssp = asn1::allocate<Vanetza_Security2_ServiceSpecificPermissions_t>();
-            psid_ssp->ssp->present = Vanetza_Security2_ServiceSpecificPermissions_PR_bitmapSsp;
-            asn1::assign(psid_ssp->ssp->choice.bitmapSsp, perm.ssp);
-        }
-        if (asn_sequence_add(csa.appPermissions, psid_ssp) != 0) {
-            throw std::runtime_error("adding app permission to InnerAtRequest failed");
-        }
-    }
-}
 
 // Encrypt `plaintext` to `recipient_certificate` using a fresh AES key
 // and populate `dest` (an EtsiTs103097Data-Encrypted value member of a parent
@@ -126,7 +110,8 @@ ByteBuffer build_signed_authorization_request(
         "AuthorizationRequest: EA certificate has no canonical encoding");
     OCTET_STRING_fromBuf(&sar.eaId, reinterpret_cast<const char*>(ea_hid8.octets.data()), ea_hid8.octets.size());
     sar.certificateFormat = Vanetza_Security2_CertificateFormat_ts103097v131;
-    add_app_permissions(sar.requestedSubjectAttributes, params.permissions);
+    sar.requestedSubjectAttributes.appPermissions = asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
+    security::v3::assign(*sar.requestedSubjectAttributes.appPermissions, params.permissions);
     if (params.validity_period) {
         sar.requestedSubjectAttributes.validityPeriod = asn1::allocate<Vanetza_Security2_ValidityPeriod_t>();
         auto* vp = sar.requestedSubjectAttributes.validityPeriod;

@@ -80,6 +80,7 @@ add_vanetza_component(security
     v3/location_checker.cpp
     v3/memory_authorization_ticket_pool.cpp
     v3/public_key.cpp
+    v3/psid_ssp.cpp
     v3/secured_data.cpp
     v3/secured_message.cpp
     v3/sign_service.cpp

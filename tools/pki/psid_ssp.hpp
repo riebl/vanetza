@@ -1,7 +1,6 @@
 #pragma once
 
-#include <vanetza/common/byte_buffer.hpp>
-#include <cstdint>
+#include <vanetza/security/psid_ssp.hpp>
 #include <string>
 
 namespace vanetza
@@ -9,13 +8,15 @@ namespace vanetza
 namespace pki
 {
 
-struct PsidSsp
-{
-    std::uintmax_t psid;
-    ByteBuffer ssp;
-};
-
-bool lexical_cast(const std::string&, PsidSsp&);
+using security::PsidSsp;
 
 } // namespace pki
+
+namespace security
+{
+
+// CLI11 finds the parser of "<PSID>[:<hex SSP>]" by argument-dependent lookup
+bool lexical_cast(const std::string&, PsidSsp&);
+
+} // namespace security
 } // namespace vanetza
