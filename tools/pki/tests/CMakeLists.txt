@@ -11,8 +11,6 @@ configure_gtest_directory(
     COMPILE_DEFINITIONS OPENSSL_API_COMPAT=0x10101000L WORK_DIR="${CMAKE_CURRENT_BINARY_DIR}"
     LINK_LIBRARIES ${_pki_test_libraries})
 add_gtest(CanonicalKey canonical_key.cpp)
-add_gtest(AtRequest at_request.cpp)
-add_gtest(EaRequest ea_request.cpp)
 add_gtest(PkiEcies ecies.cpp)
 add_gtest(Http http.cpp)
 add_gtest(PkiTime time.cpp)

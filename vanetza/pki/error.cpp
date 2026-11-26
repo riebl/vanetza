@@ -46,6 +46,8 @@ public:
                 return "management data is of an unsupported version";
             case Error::MissingCertificate:
                 return "successful response carries no certificate";
+            case Error::InvalidRequest:
+                return "request cannot be built from its parameters";
             default:
                 return "unknown PKI error";
         }

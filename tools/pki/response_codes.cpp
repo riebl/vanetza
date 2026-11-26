@@ -9,7 +9,7 @@ namespace vanetza
 namespace pki
 {
 
-boost::optional<std::string> expired_ec_note(const Certificate& ec, Clock::time_point now)
+boost::optional<std::string> expired_ec_note(const security::v3::CertificateView& ec, Clock::time_point now)
 {
     if (ec.valid_until() >= now) {
         return boost::none;

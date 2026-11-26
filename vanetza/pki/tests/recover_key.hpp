@@ -1,19 +1,18 @@
 #pragma once
 
-#include "openssl_ecdh.hpp"
+#include <vanetza/pki/tests/openssl_ecdh.hpp>
 
 #if defined VANETZA_WITH_OPENSSL
 
-#include "certificate.hpp"
-#include "hashed_id8.hpp"
-#include "keys.hpp"
-#include "security_module.hpp"
-#include "sha.hpp"
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/security/aes.hpp>
+#include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/ecies.hpp>
+#include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/encrypted_data.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <algorithm>
 #include <stdexcept>
 
@@ -33,9 +32,9 @@ namespace pki
  * \return AES key of data
  * \throws std::runtime_error unless the AES key is encrypted for the recipient and decrypts the data's ciphertext
  */
-inline security::Aes128Key recover_key(CryptoProvider& crypto,
-    const DataEncrypted_t& data, const PrivateKey& recipient_key,
-    const Certificate& recipient_certificate)
+inline security::Aes128Key recover_key(security::CryptoProvider& crypto,
+    const DataEncrypted_t& data, const security::PrivateKey& recipient_key,
+    const security::v3::CertificateView& recipient_certificate)
 {
     if (!data.content || data.content->present != Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData) {
         throw std::runtime_error("data is not encrypted");
@@ -60,13 +59,13 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
         throw std::runtime_error("data has unsupported encrypted key");
     }
 
-    PublicKey ephemeral;
+    security::PublicKey ephemeral;
     ephemeral.type = recipient_key.type;
     if (encrypted_key->v.present == Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0) {
-        ephemeral.compression = KeyCompression::Y0;
+        ephemeral.compression = security::KeyCompression::Y0;
         ephemeral.x = asn1::to_byte_buffer(encrypted_key->v.choice.compressed_y_0);
     } else if (encrypted_key->v.present == Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_1) {
-        ephemeral.compression = KeyCompression::Y1;
+        ephemeral.compression = security::KeyCompression::Y1;
         ephemeral.x = asn1::to_byte_buffer(encrypted_key->v.choice.compressed_y_1);
     } else {
         throw std::runtime_error("data has uncompressed ephemeral key");
@@ -76,8 +75,8 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
     const ByteBuffer shared_secret = ecdh_shared_secret(recipient_key, ephemeral);
 
     // encrypting an all-zero key reveals the key encryption mask
-    const Sha256Hash info = security::v3::calculate_recipient_hash(crypto, recipient_certificate).value();
-    const EncryptedSymmetricKey mask =
+    const security::Sha256Hash info = security::v3::calculate_recipient_hash(crypto, recipient_certificate).value();
+    const security::EncryptedSymmetricKey mask =
         security::encrypt_key(crypto, ephemeral, create_byte_view(shared_secret), security::Aes128Key {}, info).value();
     if (encrypted_key->c.size != mask.wrapped_key.size()) {
         throw std::runtime_error("data has encrypted key of unexpected length");
@@ -88,7 +87,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
     }
 
     // authentication tag matches only if the key has been encrypted for the recipient
-    const EncryptedSymmetricKey expected =
+    const security::EncryptedSymmetricKey expected =
         security::encrypt_key(crypto, ephemeral, create_byte_view(shared_secret), key, info).value();
     if (asn1::create_byte_view(encrypted_key->t) != create_byte_view(expected.authentication_tag.octets)) {
         throw std::runtime_error("data's key is not encrypted for the recipient");
@@ -98,7 +97,7 @@ inline security::Aes128Key recover_key(CryptoProvider& crypto,
         throw std::runtime_error("data lacks AES-CCM ciphertext");
     }
     const auto& aes_ccm = encrypted_data.ciphertext.choice.aes128ccm;
-    AesCcmCiphertext ciphertext;
+    security::AesCcmCiphertext ciphertext;
     if (aes_ccm.nonce.size != ciphertext.nonce.size()) {
         throw std::runtime_error("data has AES-CCM nonce of unexpected length");
     }

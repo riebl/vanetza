@@ -3,7 +3,8 @@
 // OpenSSL serves as reference implementation of the ECIES recipient side, which pki itself does not need
 #if defined VANETZA_WITH_OPENSSL
 
-#include "keys.hpp"
+#include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/security/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <openssl/bn.h>
 #include <openssl/ec.h>
@@ -21,17 +22,17 @@ namespace pki
  * Derive the ECDH shared secret of a private key and another party's public key like a recipient does
  * \throws std::runtime_error if a key is unusable
  */
-inline ByteBuffer ecdh_shared_secret(const PrivateKey& private_key, const PublicKey& public_key)
+inline ByteBuffer ecdh_shared_secret(const security::PrivateKey& private_key, const security::PublicKey& public_key)
 {
     int nid = NID_undef;
     switch (private_key.type) {
-        case KeyType::NistP256:
+        case security::KeyType::NistP256:
             nid = NID_X9_62_prime256v1;
             break;
-        case KeyType::BrainpoolP256r1:
+        case security::KeyType::BrainpoolP256r1:
             nid = NID_brainpoolP256r1;
             break;
-        case KeyType::BrainpoolP384r1:
+        case security::KeyType::BrainpoolP384r1:
             nid = NID_brainpoolP384r1;
             break;
         default:

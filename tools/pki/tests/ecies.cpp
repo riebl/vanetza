@@ -1,6 +1,6 @@
 #include "keys.hpp"
-#include "openssl_ecdh.hpp"
 #include "security_module.hpp"
+#include <vanetza/pki/tests/openssl_ecdh.hpp>
 #include <vanetza/common/hexstring.hpp>
 #include <vanetza/security/ecies.hpp>
 #include <vanetza/security/tests/printer.hpp>

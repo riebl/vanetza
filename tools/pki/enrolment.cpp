@@ -1,8 +1,6 @@
 #include "enrolment.hpp"
 #include "canonical_key.hpp"
 #include "certificate.hpp"
-#include "ea_request.hpp"
-#include "encrypted_request.hpp"
 #include "exception.hpp"
 #include "hex_string_validator.hpp"
 #include "http.hpp"
@@ -13,6 +11,7 @@
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/authority_response.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
+#include <vanetza/pki/enrolment_request.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/request_hash.hpp>
 #include <vanetza/security/key_type.hpp>
@@ -286,7 +285,8 @@ void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, c
         "cannot calculate digest of EA certificate");
     std::cout << "Enroling against EA certificate: " << hexstring(ea_cert_hid8) << "\n";
 
-    EncryptedRequest request = build_enrolment_request(*ctx.cfg.security, *ctx.cfg.crypto, params, ea.certificate);
+    EncryptedRequest request = value_or_throw(
+        build_enrolment_request(*ctx.cfg.security, *ctx.cfg.crypto, params, ea.certificate), "enrolment request");
 
     const std::string ea_url = ctx.url(ea);
     std::cout << "Enroling at EA URL: " << ea_url << "\n";
@@ -368,6 +368,7 @@ void perform_initial_enrolment(Context& ctx)
     params.verification_key = ctx.cfg.security->public_key(scoped_verification_key.reference()).value();
     params.pop_signer_key = scoped_verification_key.reference();
     params.outer_signer_key = canonical_signer;
+    params.generation_time = current_time();
 
     perform_enrolment(ctx, params, ea, scoped_verification_key);
 }
@@ -407,6 +408,7 @@ void perform_enrolment_renewal(Context& ctx)
     params.pop_signer_key = scoped_verification_key.reference();
     params.outer_signer_key = *ec_key;
     params.outer_signer_certificate = &ec_cert.value();
+    params.generation_time = current_time();
 
     perform_enrolment(ctx, params, ea, scoped_verification_key);
 }

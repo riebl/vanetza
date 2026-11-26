@@ -1,8 +1,10 @@
 set(CXX_SOURCES
     asn1.cpp
     authority_response.cpp
+    authorization_request.cpp
     certificate_revocation_list.cpp
     certificate_trust_list.cpp
+    enrolment_request.cpp
     error.cpp
     request_hash.cpp
     response_codes.cpp

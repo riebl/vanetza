@@ -30,6 +30,7 @@ enum class Error
     InvalidSignature, // message signature does not verify
     UnsupportedVersion, // management data is of an unsupported version
     MissingCertificate, // successful response carries no certificate
+    InvalidRequest, // request cannot be built from its parameters
 };
 
 const std::error_category& pki_category() noexcept;

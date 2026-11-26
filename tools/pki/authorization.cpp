@@ -1,8 +1,5 @@
 #include "authorization.hpp"
-#include "at_request.hpp"
 #include "certificate.hpp"
-#include "ea_request.hpp"
-#include "encrypted_request.hpp"
 #include "exception.hpp"
 #include "http.hpp"
 #include "prune_command.hpp"
@@ -14,6 +11,7 @@
 #include <vanetza/common/visitor.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/authority_response.hpp>
+#include <vanetza/pki/authorization_request.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/request_hash.hpp>
@@ -276,8 +274,10 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
     params.pop_signer_key = scoped_at_key.reference();
     params.permissions = ctx.permissions;
     params.validity_period = validity;
+    params.generation_time = current_time();
 
-    EncryptedRequest request = build_authorization_request(*ctx.cfg.security, *ctx.cfg.crypto, params);
+    EncryptedRequest request = value_or_throw(
+        build_authorization_request(*ctx.cfg.security, *ctx.cfg.crypto, params), "authorization request");
 
     auto query = HttpQuery::from_url(ctx.url(auth.aa));
     auto encoded = request.message.encode();

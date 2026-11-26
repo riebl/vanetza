@@ -1,15 +1,14 @@
-#include "ea_request.hpp"
-#include "certificate.hpp"
-#include "encrypted_request.hpp"
-#include "hashed_id8.hpp"
-#include "recover_key.hpp"
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
 #include VANETZA_ASN1_SECURITY_HEADER(InnerEcRequest.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/enrolment_request.hpp>
+#include <vanetza/pki/error.hpp>
+#include <vanetza/pki/tests/recover_key.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
+#include <vanetza/security/psid_ssp.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/signature.hpp>
@@ -21,6 +20,20 @@ namespace vanetza
 {
 namespace pki
 {
+
+using security::CryptoProvider;
+using security::EcKeyPair;
+using security::compress;
+using security::HashedId8;
+using security::KeyReference;
+using security::KeyType;
+using security::PrivateKey;
+using security::PsidSsp;
+using security::PublicKey;
+using security::SecurityModule;
+using security::Signature;
+using security::test_public_key;
+using security::v3::Certificate;
 
 using security::v3::calculate_message_hash;
 using security::v3::from_asn1;
@@ -64,7 +77,7 @@ TEST_F(EnrolmentRequestTest, rejects_empty_its_id)
 {
     auto params = make_params();
     params.its_id.clear();
-    EXPECT_THROW(build_signed_enrolment_request(*m_security, *m_crypto, params), std::invalid_argument);
+    EXPECT_EQ(Error::InvalidRequest, build_signed_enrolment_request(*m_security, *m_crypto, params).error());
 }
 
 // The signed output must parse as an EtsiTs103097Data-Signed with the exact
@@ -73,7 +86,7 @@ TEST_F(EnrolmentRequestTest, rejects_empty_its_id)
 TEST_F(EnrolmentRequestTest, outer_structure_matches_TS102941)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     EXPECT_EQ(3u, outer->protocolVersion);
@@ -94,7 +107,7 @@ TEST_F(EnrolmentRequestTest, outer_structure_matches_TS102941)
 TEST_F(EnrolmentRequestTest, outer_signature_verifies_with_canonical_key)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& sd = *outer->content->choice.signedData;
@@ -111,7 +124,7 @@ TEST_F(EnrolmentRequestTest, outer_signature_verifies_with_canonical_key)
 TEST_F(EnrolmentRequestTest, pop_signature_verifies_with_verification_key)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
@@ -135,7 +148,7 @@ TEST_F(EnrolmentRequestTest, hash_follows_curve_of_each_signing_key)
     params.its_id = "test-station-42";
     create_verification_key(params, KeyType::BrainpoolP384r1);
     params.outer_signer_key = m_security->create_signing_key(KeyType::NistP256).value();
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& outer_sd = *outer->content->choice.signedData;
@@ -154,7 +167,7 @@ TEST_F(EnrolmentRequestTest, hash_follows_curve_of_each_signing_key)
 TEST_F(EnrolmentRequestTest, inner_ec_request_carries_inputs)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
@@ -182,7 +195,7 @@ TEST_F(EnrolmentRequestTest, inner_verification_key_matches_curve)
 {
     for (auto key_type : { KeyType::NistP256, KeyType::BrainpoolP256r1, KeyType::BrainpoolP384r1 }) {
         auto params = make_params(key_type);
-        ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+        ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
 
         const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
         MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
@@ -227,7 +240,7 @@ TEST_F(EnrolmentRequestTest, conformant_EC_permission_is_SCR_only_TS103097_7_2_2
     params.outer_signer_key = m_security->create_signing_key(KeyType::NistP256).value();
     // TS 103 525-3 reference value PX_INNER_EC_CERTFICATE_BITMAP_SSP_SCR
 
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
@@ -253,7 +266,7 @@ TEST_F(EnrolmentRequestTest, mixed_curves_still_verify)
     create_verification_key(params, KeyType::BrainpoolP256r1);
     params.outer_signer_key = m_security->create_signing_key(KeyType::NistP256).value();
 
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& outer_sd = *outer->content->choice.signedData;
     const security::SomeHash outer_digest = calculate_message_hash(*m_crypto, outer_sd, nullptr).value();
@@ -285,7 +298,7 @@ TEST_F(EnrolmentRequestTest, outer_digest_signed_when_certificate_provided)
     params.outer_signer_key = ec_key;
     params.outer_signer_certificate = &ec_cert;
 
-    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& sd = *outer->content->choice.signedData;
@@ -314,7 +327,7 @@ TEST_F(EnrolmentRequestTest, request_key_is_encrypted_for_ea)
     const EcKeyPair ea_encryption = test_key_pair(KeyType::BrainpoolP256r1);
     const PublicKey ea_encrypt = compress(ea_encryption.public_key);
     const Certificate ea = build_stub_certificate(compress(test_public_key(KeyType::NistP256)), &ea_encrypt);
-    EncryptedRequest request = build_enrolment_request(*m_security, *m_crypto, make_params(), ea);
+    EncryptedRequest request = build_enrolment_request(*m_security, *m_crypto, make_params(), ea).value();
 
     EXPECT_EQ(request.key, recover_key(*m_crypto, *request.message, ea_encryption.private_key, ea));
 }

@@ -1,9 +1,3 @@
-#include "at_request.hpp"
-#include "certificate.hpp"
-#include "encrypted_request.hpp"
-#include "exception.hpp"
-#include "hashed_id8.hpp"
-#include "recover_key.hpp"
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/security_profile.hpp>
@@ -14,8 +8,12 @@
 #include <vanetza/common/clock.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/authorization_request.hpp>
+#include <vanetza/pki/error.hpp>
+#include <vanetza/pki/tests/recover_key.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/hmac.hpp>
+#include <vanetza/security/psid_ssp.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
@@ -30,6 +28,20 @@ namespace vanetza
 {
 namespace pki
 {
+
+using security::CryptoProvider;
+using security::EcKeyPair;
+using security::compress;
+using security::HashedId8;
+using security::KeyReference;
+using security::KeyType;
+using security::PrivateKey;
+using security::PsidSsp;
+using security::PublicKey;
+using security::SecurityModule;
+using security::Signature;
+using security::test_public_key;
+using security::v3::Certificate;
 
 using security::v3::calculate_message_hash;
 using security::v3::from_asn1;
@@ -94,32 +106,28 @@ protected:
 };
 
 // Empty permission list violates CertificateSubjectAttributes invariants and
-// makes the request meaningless. The builder rejects it early.
+// makes the request meaningless.
 TEST_F(AuthorizationRequestTest, rejects_empty_permissions)
 {
     auto params = make_params();
     params.permissions.clear();
-    EXPECT_THROW(build_signed_authorization_request(*m_security, *m_crypto, params), std::invalid_argument);
+    EXPECT_EQ(Error::InvalidRequest, build_signed_authorization_request(*m_security, *m_crypto, params).error());
 }
 
-// Required certificates: ec, ea, aa. Missing any → throw.
+// Required certificates: ec, ea, aa
 TEST_F(AuthorizationRequestTest, rejects_missing_certificates)
 {
-    {
-        auto params = make_params();
-        params.ec = nullptr;
-        EXPECT_THROW(build_signed_authorization_request(*m_security, *m_crypto, params), std::invalid_argument);
-    }
-    {
-        auto params = make_params();
-        params.ea_certificate = nullptr;
-        EXPECT_THROW(build_signed_authorization_request(*m_security, *m_crypto, params), std::invalid_argument);
-    }
-    {
-        auto params = make_params();
-        params.aa_certificate = nullptr;
-        EXPECT_THROW(build_authorization_request(*m_security, *m_crypto, params), std::invalid_argument);
-    }
+    auto without_ec = make_params();
+    without_ec.ec = nullptr;
+    EXPECT_EQ(Error::InvalidRequest, build_signed_authorization_request(*m_security, *m_crypto, without_ec).error());
+
+    auto without_ea = make_params();
+    without_ea.ea_certificate = nullptr;
+    EXPECT_EQ(Error::InvalidRequest, build_signed_authorization_request(*m_security, *m_crypto, without_ea).error());
+
+    auto without_aa = make_params();
+    without_aa.aa_certificate = nullptr;
+    EXPECT_EQ(Error::InvalidRequest, build_authorization_request(*m_security, *m_crypto, without_aa).error());
 }
 
 // With include_pop = true (default), the bytes returned are an
@@ -130,7 +138,7 @@ TEST_F(AuthorizationRequestTest, rejects_missing_certificates)
 TEST_F(AuthorizationRequestTest, default_includes_pop_signed_envelope)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData pop = security::v3::SignedData::decode(encoded).value();
     ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, pop->content->present);
@@ -152,7 +160,7 @@ TEST_F(AuthorizationRequestTest, brainpool_p384_keys_sign_with_sha384)
     auto params = make_params();
     params.pop_signer_key = m_security->create_signing_key(KeyType::BrainpoolP384r1).value();
     params.verification_key = m_security->public_key(params.pop_signer_key).value();
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     const security::v3::SignedData pop = security::v3::SignedData::decode(encoded).value();
     const auto& sd = *pop->content->choice.signedData;
@@ -168,7 +176,7 @@ TEST_F(AuthorizationRequestTest, opt_out_of_pop_returns_bare_management_data)
 {
     auto params = make_params();
     params.include_pop = false;
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
     ASSERT_TRUE(mgmt.decode(encoded.data(), encoded.size()));
@@ -182,7 +190,7 @@ TEST_F(AuthorizationRequestTest, opt_out_of_pop_returns_bare_management_data)
 TEST_F(AuthorizationRequestTest, shared_at_request_fields_match_spec)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
@@ -217,7 +225,7 @@ TEST_F(AuthorizationRequestTest, optional_at_encryption_key_extends_keytag)
 {
     auto params = make_params();
     params.at_encryption_key = compress(test_public_key(KeyType::BrainpoolP256r1));
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
@@ -243,7 +251,7 @@ TEST_F(AuthorizationRequestTest, optional_at_encryption_key_extends_keytag)
 TEST_F(AuthorizationRequestTest, ec_signature_is_encrypted_to_ea)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
@@ -268,7 +276,7 @@ TEST_F(AuthorizationRequestTest, ec_signature_is_encrypted_to_ea)
 TEST_F(AuthorizationRequestTest, default_omits_validity_period_hint)
 {
     auto params = make_params();
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
@@ -288,7 +296,7 @@ TEST_F(AuthorizationRequestTest, validity_period_hint_propagates_to_shared_at_re
     hint.duration = std::chrono::hours(168);
     params.validity_period = hint;
 
-    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
+    ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
     asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
@@ -304,7 +312,7 @@ TEST_F(AuthorizationRequestTest, validity_period_hint_propagates_to_shared_at_re
 TEST_F(AuthorizationRequestTest, outer_encrypted_to_aa)
 {
     auto params = make_params();
-    EncryptedRequest request = build_authorization_request(*m_security, *m_crypto, params);
+    EncryptedRequest request = build_authorization_request(*m_security, *m_crypto, params).value();
 
     ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData, request.message->content->present);
     const auto& recipients = request.message->content->choice.encryptedData.recipients;
@@ -320,7 +328,7 @@ TEST_F(AuthorizationRequestTest, outer_encrypted_to_aa)
 // The AA recovers the request's key to encrypt its response with (TS 102 941 §6.2.3.3.2).
 TEST_F(AuthorizationRequestTest, request_key_is_encrypted_for_aa)
 {
-    EncryptedRequest request = build_authorization_request(*m_security, *m_crypto, make_params());
+    EncryptedRequest request = build_authorization_request(*m_security, *m_crypto, make_params()).value();
     EXPECT_EQ(request.key, recover_key(*m_crypto, *request.message, m_aa_encryption_key, m_aa));
 }
 #endif // VANETZA_WITH_OPENSSL

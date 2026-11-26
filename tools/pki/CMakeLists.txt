@@ -15,13 +15,11 @@ if(NOT CLI11_FOUND)
 endif()
 
 add_library(pki_library STATIC
-    at_request.cpp
     authorization.cpp
     ctl_listing.cpp
     config.cpp
     dc_command.cpp
     distribution_centre.cpp
-    ea_request.cpp
     http.cpp
     canonical_key.cpp
     key_command.cpp
