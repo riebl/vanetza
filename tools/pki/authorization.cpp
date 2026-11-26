@@ -1,6 +1,5 @@
 #include "authorization.hpp"
 #include "at_request.hpp"
-#include "at_response.hpp"
 #include "certificate.hpp"
 #include "ea_request.hpp"
 #include "encrypted_request.hpp"
@@ -14,6 +13,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/visitor.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/authority_response.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/request_hash.hpp>
@@ -296,8 +296,9 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
     ByteBuffer dec_resp = value_or_throw<DecodingFailure>(
         encrypted_response.decrypt(*ctx.cfg.crypto, request.key), "encrypted authorization response");
 
-    AuthorizationResponse at_resp = parse_authorization_response(*ctx.cfg.crypto, dec_resp, auth.aa.certificate);
-    if (!check_request_hash(req_hash, at_resp.request_hash)) {
+    AuthorizationResponse at_resp = response_or_throw(parse_authorization_response(
+        *ctx.cfg.crypto, create_byte_view(dec_resp), auth.aa.certificate), "authorization response");
+    if (create_request_hash(req_hash) != at_resp.request_hash) {
         throw VerificationFailure("mismatch between request and response hash");
     }
     if (at_resp.code != Vanetza_Security2_AuthorizationResponseCode_ok) {

@@ -3,6 +3,7 @@ configure_gtest_directory(
     COMPILE_DEFINITIONS WORK_DIR="${CMAKE_CURRENT_BINARY_DIR}"
     LINK_LIBRARIES pki security_test)
 
+add_gtest(AuthorityResponse authority_response.cpp)
 add_gtest(CertificateRevocationList certificate_revocation_list.cpp)
 add_gtest(CertificateTrustList certificate_trust_list.cpp)
 add_gtest(PkiError error.cpp)

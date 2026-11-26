@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vanetza/common/expected.hpp>
+#include <vanetza/pki/error.hpp>
 #include <boost/optional/optional.hpp>
 #include <stdexcept>
 #include <string>
@@ -60,6 +61,25 @@ T value_or_throw(expected<T> result, const std::string& context)
         }
     }
     return std::move(*result);
+}
+
+/**
+ * Unwrap a PKI response, an unexpected signer or invalid signature is a VerificationFailure
+ * \throws VerificationFailure or DecodingFailure for an erroneous response
+ */
+template<typename T>
+T response_or_throw(expected<T> response, const std::string& context)
+{
+    if (!response) {
+        const std::error_code& error = response.error();
+        const std::string problem = context + ": " + error.message();
+        if (error == Error::UnexpectedSigner || error == Error::InvalidSignature) {
+            throw VerificationFailure(problem);
+        } else {
+            throw DecodingFailure(problem);
+        }
+    }
+    return std::move(*response);
 }
 
 // throws std::system_error carrying error and context if there is an error

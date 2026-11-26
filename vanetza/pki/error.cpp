@@ -38,6 +38,14 @@ public:
                 return "certificate carries no encryption key";
             case Error::NotFound:
                 return "not found";
+            case Error::UnexpectedSigner:
+                return "message is not signed by the expected authority";
+            case Error::InvalidSignature:
+                return "message signature does not verify";
+            case Error::UnsupportedVersion:
+                return "management data is of an unsupported version";
+            case Error::MissingCertificate:
+                return "successful response carries no certificate";
             default:
                 return "unknown PKI error";
         }

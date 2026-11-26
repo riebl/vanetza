@@ -16,14 +16,12 @@ endif()
 
 add_library(pki_library STATIC
     at_request.cpp
-    at_response.cpp
     authorization.cpp
     ctl_listing.cpp
     config.cpp
     dc_command.cpp
     distribution_centre.cpp
     ea_request.cpp
-    ea_response.cpp
     http.cpp
     canonical_key.cpp
     key_command.cpp

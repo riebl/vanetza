@@ -1,9 +1,11 @@
 set(CXX_SOURCES
     asn1.cpp
+    authority_response.cpp
     certificate_revocation_list.cpp
     certificate_trust_list.cpp
     error.cpp
     request_hash.cpp
+    response_codes.cpp
     signed_builder.cpp
 )
 add_vanetza_component(pki ${CXX_SOURCES})

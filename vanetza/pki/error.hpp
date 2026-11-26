@@ -9,7 +9,7 @@ namespace pki
 {
 
 /**
- * Error conditions of PKI trust material
+ * Error conditions of PKI trust material and messages
  *
  * PKI operations report these directly via make_error_code().
  * Errors of storage operations pass through unchanged, a missing file is equivalent to NotFound
@@ -26,6 +26,10 @@ enum class Error
     NoAuthorizationAuthority, // CTL lists no Authorization Authority for the Root CA
     MissingEncryptionKey, // certificate carries no encryption key
     NotFound, // no such item is stored, e.g. a missing file
+    UnexpectedSigner, // message is not signed by the expected authority
+    InvalidSignature, // message signature does not verify
+    UnsupportedVersion, // management data is of an unsupported version
+    MissingCertificate, // successful response carries no certificate
 };
 
 const std::error_category& pki_category() noexcept;
