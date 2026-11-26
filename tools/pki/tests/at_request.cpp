@@ -14,7 +14,6 @@
 #include <vanetza/common/clock.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
-#include <vanetza/pki/signed_data.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
@@ -74,9 +73,9 @@ protected:
     bool decode_inner_management_data(const ByteBuffer& bytes,
         asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>& mgmt) const
     {
-        SignedData pop;
-        if (pop.decode(bytes) && pop->content->present == Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
-            const auto* sd = pop->content->choice.signedData;
+        const expected<security::v3::SignedData> pop = security::v3::SignedData::decode(bytes);
+        if (pop) {
+            const auto* sd = security::v3::get_signed_data(**pop);
             const auto& payload = sd->tbsData->payload->data->content->choice.unsecuredData;
             return mgmt.decode(payload.buf, payload.size);
         }
@@ -133,8 +132,7 @@ TEST_F(AuthorizationRequestTest, default_includes_pop_signed_envelope)
     auto params = make_params();
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
 
-    SignedData pop;
-    ASSERT_TRUE(pop.decode(encoded));
+    const security::v3::SignedData pop = security::v3::SignedData::decode(encoded).value();
     ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, pop->content->present);
     const auto& sd = *pop->content->choice.signedData;
     EXPECT_EQ(Vanetza_Security2_SignerIdentifier_PR_self, sd.signer.present);
@@ -156,8 +154,7 @@ TEST_F(AuthorizationRequestTest, brainpool_p384_keys_sign_with_sha384)
     params.verification_key = m_security->public_key(params.pop_signer_key).value();
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params);
 
-    SignedData pop;
-    ASSERT_TRUE(pop.decode(encoded));
+    const security::v3::SignedData pop = security::v3::SignedData::decode(encoded).value();
     const auto& sd = *pop->content->choice.signedData;
     EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, sd.hashId);
     const security::SomeHash digest = calculate_message_hash(*m_crypto, sd, nullptr).value();

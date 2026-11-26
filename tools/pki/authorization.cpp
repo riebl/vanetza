@@ -52,7 +52,6 @@ struct Context
     std::function<void()> action;
 
     KeyType key_type = KeyType::Unspecified;
-    HashAlgorithm hash_algo = HashAlgorithm::Unspecified;
 
     // requested type of the new AT key, otherwise the EC key's type
     KeyType at_key_type(const Certificate& ec) const
@@ -64,11 +63,6 @@ struct Context
     Clock::time_point validity_start = current_time();
     std::chrono::hours validity_duration { 24 * 7 }; // 1 week, the CP §7.2.1 max
     bool custom_validity = false; // true if user set --validity-start/-duration; else no hint, AA picks
-};
-
-const std::map<std::string, HashAlgorithm> hash_algo_map = {
-    { "SHA256", HashAlgorithm::SHA256 },
-    { "SHA384", HashAlgorithm::SHA384 },
 };
 
 void list_tickets(Context& ctx);
@@ -91,8 +85,6 @@ std::shared_ptr<CLI::App> build_authorization_command(const MainConfig& cfg)
     request->fallthrough();
     request->add_option("--key-type", ctx->key_type, "type of generated verification key (default: EC's type)")
         ->transform(CLI::CheckedTransformer(security::key_types_by_name(), CLI::ignore_case));
-    request->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
-        ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     request->add_option("--permission", ctx->permissions, "requested AT permission (PSID[:HEX_SSP]); repeatable")
         ->required();
     request->add_option("--count", ctx->count, "number of ATs to request in this run")
@@ -283,7 +275,6 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
     params.verification_key = ctx.cfg.security->public_key(scoped_at_key.reference()).value();
     params.pop_signer_key = scoped_at_key.reference();
     params.permissions = ctx.permissions;
-    params.hash_algo = ctx.hash_algo;
     params.validity_period = validity;
 
     EncryptedRequest request = build_authorization_request(*ctx.cfg.security, *ctx.cfg.crypto, params);

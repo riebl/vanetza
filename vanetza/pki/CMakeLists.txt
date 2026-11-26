@@ -4,7 +4,7 @@ set(CXX_SOURCES
     certificate_trust_list.cpp
     error.cpp
     request_hash.cpp
-    signed_data.cpp
+    signed_builder.cpp
 )
 add_vanetza_component(pki ${CXX_SOURCES})
 target_link_libraries(pki PUBLIC asn1 asn1_security_r2 common security)

@@ -50,7 +50,6 @@ struct Context
     std::function<void()> action;
     bool forced = false;
     KeyType key_type = KeyType::Unspecified;
-    HashAlgorithm hash_algo = HashAlgorithm::Unspecified;
 
     // requested type of the new verification key, otherwise the reference key's type
     KeyType verification_key_type(const PublicKey& reference) const
@@ -86,9 +85,6 @@ struct Context
     };
     Bootstrap bootstrap;
 };
-
-std::map<std::string, HashAlgorithm> hash_algo_map = { { "SHA256", HashAlgorithm::SHA256 },
-    { "SHA384", HashAlgorithm::SHA384 } };
 
 void check_enrolment_status(Context&);
 void perform_initial_enrolment(Context&);
@@ -143,8 +139,6 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
         ->check(CLI::ExistingFile);
     initial->add_option("--key-type", ctx->key_type, "type of generated verification key (default: canonical key's type)")
         ->transform(CLI::CheckedTransformer(security::key_types_by_name(), CLI::ignore_case));
-    initial->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
-        ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     add_manual_options(initial);
 
     initial->callback([ctx]() {
@@ -164,8 +158,6 @@ std::shared_ptr<CLI::App> build_enrolment_command(const MainConfig& cfg)
     renewal->fallthrough();
     renewal->add_option("--key-type", ctx->key_type, "type of generated verification key (default: current EC's type)")
         ->transform(CLI::CheckedTransformer(security::key_types_by_name(), CLI::ignore_case));
-    renewal->add_option("--hash-algorithm", ctx->hash_algo, "override the hash algorithm specified for the signing key's curve")
-        ->transform(CLI::CheckedTransformer(hash_algo_map, CLI::ignore_case));
     add_manual_options(renewal);
     renewal->callback([ctx]() { ctx->action = [ctx]() { perform_enrolment_renewal(*ctx); }; });
 
@@ -375,7 +367,6 @@ void perform_initial_enrolment(Context& ctx)
     params.verification_key = ctx.cfg.security->public_key(scoped_verification_key.reference()).value();
     params.pop_signer_key = scoped_verification_key.reference();
     params.outer_signer_key = canonical_signer;
-    params.hash_algo = ctx.hash_algo;
 
     perform_enrolment(ctx, params, ea, scoped_verification_key);
 }
@@ -415,7 +406,6 @@ void perform_enrolment_renewal(Context& ctx)
     params.pop_signer_key = scoped_verification_key.reference();
     params.outer_signer_key = *ec_key;
     params.outer_signer_certificate = &ec_cert.value();
-    params.hash_algo = ctx.hash_algo;
 
     perform_enrolment(ctx, params, ea, scoped_verification_key);
 }

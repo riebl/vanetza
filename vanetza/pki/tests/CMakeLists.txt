@@ -7,6 +7,7 @@ add_gtest(CertificateRevocationList certificate_revocation_list.cpp)
 add_gtest(CertificateTrustList certificate_trust_list.cpp)
 add_gtest(PkiError error.cpp)
 add_gtest(RequestHash request_hash.cpp)
+add_gtest(SignedBuilder signed_builder.cpp)
 
 # tests of filesystem storages, available with the persistence feature only
 if(VANETZA_WITH_PERSISTENCE)

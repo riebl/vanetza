@@ -30,7 +30,6 @@ add_library(pki_library STATIC
     prune_command.cpp
     psid_ssp.cpp
     response_codes.cpp
-    signed_builder.cpp
     time.cpp
     xdg.cpp
 )

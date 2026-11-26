@@ -6,7 +6,7 @@
 #include "psid_ssp.hpp"
 #include "security_module.hpp"
 #include "sha.hpp"
-#include "signed_builder.hpp"
+#include "time.hpp"
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
@@ -15,6 +15,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(ValidityPeriod.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/signed_builder.hpp>
 #include <vanetza/security/hmac.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/public_key.hpp>
@@ -150,8 +151,8 @@ ByteBuffer build_signed_authorization_request(
 
     // 5. EC proof: external-payload signed data over SharedAtRequest, signed by EC.
     ByteBuffer sar_encoded = asn1::encode_oer(asn_DEF_Vanetza_Security2_SharedAtRequest, &sar);
-    SignedData ec_signed =
-        create_external_signed(sar_encoded, security, crypto, params.ec_key, params.hash_algo, params.ec);
+    const security::v3::SignedData ec_signed = value_or_throw(create_external_signed(security, crypto, params.ec_key,
+        params.ec, create_byte_view(sar_encoded), current_time()), "signing EC proof failed");
     ByteBuffer ec_signed_encoded = ec_signed.encode();
 
     // 6. Encrypt the EC proof to the EA → encryptedEcSignature
@@ -169,8 +170,9 @@ ByteBuffer build_signed_authorization_request(
     }
 
     // 7. POP wrap: EtsiTs103097Data-Signed (signer = self) signed with the new AT verification key
-    SignedData pop_signed =
-        create_signed(mgmt_encoded, security, crypto, params.pop_signer_key, params.hash_algo, nullptr);
+    const security::v3::SignedData pop_signed = value_or_throw(
+        create_signed(security, crypto, params.pop_signer_key, nullptr, create_byte_view(mgmt_encoded), current_time()),
+        "signing proof of possession failed");
     return pop_signed.encode();
 }
 

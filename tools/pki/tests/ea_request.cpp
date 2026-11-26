@@ -9,7 +9,6 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
-#include <vanetza/pki/signed_data.hpp>
 #include <vanetza/pki/tests/stub_certificate.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/tests/test_security.hpp>
@@ -76,8 +75,7 @@ TEST_F(EnrolmentRequestTest, outer_structure_matches_TS102941)
     auto params = make_params();
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
 
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     EXPECT_EQ(3u, outer->protocolVersion);
     ASSERT_EQ(Vanetza_Security2_Ieee1609Dot2Content_PR_signedData, outer->content->present);
     const auto* sd = outer->content->choice.signedData;
@@ -98,8 +96,7 @@ TEST_F(EnrolmentRequestTest, outer_signature_verifies_with_canonical_key)
     auto params = make_params();
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
 
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& sd = *outer->content->choice.signedData;
 
     const security::SomeHash digest = calculate_message_hash(*m_crypto, sd, nullptr).value();
@@ -116,8 +113,7 @@ TEST_F(EnrolmentRequestTest, pop_signature_verifies_with_verification_key)
     auto params = make_params();
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
 
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
     ASSERT_EQ(Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_enrolmentRequest, mgmt->content.present);
 
@@ -141,8 +137,7 @@ TEST_F(EnrolmentRequestTest, hash_follows_curve_of_each_signing_key)
     params.outer_signer_key = m_security->create_signing_key(KeyType::NistP256).value();
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
 
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& outer_sd = *outer->content->choice.signedData;
     EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha256, outer_sd.hashId);
 
@@ -161,8 +156,7 @@ TEST_F(EnrolmentRequestTest, inner_ec_request_carries_inputs)
     auto params = make_params();
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
 
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
 
     // Extract inner request from the POP's unsecured payload
@@ -190,8 +184,7 @@ TEST_F(EnrolmentRequestTest, inner_verification_key_matches_curve)
         auto params = make_params(key_type);
         ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
 
-        SignedData outer;
-        ASSERT_TRUE(outer.decode(encoded));
+        const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
         MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
         const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
         asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
@@ -235,8 +228,7 @@ TEST_F(EnrolmentRequestTest, conformant_EC_permission_is_SCR_only_TS103097_7_2_2
     // TS 103 525-3 reference value PX_INNER_EC_CERTFICATE_BITMAP_SSP_SCR
 
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
     asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
@@ -262,8 +254,7 @@ TEST_F(EnrolmentRequestTest, mixed_curves_still_verify)
     params.outer_signer_key = m_security->create_signing_key(KeyType::NistP256).value();
 
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& outer_sd = *outer->content->choice.signedData;
     const security::SomeHash outer_digest = calculate_message_hash(*m_crypto, outer_sd, nullptr).value();
     const PublicKey outer_signer = m_security->public_key(params.outer_signer_key).value();
@@ -296,8 +287,7 @@ TEST_F(EnrolmentRequestTest, outer_digest_signed_when_certificate_provided)
 
     ByteBuffer encoded = build_signed_enrolment_request(*m_security, *m_crypto, params);
 
-    SignedData outer;
-    ASSERT_TRUE(outer.decode(encoded));
+    const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     const auto& sd = *outer->content->choice.signedData;
 
     // signer.present == digest, and digest matches HashedId8(ec_cert)

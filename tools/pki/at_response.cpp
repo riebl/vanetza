@@ -7,7 +7,6 @@
 #include VANETZA_ASN1_SECURITY_HEADER(InnerAtResponse.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
-#include <vanetza/pki/signed_data.hpp>
 #include <vanetza/security/v3/signed_data.hpp>
 
 namespace vanetza
@@ -18,14 +17,9 @@ namespace pki
 AuthorizationResponse parse_authorization_response(CryptoProvider& crypto, const ByteBuffer& decrypted,
     const Certificate& aa_certificate)
 {
-    SignedData outer;
-    if (!outer.decode(decrypted)) {
-        throw DecodingFailure("decoding signed authorization response failed");
-    }
-    if (outer->content->present != Vanetza_Security2_Ieee1609Dot2Content_PR_signedData) {
-        throw DecodingFailure("authorization response content is not signedData");
-    }
-    const Vanetza_Security2_SignedData_t& sd = *outer->content->choice.signedData;
+    const security::v3::SignedData outer = value_or_throw<DecodingFailure>(
+        security::v3::SignedData::decode(decrypted), "decoding signed authorization response");
+    const Vanetza_Security2_SignedData_t& sd = *security::v3::get_signed_data(*outer);
 
     // Per TS 102 941 §6.2.3.3.2 the AA signs with signer = digest(AA cert).
     const boost::optional<HashedId8> aa_hid8 = aa_certificate.calculate_digest(crypto);

@@ -6,15 +6,16 @@
 #include "psid_ssp.hpp"
 #include "security_module.hpp"
 #include "sha.hpp"
-#include "signed_builder.hpp"
+#include "time.hpp"
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(InnerEcRequest.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
-#include <vanetza/pki/signed_data.hpp>
+#include <vanetza/pki/signed_builder.hpp>
 #include <vanetza/security/v3/public_key.hpp>
 #include <stdexcept>
+#include <utility>
 
 namespace vanetza
 {
@@ -93,13 +94,16 @@ ByteBuffer build_signed_enrolment_request(
     pop_data->version = Vanetza_Security2_Version_v1;
     pop_data->content.present = Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_enrolmentRequest;
     // Inner PoP is always signer = self (TS 102 941 §6.2.3.2.1)
-    create_signed(inner.encode(), security, crypto, params.pop_signer_key, params.hash_algo, nullptr)
-        .move_into(pop_data->content.choice.enrolmentRequest);
+    security::v3::SignedData pop = value_or_throw(create_signed(security, crypto, params.pop_signer_key, nullptr,
+        create_byte_view(inner.encode()), current_time()), "signing proof of possession failed");
+    // both are EtsiTs103097Data, thus the request takes over the signed content
+    std::swap(pop_data->content.choice.enrolmentRequest, *pop);
 
     // 3. Outer EtsiTs103097Data-Signed: signer = self for initial enrolment or
     //    signer = digest(outer_signer_certificate) for a re-keying renewal.
-    SignedData outer = create_signed(pop_data.encode(), security, crypto, params.outer_signer_key, params.hash_algo,
-        params.outer_signer_certificate);
+    const security::v3::SignedData outer = value_or_throw(create_signed(security, crypto, params.outer_signer_key,
+        params.outer_signer_certificate, create_byte_view(pop_data.encode()), current_time()),
+        "signing request failed");
     return outer.encode();
 }
 

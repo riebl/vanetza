@@ -4,7 +4,6 @@
 #include "keys.hpp"
 #include "security_module.hpp"
 #include <vanetza/common/byte_buffer.hpp>
-#include <vanetza/security/hash_algorithm.hpp>
 #include <string>
 
 namespace vanetza
@@ -13,8 +12,6 @@ namespace pki
 {
 
 struct EncryptedRequest;
-
-using security::HashAlgorithm;
 
 /**
  * \brief Parameters for an InnerEcRequest / outer EtsiTs103097Data-Signed enrolment message.
@@ -26,7 +23,6 @@ struct EnrolmentRequestParameters
     PublicKey verification_key; // to be certified
     KeyReference pop_signer_key; // private key of verification_key, signs POP
     KeyReference outer_signer_key; // signs outer Data-Signed; canonical key (initial) or current EC key (re-enrolment)
-    HashAlgorithm hash_algo = HashAlgorithm::Unspecified; // POP and outer signatures
     const Certificate* outer_signer_certificate = nullptr; // null → signer=self; non-null → signer=digest of this cert
 };
 
