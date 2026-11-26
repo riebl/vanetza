@@ -6,6 +6,7 @@
 #include <vanetza/asn1/support/constr_TYPE.h>
 #include <vanetza/asn1/type_traits.hpp>
 #include <vanetza/common/byte_buffer.hpp>
+#include <vanetza/common/byte_view.hpp>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -266,12 +267,20 @@ public:
         return !ec;
     }
 
+    bool decode(const byte_view_range& buffer)
+    {
+        asn1c_error ec;
+        decode(buffer, ec);
+        return !ec;
+    }
+
     /**
      * Try to decode ASN.1 struct from byte buffer
      * \param buffer input data
      * \param ec detailed error information
      */
     void decode(const ByteBuffer& buffer, asn1c_error& ec) { decode(buffer.begin(), buffer.end(), ec); }
+    void decode(const byte_view_range& buffer, asn1c_error& ec) { decode(buffer.data(), buffer.size(), ec); }
 
     void decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end, asn1c_error& ec)
     {
@@ -363,12 +372,20 @@ public:
         return !ec;
     }
 
+    bool decode(const byte_view_range& buffer)
+    {
+        asn1c_error ec;
+        decode(buffer, ec);
+        return !ec;
+    }
+
     /**
      * Try to decode ASN.1 struct from byte buffer
      * \param buffer input data
      * \param ec detailed error information
      */
     void decode(const ByteBuffer& buffer, asn1c_error& ec) { decode(buffer.begin(), buffer.end(), ec); }
+    void decode(const byte_view_range& buffer, asn1c_error& ec) { decode(buffer.data(), buffer.size(), ec); }
 
     void decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end, asn1c_error& ec)
     {
@@ -455,12 +472,20 @@ public:
         return !ec;
     }
 
+    bool decode(const byte_view_range& buffer)
+    {
+        asn1c_error ec;
+        decode(buffer, ec);
+        return !ec;
+    }
+
     /**
      * Try to decode ASN.1 struct from byte buffer
      * \param buffer input data
      * \param ec detailed error information
      */
     void decode(const ByteBuffer& buffer, asn1c_error& ec) { decode(buffer.begin(), buffer.end(), ec); }
+    void decode(const byte_view_range& buffer, asn1c_error& ec) { decode(buffer.data(), buffer.size(), ec); }
 
     void decode(ByteBuffer::const_iterator begin, ByteBuffer::const_iterator end, asn1c_error& ec)
     {

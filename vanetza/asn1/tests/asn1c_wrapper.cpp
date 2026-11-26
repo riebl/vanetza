@@ -215,6 +215,22 @@ TEST(asn1c_wrapper, decode_keeps_struct_in_place) {
     EXPECT_EQ(source, wrapper);
 }
 
+TEST(asn1c_wrapper, decode_byte_view) {
+    test_oer_wrapper source(asn_DEF_VanetzaTest);
+    source->field = 2;
+    OCTET_STRING_fromString(&source->string, "78");
+    const vanetza::ByteBuffer encoded = source.encode();
+
+    test_oer_wrapper wrapper(asn_DEF_VanetzaTest);
+    EXPECT_TRUE(wrapper.decode(vanetza::create_byte_view(encoded)));
+    EXPECT_EQ(source, wrapper);
+
+    test_oer_wrapper failed(asn_DEF_VanetzaTest);
+    asn1c_error error;
+    failed.decode(vanetza::byte_view_range {}, error);
+    EXPECT_TRUE(error);
+}
+
 TEST(asn1c_wrapper, failed_decode_leaves_struct_unchanged) {
     test_oer_wrapper source(asn_DEF_VanetzaTest);
     source->field = 2;
