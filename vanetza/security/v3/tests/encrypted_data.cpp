@@ -13,6 +13,7 @@
 #include <vanetza/security/tests/test_security.hpp>
 #include <vanetza/security/v3/encrypted_data.hpp>
 #include <vanetza/security/v3/public_key.hpp>
+#include <vanetza/security/v3/secured_message.hpp>
 #include <memory>
 
 using namespace vanetza;
@@ -57,9 +58,20 @@ TEST_F(EncryptedDataV3, decrypts_by_referenced_psk)
 
 TEST_F(EncryptedDataV3, decrypts_after_encoding)
 {
-    v3::EncryptedData decoded;
-    ASSERT_TRUE(decoded.decode(encrypt_for_psk(plaintext).encode()));
-    EXPECT_EQ(plaintext, decoded.decrypt(*crypto, key).value());
+    const expected<v3::EncryptedData> decoded = v3::EncryptedData::decode(encrypt_for_psk(plaintext).encode());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(plaintext, decoded->decrypt(*crypto, key).value());
+}
+
+TEST_F(EncryptedDataV3, decode_rejects_other_content)
+{
+    v3::SecuredMessage unsecured;
+    unsecured->protocolVersion = 3;
+    unsecured->content = asn1::allocate<v3::asn1::Ieee1609Dot2Content>();
+    unsecured->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
+    EXPECT_EQ(v3::EncryptedDataError::MalformedData, v3::EncryptedData::decode(unsecured.encode()).error());
+    EXPECT_EQ(v3::EncryptedDataError::MalformedData,
+        v3::EncryptedData::decode(ByteBuffer { 0x03, 0xff }).error());
 }
 
 TEST_F(EncryptedDataV3, rejects_missing_ciphertext)

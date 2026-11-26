@@ -311,10 +311,8 @@ void perform_enrolment(Context& ctx, const EnrolmentRequestParameters& params, c
         throw HttpException("expected application/x-its-response");
     }
 
-    security::v3::EncryptedData encrypted_response;
-    if (!encrypted_response.decode(response.body().data(), response.body().size())) {
-        throw DecodingFailure("decoding encrypted response failed");
-    }
+    const security::v3::EncryptedData encrypted_response = value_or_throw<DecodingFailure>(
+        security::v3::EncryptedData::decode(create_byte_view(response.body())), "decoding encrypted response");
     ByteBuffer dec_resp = value_or_throw<DecodingFailure>(
         encrypted_response.decrypt(*ctx.cfg.crypto, request.key), "encrypted enrolment response");
 

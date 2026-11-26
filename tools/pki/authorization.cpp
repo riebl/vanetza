@@ -300,10 +300,8 @@ void request_one_ticket(Context& ctx, const Certificate& ec, const KeyReference&
         throw HttpException("expected application/x-its-response");
     }
 
-    security::v3::EncryptedData encrypted_response;
-    if (!encrypted_response.decode(response.body().data(), response.body().size())) {
-        throw DecodingFailure("decoding encrypted AT response failed");
-    }
+    const security::v3::EncryptedData encrypted_response = value_or_throw<DecodingFailure>(
+        security::v3::EncryptedData::decode(create_byte_view(response.body())), "decoding encrypted AT response");
     ByteBuffer dec_resp = value_or_throw<DecodingFailure>(
         encrypted_response.decrypt(*ctx.cfg.crypto, request.key), "encrypted authorization response");
 

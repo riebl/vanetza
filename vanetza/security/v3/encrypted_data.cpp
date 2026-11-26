@@ -43,6 +43,8 @@ public:
                 return "no pskRecipInfo references the key";
             case EncryptedDataError::MalformedNonce:
                 return "AES-CCM nonce of invalid length";
+            case EncryptedDataError::MalformedData:
+                return "data cannot be decoded or carries no encrypted data";
             default:
                 return "unknown encrypted data error";
         }
@@ -102,6 +104,17 @@ EncryptedData::EncryptedData()
     m_struct->protocolVersion = 3;
     m_struct->content = vanetza::asn1::allocate<asn1::Ieee1609Dot2Content>();
     m_struct->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_encryptedData;
+}
+
+expected<EncryptedData> EncryptedData::decode(const byte_view_range& encoded)
+{
+    EncryptedData data;
+    vanetza::asn1::asn1c_error error;
+    data.SecuredData::decode(encoded, error);
+    if (error || !data.is_encrypted()) {
+        return make_error_code(EncryptedDataError::MalformedData);
+    }
+    return data;
 }
 
 std::error_code EncryptedData::encrypt(CryptoProvider& crypto, const Aes128Key& key, const byte_view_range& plaintext)

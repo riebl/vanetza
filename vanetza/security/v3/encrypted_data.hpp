@@ -32,6 +32,7 @@ enum class EncryptedDataError
     MissingCiphertext, // content lacks an AES-CCM ciphertext
     MissingPskRecipient, // no pskRecipInfo references the key
     MalformedNonce, // AES-CCM nonce of invalid length
+    MalformedData, // data cannot be decoded or carries no encrypted data
 };
 
 const std::error_category& encrypted_data_category() noexcept;
@@ -42,6 +43,13 @@ class EncryptedData : public SecuredData
 {
 public:
     EncryptedData();
+
+    // decode encrypted data, hides decoding of other content into an existing object
+    static expected<EncryptedData> decode(const byte_view_range& encoded);
+    static expected<EncryptedData> decode(const ByteBuffer& encoded)
+    {
+        return decode(create_byte_view(encoded));
+    }
 
     // encrypt plaintext by key, crypto provider errors pass through
     std::error_code encrypt(CryptoProvider&, const Aes128Key&, const byte_view_range& plaintext);
