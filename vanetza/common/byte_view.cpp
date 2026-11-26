@@ -128,6 +128,11 @@ byte_view_range create_byte_view(const ByteBufferConvertible& convertible)
     return byte_view_range { std::move(buffer) };
 }
 
+byte_view_range create_byte_view(const std::string& string)
+{
+    return create_byte_view(reinterpret_cast<const std::uint8_t*>(string.data()), string.size());
+}
+
 byte_view_range create_byte_view(const std::uint8_t* data, std::size_t length)
 {
     assert(data || length == 0);

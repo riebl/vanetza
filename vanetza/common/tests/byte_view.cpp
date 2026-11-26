@@ -3,6 +3,7 @@
 #include <vanetza/common/byte_buffer_convertible.hpp>
 #include <array>
 #include <memory>
+#include <string>
 
 using namespace vanetza;
 
@@ -28,6 +29,14 @@ TEST(ByteView, range_pointer_length) {
     EXPECT_EQ(octets.data(), view.data());
     EXPECT_EQ(3, view[2]);
     EXPECT_EQ(0, create_byte_view(nullptr, 0).size());
+}
+
+TEST(ByteView, range_string) {
+    const std::string string = "data";
+    const byte_view_range view = create_byte_view(string);
+    ASSERT_EQ(4, view.size());
+    EXPECT_EQ(reinterpret_cast<const std::uint8_t*>(string.data()), view.data());
+    EXPECT_EQ('t', view[2]);
 }
 
 TEST(ByteView, compares_contents) {

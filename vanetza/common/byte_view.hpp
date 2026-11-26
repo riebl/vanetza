@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <string>
 
 namespace vanetza
 {
@@ -214,6 +215,10 @@ bool operator!=(const byte_view_range& lhs, const byte_view_range& rhs);
 byte_view_range create_byte_view(ByteBuffer&&);
 byte_view_range create_byte_view(const ByteBuffer&);
 byte_view_range create_byte_view(const ByteBufferConvertible&);
+
+// view of a string's characters, a temporary string would leave a dangling view
+byte_view_range create_byte_view(const std::string&);
+byte_view_range create_byte_view(std::string&&) = delete;
 
 /**
  * Create a byte view of contiguous bytes
