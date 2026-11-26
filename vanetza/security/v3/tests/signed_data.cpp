@@ -1,10 +1,14 @@
 #include <gtest/gtest.h>
 #include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <vanetza/asn1/byte_view.hpp>
+#include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/common/clock.hpp>
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_security.hpp>
+#include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/signed_data.hpp>
 
@@ -136,4 +140,96 @@ TEST_F(SignedDataSignatureV3, missing_signature_is_unsupported)
     const expected<bool> verified = v3::verify_signature(*crypto, *v3::get_signed_data(*unsigned_message), ticket);
     ASSERT_FALSE(verified.has_value());
     EXPECT_EQ(v3::SignedDataError::UnsupportedSignature, verified.error());
+}
+
+class SignedDataBuilderV3 : public SignedDataSignatureV3
+{
+protected:
+    const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
+    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    const ByteBuffer payload { 0x01, 0x02, 0x03 };
+};
+
+TEST_F(SignedDataBuilderV3, signs_inline_payload_by_digest_signer)
+{
+    v3::SignedData data;
+    data.set_payload(payload);
+    data.set_its_aid(aid::SCR);
+    data.set_generation_time(now);
+    EXPECT_SUCCESS(data.sign(*module, *crypto, key, &ticket));
+
+    EXPECT_TRUE(data.is_signed());
+    const v3::asn1::SignedData& signed_data = *v3::get_signed_data(*data);
+    EXPECT_EQ(Vanetza_Security2_SignerIdentifier_PR_digest, signed_data.signer.present);
+    EXPECT_TRUE(signed_data.signer.choice.digest == ticket.calculate_digest(*crypto));
+    EXPECT_EQ(aid::SCR, signed_data.tbsData->headerInfo.psid);
+    const v3::asn1::Opaque* signed_payload = v3::get_signed_payload(signed_data);
+    ASSERT_NE(nullptr, signed_payload);
+    EXPECT_EQ(payload, asn1::to_byte_buffer(*signed_payload));
+    EXPECT_TRUE(v3::verify_signature(*crypto, signed_data, ticket).value());
+}
+
+TEST_F(SignedDataBuilderV3, self_signed_data_has_self_signer)
+{
+    v3::SignedData data;
+    data.set_payload(payload);
+    EXPECT_SUCCESS(data.sign(*module, *crypto, key, nullptr));
+    EXPECT_EQ(Vanetza_Security2_SignerIdentifier_PR_self, v3::get_signed_data(*data)->signer.present);
+}
+
+TEST_F(SignedDataBuilderV3, external_payload_hash_replaces_inline_payload)
+{
+    const KeyReference p384_key = module->create_signing_key(KeyType::BrainpoolP384r1).value();
+    const v3::Certificate p384_ticket = v3::make_authorization_ticket(module->public_key(p384_key).value(), now);
+    v3::SignedData data;
+    data.set_payload(payload);
+    const Sha384Hash hash = crypto->calculate_sha384_hash(payload.data(), payload.size());
+    data.set_external_payload_hash(hash);
+    EXPECT_SUCCESS(data.sign(*module, *crypto, p384_key, &p384_ticket));
+
+    const v3::asn1::SignedData& signed_data = *v3::get_signed_data(*data);
+    EXPECT_EQ(nullptr, v3::get_signed_payload(signed_data));
+    const v3::asn1::HashedData* ext_hash = signed_data.tbsData->payload->extDataHash;
+    ASSERT_NE(nullptr, ext_hash);
+    EXPECT_EQ(Vanetza_Security2_HashedData_PR_sha384HashedData, ext_hash->present);
+    EXPECT_EQ(create_byte_view(hash.octets), asn1::create_byte_view(ext_hash->choice.sha384HashedData));
+    EXPECT_EQ(HashAlgorithm::SHA384, v3::hash_algorithm(signed_data));
+    EXPECT_TRUE(v3::verify_signature(*crypto, signed_data, p384_ticket).value());
+}
+
+TEST_F(SignedDataBuilderV3, hash_algorithm_follows_key)
+{
+    const KeyReference p384_key = module->create_signing_key(KeyType::BrainpoolP384r1).value();
+    v3::SignedData data;
+    data.set_payload(payload);
+    EXPECT_SUCCESS(data.sign(*module, *crypto, key, nullptr));
+    EXPECT_EQ(HashAlgorithm::SHA256, v3::hash_algorithm(*v3::get_signed_data(*data)));
+    EXPECT_SUCCESS(data.sign(*module, *crypto, p384_key, nullptr));
+    EXPECT_EQ(HashAlgorithm::SHA384, v3::hash_algorithm(*v3::get_signed_data(*data)));
+}
+
+TEST_F(SignedDataBuilderV3, signing_errors)
+{
+    v3::SignedData data;
+    data.set_payload(payload);
+    KeyReference unknown_key = key;
+    unknown_key.data.pop_back();
+    EXPECT_EQ(SecurityModuleError::InvalidKeyReference, data.sign(*module, *crypto, unknown_key, nullptr));
+}
+
+TEST_F(SignedDataBuilderV3, decode_keeps_signed_data_only)
+{
+    v3::SignedData data;
+    data.set_payload(payload);
+    EXPECT_SUCCESS(data.sign(*module, *crypto, key, &ticket));
+    const expected<v3::SignedData> decoded = v3::SignedData::decode(data.encode());
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_TRUE(v3::verify_signature(*crypto, *v3::get_signed_data(**decoded), ticket).value());
+
+    v3::SecuredMessage unsecured;
+    unsecured->protocolVersion = 3;
+    unsecured->content = asn1::allocate<v3::asn1::Ieee1609Dot2Content>();
+    unsecured->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
+    EXPECT_EQ(v3::SignedDataError::MalformedData, v3::SignedData::decode(unsecured.encode()).error());
+    EXPECT_EQ(v3::SignedDataError::MalformedData, v3::SignedData::decode(ByteBuffer { 0x03, 0xff }).error());
 }
