@@ -1,5 +1,6 @@
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/asn1/security_profile.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/error.hpp>
 
 namespace vanetza
@@ -7,7 +8,7 @@ namespace vanetza
 namespace pki
 {
 
-bool MgmtData::decode(const Vanetza_Security2_Opaque_t& opaque)
+bool MgmtData::decode(const asn1::Opaque& opaque)
 {
     return wrapper::decode(opaque.buf, opaque.size);
 }
@@ -24,7 +25,7 @@ expected<MgmtData> MgmtData::decode_expecting(const void* buffer, std::size_t si
     return mgmt;
 }
 
-expected<MgmtData> MgmtData::decode_expecting(const Vanetza_Security2_Opaque_t& opaque,
+expected<MgmtData> MgmtData::decode_expecting(const asn1::Opaque& opaque,
     Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected)
 {
     return decode_expecting(opaque.buf, opaque.size, expected);
@@ -40,7 +41,7 @@ expected<TlmCtlData> TlmCtlData::from_buffer(const void* buffer, std::size_t siz
     return TlmCtlData { std::move(*mgmt) };
 }
 
-expected<TlmCtlData> TlmCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+expected<TlmCtlData> TlmCtlData::from_opaque(const asn1::Opaque& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
@@ -55,7 +56,7 @@ expected<RcaCtlData> RcaCtlData::from_buffer(const void* buffer, std::size_t siz
     return RcaCtlData { std::move(*mgmt) };
 }
 
-expected<RcaCtlData> RcaCtlData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+expected<RcaCtlData> RcaCtlData::from_opaque(const asn1::Opaque& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
@@ -70,7 +71,7 @@ expected<EnrolmentResponseData> EnrolmentResponseData::from_buffer(const void* b
     return EnrolmentResponseData { std::move(*mgmt) };
 }
 
-expected<EnrolmentResponseData> EnrolmentResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+expected<EnrolmentResponseData> EnrolmentResponseData::from_opaque(const asn1::Opaque& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }
@@ -85,7 +86,7 @@ expected<AuthorizationResponseData> AuthorizationResponseData::from_buffer(const
     return AuthorizationResponseData { std::move(*mgmt) };
 }
 
-expected<AuthorizationResponseData> AuthorizationResponseData::from_opaque(const Vanetza_Security2_Opaque_t& opaque)
+expected<AuthorizationResponseData> AuthorizationResponseData::from_opaque(const asn1::Opaque& opaque)
 {
     return from_buffer(opaque.buf, opaque.size);
 }

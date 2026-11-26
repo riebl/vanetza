@@ -10,6 +10,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/visitor.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/authority_response.hpp>
 #include <vanetza/pki/authorization_request.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
@@ -179,7 +180,7 @@ AuthoritiesFromCtl lookup_authorities(Context& ctx)
 }
 
 /// \brief Format one appPermissions entry as 'PSID[:HEX_SSP]', mirroring --permission.
-std::string format_app_permission(const Vanetza_Security2_PsidSsp_t& entry)
+std::string format_app_permission(const asn1::PsidSsp& entry)
 {
     std::string out = std::to_string(entry.psid);
     if (entry.ssp) {

@@ -385,7 +385,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unencodable_message_is_incompatible)
 {
     v3::SecuredMessage message = sign_message(ticket, ticket_key);
     auto& header = message->content->choice.signedData->tbsData->headerInfo;
-    header.p2pcdLearningRequest = vanetza::asn1::allocate<Vanetza_Security2_HashedId3_t>();
+    header.p2pcdLearningRequest = vanetza::asn1::allocate<v3::asn1::HashedId3>();
     // HashedId3 has exactly three octets
     vanetza::asn1::assign(*header.p2pcdLearningRequest, ByteBuffer { 0x01, 0x02 });
     EXPECT_EQ(VerificationReport::Incompatible_Protocol, service->verify(message).report);

@@ -42,11 +42,15 @@ using Vanetza_Security2_Uint64_t = INTEGER_t;
   }}}}
 
 FWD_OCTET_STRING(BitmapSsp)
+FWD_OCTET_STRING(HashedId3)
 FWD_OCTET_STRING(HashedId8)
 FWD_OCTET_STRING(Opaque)
+FWD_OCTET_STRING(SubjectAssurance)
 
 FWD_NATIVE_INTEGER(Latitude)
 FWD_NATIVE_INTEGER(Longitude)
+FWD_NATIVE_INTEGER(NinetyDegreeInt)
+FWD_NATIVE_INTEGER(OneEightyDegreeInt)
 
 FWD_STRUCT(One28BitCcmCiphertext)
 namespace vanetza { namespace security { namespace v3 { namespace asn1 {
@@ -54,6 +58,7 @@ using AesCcmCiphertext = One28BitCcmCiphertext;
 }}}}
 FWD_STRUCT(CertificateBase)
 FWD_STRUCT(CircularRegion)
+FWD_STRUCT(Duration)
 FWD_STRUCT(EccP256CurvePoint)
 FWD_STRUCT(EccP384CurvePoint)
 FWD_STRUCT(EciesP256EncryptedKey)
@@ -61,6 +66,7 @@ FWD_STRUCT(EncryptedDataEncryptionKey)
 FWD_STRUCT(GeographicRegion)
 FWD_STRUCT(HashedData)
 FWD_STRUCT(HeaderInfo)
+FWD_STRUCT(IdentifiedRegion)
 FWD_STRUCT(Ieee1609Dot2Content)
 FWD_STRUCT(Ieee1609Dot2Data)
 FWD_STRUCT(PKRecipientInfo)
@@ -76,6 +82,7 @@ FWD_STRUCT(SequenceOfCertificate)
 FWD_STRUCT(SequenceOfHashedId3)
 FWD_STRUCT(SequenceOfPsidGroupPermissions)
 FWD_STRUCT(SequenceOfPsidSsp)
+FWD_STRUCT(SequenceOfPsidSspRange)
 FWD_STRUCT(SequenceOfRectangularRegion)
 FWD_STRUCT(ServiceSpecificPermissions)
 FWD_STRUCT(Signature)
@@ -95,6 +102,9 @@ FWD_ALIAS(Certificate, CertificateBase)
 FWD_ALIAS(EtsiTs103097Certificate, CertificateBase)
 FWD_ALIAS(EtsiTs103097Data, Ieee1609Dot2Data)
 FWD_ALIAS(Time64, Uint64)
+namespace vanetza { namespace security { namespace v3 { namespace asn1 {
+using Uint64 = ::Vanetza_Security2_Uint64_t;
+}}}}
 
 #undef ASN1_TYPE_ALIAS
 #undef ASN1_TYPE_NAME

@@ -2,6 +2,7 @@
 #include "hashed_id8.hpp"
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
 #include <boost/date_time/posix_time/posix_time_io.hpp>
@@ -16,7 +17,7 @@ namespace pki
 namespace
 {
 
-std::string build_ctl_name(CryptoProvider& crypto, const Vanetza_Security2_EtsiTs103097Certificate_t& cert)
+std::string build_ctl_name(CryptoProvider& crypto, const asn1::EtsiTs103097Certificate& cert)
 {
     auto name = security::v3::get_name(cert);
     auto digest = security::v3::calculate_digest(crypto, cert);
@@ -30,20 +31,20 @@ std::string build_ctl_name(CryptoProvider& crypto, const Vanetza_Security2_EtsiT
 
 } // namespace
 
-void CtlListingVisitor::add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca)
+void CtlListingVisitor::add_root_ca(const asn1::RootCaEntry& rca)
 {
     std::cout << "- Root CA: " << build_ctl_name(m_crypto, rca.selfsignedRootCa) << "\n";
     std::cout << "|-> valid: from " << Clock::at(security::v3::valid_since(rca.selfsignedRootCa)) << " until "
               << Clock::at(security::v3::valid_until(rca.selfsignedRootCa)) << "\n";
 }
 
-void CtlListingVisitor::add_trust_list_manager(const Vanetza_Security2_TlmEntry_t& tlm)
+void CtlListingVisitor::add_trust_list_manager(const asn1::TlmEntry& tlm)
 {
     std::cout << "- TLM: " << build_ctl_name(m_crypto, tlm.selfSignedTLMCertificate) << "\n";
     std::cout << "|-> access point: " << asn1::to_string(tlm.accessPoint) << "\n";
 }
 
-void CtlListingVisitor::add_distribution_centre(const Vanetza_Security2_DcEntry_t& dc)
+void CtlListingVisitor::add_distribution_centre(const asn1::DcEntry& dc)
 {
     std::cout << "- DC: " << asn1::to_string(dc.url) << "\n";
     for (int i = 0; i < dc.cert.list.count; ++i) {
@@ -51,12 +52,12 @@ void CtlListingVisitor::add_distribution_centre(const Vanetza_Security2_DcEntry_
     }
 }
 
-void CtlListingVisitor::add_authorization_authority(const Vanetza_Security2_AaEntry_t& aa)
+void CtlListingVisitor::add_authorization_authority(const asn1::AaEntry& aa)
 {
     std::cout << "- AA: " << asn1::to_string(aa.accessPoint) << "\n";
 }
 
-void CtlListingVisitor::add_enrolment_authority(const Vanetza_Security2_EaEntry_t& ea)
+void CtlListingVisitor::add_enrolment_authority(const asn1::EaEntry& ea)
 {
     std::cout << "- EA: " << asn1::to_string(ea.aaAccessPoint) << " [AA]\n";
     if (ea.itsAccessPoint) {

@@ -174,7 +174,7 @@ void SecuredMessage::add_inline_p2pcd_request(HashedId3 unknown_certificate_dige
         if (m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest == nullptr) {
             m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest = asn1::allocate<asn1::SequenceOfHashedId3>();
         }
-        Vanetza_Security2_HashedId3_t* asn_digest = OCTET_STRING_new_fromBuf(&asn_DEF_Vanetza_Security2_HashedId3,
+        asn1::HashedId3* asn_digest = OCTET_STRING_new_fromBuf(&asn_DEF_Vanetza_Security2_HashedId3,
                 reinterpret_cast<char*>(unknown_certificate_digest.octets.data()), unknown_certificate_digest.octets.size());
         ASN_SEQUENCE_ADD(m_struct->content->choice.signedData->tbsData->headerInfo.inlineP2pcdRequest, asn_digest);
     }

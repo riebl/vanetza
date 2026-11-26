@@ -5,6 +5,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(InnerEcRequest.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/enrolment_request.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/signed_builder.hpp>
@@ -22,12 +23,12 @@ namespace pki
 namespace
 {
 
-class InnerEcRequest : public asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t>
+class InnerEcRequest : public asn1::asn1c_oer_wrapper<asn1::InnerEcRequest>
 {
 public:
-    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t>;
+    using wrapper = asn1::asn1c_oer_wrapper<asn1::InnerEcRequest>;
 
-    InnerEcRequest() : wrapper(asn_DEF_Vanetza_Security2_InnerEcRequest)
+    InnerEcRequest() : wrapper(asn1::asn1_type_traits<asn1::InnerEcRequest>::descriptor())
     {
         m_struct->certificateFormat = Vanetza_Security2_CertificateFormat_ts103097v131;
     }
@@ -47,7 +48,7 @@ public:
     {
         if (m_struct->requestedSubjectAttributes.appPermissions == nullptr) {
             m_struct->requestedSubjectAttributes.appPermissions =
-                asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
+                asn1::allocate<asn1::SequenceOfPsidSsp>();
         }
         security::v3::append(*m_struct->requestedSubjectAttributes.appPermissions, perm);
     }

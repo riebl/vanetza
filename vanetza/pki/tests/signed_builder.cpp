@@ -2,6 +2,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(SignedData.h)
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/signed_builder.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/key_type.hpp>
@@ -48,7 +49,7 @@ TEST_F(SignedBuilderTest, signed_payload_for_scr_verifies)
 
     const SignedData data =
         create_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
-    const Vanetza_Security2_SignedData_t& sd = *get_signed_data(*data);
+    const asn1::SignedData& sd = *get_signed_data(*data);
     EXPECT_EQ(aid::SCR, sd.tbsData->headerInfo.psid);
     ASSERT_NE(nullptr, sd.tbsData->headerInfo.generationTime);
     std::uint64_t generation_time = 0;
@@ -80,7 +81,7 @@ TEST_F(SignedBuilderTest, signer_hash_of_canonical_certificate)
     const KeyReference signing_key = m_security->create_signing_key(KeyType::NistP256).value();
     const SignedData data =
         create_signed(*m_security, *m_crypto, signing_key, &uncompressed, create_byte_view(m_payload), m_now).value();
-    const Vanetza_Security2_SignedData_t& sd = *get_signed_data(*data);
+    const asn1::SignedData& sd = *get_signed_data(*data);
 
     const auto digest = calculate_message_hash(*m_crypto, sd, &uncompressed);
     ASSERT_TRUE(digest);
@@ -103,7 +104,7 @@ TEST_F(SignedBuilderTest, hash_follows_curve_of_signing_key)
 
         const SignedData data =
             create_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
-        const Vanetza_Security2_SignedData_t& sd = *get_signed_data(*data);
+        const asn1::SignedData& sd = *get_signed_data(*data);
         EXPECT_EQ(expectation.second, sd.hashId);
         EXPECT_TRUE(verify_signature(*m_crypto, sd, cert).value());
     }
@@ -117,9 +118,9 @@ TEST_F(SignedBuilderTest, external_signed_carries_payload_hash_and_verifies)
 
     const SignedData data =
         create_external_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
-    const Vanetza_Security2_SignedData_t& sd = *get_signed_data(*data);
+    const asn1::SignedData& sd = *get_signed_data(*data);
     EXPECT_EQ(nullptr, sd.tbsData->payload->data);
-    const Vanetza_Security2_HashedData_t* ext_hash = sd.tbsData->payload->extDataHash;
+    const asn1::HashedData* ext_hash = sd.tbsData->payload->extDataHash;
     ASSERT_NE(nullptr, ext_hash);
     ASSERT_EQ(Vanetza_Security2_HashedData_PR_sha256HashedData, ext_hash->present);
     const security::Sha256Hash expected = m_crypto->calculate_sha256_hash(m_payload.data(), m_payload.size());
@@ -137,9 +138,9 @@ TEST_F(SignedBuilderTest, external_signed_with_brainpool_p384_key_hashes_payload
 
     const SignedData data =
         create_external_signed(*m_security, *m_crypto, key, &cert, create_byte_view(m_payload), m_now).value();
-    const Vanetza_Security2_SignedData_t& sd = *get_signed_data(*data);
+    const asn1::SignedData& sd = *get_signed_data(*data);
     EXPECT_EQ(Vanetza_Security2_HashAlgorithm_sha384, sd.hashId);
-    const Vanetza_Security2_HashedData_t* ext_hash = sd.tbsData->payload->extDataHash;
+    const asn1::HashedData* ext_hash = sd.tbsData->payload->extDataHash;
     ASSERT_NE(nullptr, ext_hash);
     ASSERT_EQ(Vanetza_Security2_HashedData_PR_sha384HashedData, ext_hash->present);
     const security::Sha384Hash expected = m_crypto->calculate_sha384_hash(m_payload.data(), m_payload.size());

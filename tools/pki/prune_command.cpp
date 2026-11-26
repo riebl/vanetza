@@ -5,6 +5,7 @@
 #include "security_module.hpp"
 #include "time.hpp"
 #include <vanetza/common/visitor.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/certificate_storage.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
@@ -290,12 +291,12 @@ public:
     {
     }
 
-    void add_authorization_authority(const Vanetza_Security2_AaEntry_t& entry) override
+    void add_authorization_authority(const asn1::AaEntry& entry) override
     {
         m_aa.insert(digest(entry.aaCertificate));
     }
 
-    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t& entry) override
+    void add_enrolment_authority(const asn1::EaEntry& entry) override
     {
         m_ea.insert(digest(entry.eaCertificate));
     }
@@ -305,7 +306,7 @@ public:
 
 private:
     // an issuer without digest would be pruned from storage, thus abort
-    HashedId8 digest(const Vanetza_Security2_EtsiTs103097Certificate_t& cert) const
+    HashedId8 digest(const asn1::EtsiTs103097Certificate& cert) const
     {
         const HashedId8 id = value_or_throw<DecodingFailure>(security::v3::calculate_digest(m_crypto, cert),
             "cannot calculate digest of CA certificate listed in CTL");

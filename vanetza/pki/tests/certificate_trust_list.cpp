@@ -1,3 +1,4 @@
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/tests/ctl_test_fixture.hpp>
@@ -266,7 +267,7 @@ namespace
 // counts AA entries of a visited CTL
 struct AaCounter : CtlVisitor
 {
-    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&) override
+    void add_authorization_authority(const asn1::AaEntry&) override
     {
         ++count;
     }

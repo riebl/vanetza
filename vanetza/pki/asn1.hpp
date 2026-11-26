@@ -6,6 +6,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data-Encrypted.h)
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs103097Data-Signed.h)
 #include <vanetza/common/expected.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <cstddef>
 
 // forward declaration
@@ -24,17 +25,17 @@ static asn_TYPE_descriptor_t& asn_DEF_DataSigned = asn_DEF_Vanetza_Security2_Ets
 using DataEncrypted_t = Vanetza_Security2_EtsiTs103097Data_Encrypted_151P0_t;
 static asn_TYPE_descriptor_t& asn_DEF_DataEncrypted = asn_DEF_Vanetza_Security2_EtsiTs103097Data_Encrypted_151P0;
 
-class MgmtData : public asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>
+class MgmtData : public asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data>
 {
 public:
-    using wrapper = asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>;
+    using wrapper = asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data>;
 
-    MgmtData() : asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data)
+    MgmtData() : wrapper(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor())
     {
     }
 
     using wrapper::decode;
-    bool decode(const Vanetza_Security2_Opaque_t&);
+    bool decode(const asn1::Opaque&);
 
 protected:
     /**
@@ -44,7 +45,7 @@ protected:
      */
     static expected<MgmtData> decode_expecting(const void* buffer, std::size_t size,
         Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected);
-    static expected<MgmtData> decode_expecting(const Vanetza_Security2_Opaque_t&,
+    static expected<MgmtData> decode_expecting(const asn1::Opaque&,
         Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR expected);
 };
 
@@ -55,7 +56,7 @@ public:
     TlmCtlData() = default;
 
     static expected<TlmCtlData> from_buffer(const void* buffer, std::size_t size);
-    static expected<TlmCtlData> from_opaque(const Vanetza_Security2_Opaque_t&);
+    static expected<TlmCtlData> from_opaque(const asn1::Opaque&);
 
 private:
     explicit TlmCtlData(MgmtData&& base) : MgmtData(std::move(base))
@@ -70,7 +71,7 @@ public:
     RcaCtlData() = default;
 
     static expected<RcaCtlData> from_buffer(const void* buffer, std::size_t size);
-    static expected<RcaCtlData> from_opaque(const Vanetza_Security2_Opaque_t&);
+    static expected<RcaCtlData> from_opaque(const asn1::Opaque&);
 
 private:
     explicit RcaCtlData(MgmtData&& base) : MgmtData(std::move(base))
@@ -85,7 +86,7 @@ public:
     EnrolmentResponseData() = default;
 
     static expected<EnrolmentResponseData> from_buffer(const void* buffer, std::size_t size);
-    static expected<EnrolmentResponseData> from_opaque(const Vanetza_Security2_Opaque_t&);
+    static expected<EnrolmentResponseData> from_opaque(const asn1::Opaque&);
 
 private:
     explicit EnrolmentResponseData(MgmtData&& base) : MgmtData(std::move(base))
@@ -100,7 +101,7 @@ public:
     AuthorizationResponseData() = default;
 
     static expected<AuthorizationResponseData> from_buffer(const void* buffer, std::size_t size);
-    static expected<AuthorizationResponseData> from_opaque(const Vanetza_Security2_Opaque_t&);
+    static expected<AuthorizationResponseData> from_opaque(const asn1::Opaque&);
 
 private:
     explicit AuthorizationResponseData(MgmtData&& base) : MgmtData(std::move(base))

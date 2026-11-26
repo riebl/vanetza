@@ -11,7 +11,8 @@ using namespace vanetza::security;
 
 TEST(PsidSspV3, assign_permissions)
 {
-    asn1::asn1c_oer_wrapper<v3::asn1::SequenceOfPsidSsp> sequence(asn_DEF_Vanetza_Security2_SequenceOfPsidSsp);
+    asn1::asn1c_oer_wrapper<v3::asn1::SequenceOfPsidSsp> sequence(
+        asn1::asn1_type_traits<v3::asn1::SequenceOfPsidSsp>::descriptor());
     v3::assign(*sequence, { PsidSsp { aid::CA, { 0x01, 0x00, 0x00 } }, PsidSsp { aid::DEN, {} } });
 
     ASSERT_EQ(2, sequence->list.count);
@@ -28,7 +29,8 @@ TEST(PsidSspV3, assign_permissions)
 
 TEST(PsidSspV3, assign_replaces_permissions)
 {
-    asn1::asn1c_oer_wrapper<v3::asn1::SequenceOfPsidSsp> sequence(asn_DEF_Vanetza_Security2_SequenceOfPsidSsp);
+    asn1::asn1c_oer_wrapper<v3::asn1::SequenceOfPsidSsp> sequence(
+        asn1::asn1_type_traits<v3::asn1::SequenceOfPsidSsp>::descriptor());
     v3::assign(*sequence, { PsidSsp { aid::CA, {} }, PsidSsp { aid::DEN, {} } });
     v3::assign(*sequence, { PsidSsp { aid::SCR, {} } });
     ASSERT_EQ(1, sequence->list.count);
@@ -37,7 +39,8 @@ TEST(PsidSspV3, assign_replaces_permissions)
 
 TEST(PsidSspV3, append_permission)
 {
-    asn1::asn1c_oer_wrapper<v3::asn1::SequenceOfPsidSsp> sequence(asn_DEF_Vanetza_Security2_SequenceOfPsidSsp);
+    asn1::asn1c_oer_wrapper<v3::asn1::SequenceOfPsidSsp> sequence(
+        asn1::asn1_type_traits<v3::asn1::SequenceOfPsidSsp>::descriptor());
     v3::append(*sequence, PsidSsp { aid::CA, {} });
     v3::append(*sequence, PsidSsp { aid::SCR, { 0x01, 0xC0 } });
     ASSERT_EQ(2, sequence->list.count);

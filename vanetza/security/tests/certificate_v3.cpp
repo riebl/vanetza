@@ -89,7 +89,7 @@ TEST(CertificateV3, public_keys)
     EXPECT_EQ(KeyCompression::Y0, verification_key->compression);
     EXPECT_EQ(ByteBuffer(x.begin(), x.end()), verification_key->x);
 
-    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
+    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<v3::asn1::PublicEncryptionKey>();
     cert->toBeSigned.encryptionKey->supportedSymmAlg = Vanetza_Security2_SymmAlgorithm_aes128Ccm;
     auto& enc_key = cert->toBeSigned.encryptionKey->publicKey;
     enc_key.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256;
@@ -109,7 +109,7 @@ TEST(CertificateV3, uncompressed_encryption_key_is_canonicalized)
         GTEST_SKIP() << "no crypto provider built in";
     }
     v3::Certificate cert = fake_implicit_certificate();
-    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
+    cert->toBeSigned.encryptionKey = vanetza::asn1::allocate<v3::asn1::PublicEncryptionKey>();
     cert->toBeSigned.encryptionKey->supportedSymmAlg = Vanetza_Security2_SymmAlgorithm_aes128Ccm;
     auto& key = cert->toBeSigned.encryptionKey->publicKey;
     key.present = Vanetza_Security2_BasePublicEncryptionKey_PR_eciesNistP256;
@@ -181,7 +181,7 @@ TEST(CertificateV3, uncompressed_nist_p384_key_is_canonicalized)
 TEST(CertificateV3, nist_p384_signature_is_canonicalized)
 {
     v3::Certificate cert = fake_implicit_certificate();
-    cert->signature = vanetza::asn1::allocate<Vanetza_Security2_Signature_t>();
+    cert->signature = vanetza::asn1::allocate<v3::asn1::Signature>();
     cert->signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP384Signature;
     auto& sig = cert->signature->choice.ecdsaNistP384Signature;
     sig.rSig.present = Vanetza_Security2_EccP384CurvePoint_PR_uncompressedP384;
@@ -329,13 +329,13 @@ v3::Certificate make_role_certificate(bool self_issued, std::initializer_list<It
 // grant issuing of all applications or of the given applications only
 void add_issue_permissions(v3::Certificate& cert, std::initializer_list<ItsAid> aids)
 {
-    auto* group = vanetza::asn1::allocate<Vanetza_Security2_PsidGroupPermissions_t>();
+    auto* group = vanetza::asn1::allocate<v3::asn1::PsidGroupPermissions>();
     if (aids.size() == 0) {
         group->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_all;
     } else {
         group->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_explicit;
         for (ItsAid aid : aids) {
-            auto* range = vanetza::asn1::allocate<Vanetza_Security2_PsidSspRange_t>();
+            auto* range = vanetza::asn1::allocate<v3::asn1::PsidSspRange>();
             range->psid = aid;
             ASN_SEQUENCE_ADD(&group->subjectPermissions.choice.Explicit, range);
         }

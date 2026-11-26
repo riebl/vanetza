@@ -4,6 +4,7 @@
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_CertificateRevocationListMessage.h)
 #include <vanetza/common/expected.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
 #include <boost/optional/optional.hpp>
@@ -45,13 +46,13 @@ public:
      */
     boost::optional<std::vector<security::HashedId8>> revoked_entries() const;
 
-    const Vanetza_Security2_EtsiTs103097Data_t& raw() const
+    const asn1::EtsiTs103097Data& raw() const
     {
         return *m_asn1;
     }
 
 private:
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_CertificateRevocationListMessage_t> m_asn1;
+    asn1::asn1c_oer_wrapper<asn1::CertificateRevocationListMessage> m_asn1;
 };
 
 } // namespace pki

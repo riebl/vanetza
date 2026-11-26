@@ -9,6 +9,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(ToBeSignedCrl.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/certificate_revocation_list.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
@@ -30,28 +31,29 @@ inline CertificateRevocationList build_test_crl(const security::HashedId8& issue
     // ToBeSignedCrl — matching CertificateRevocationList::revoked_entries().
     ByteBuffer tbs_bytes;
     {
-        asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+        asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> mgmt(
+            asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
         mgmt->version = 1;
         mgmt->content.present = Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_certificateRevocationList;
-        Vanetza_Security2_ToBeSignedCrl_t& tbs = mgmt->content.choice.certificateRevocationList;
+        asn1::ToBeSignedCrl& tbs = mgmt->content.choice.certificateRevocationList;
         tbs.version = 1;
         tbs.thisUpdate = 0;
         tbs.nextUpdate = 0;
         for (const auto& id : revoked) {
-            auto* entry = asn1::allocate<Vanetza_Security2_CrlEntry_t>();
+            auto* entry = asn1::allocate<asn1::CrlEntry>();
             OCTET_STRING_fromBuf(entry, reinterpret_cast<const char*>(id.octets.data()), id.octets.size());
             asn_sequence_add(&tbs.entries, entry);
         }
         tbs_bytes = mgmt.encode();
     }
 
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_CertificateRevocationListMessage_t>
+    asn1::asn1c_oer_wrapper<asn1::CertificateRevocationListMessage>
         outer(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_CertificateRevocationListMessage);
     outer->protocolVersion = 3;
-    outer->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+    outer->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
     outer->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_signedData;
 
-    auto* signed_data = asn1::allocate<Vanetza_Security2_SignedData_t>();
+    auto* signed_data = asn1::allocate<asn1::SignedData>();
     outer->content->choice.signedData = signed_data;
     signed_data->hashId = Vanetza_Security2_HashAlgorithm_sha256;
 
@@ -59,13 +61,13 @@ inline CertificateRevocationList build_test_crl(const security::HashedId8& issue
     OCTET_STRING_fromBuf(&signed_data->signer.choice.digest, reinterpret_cast<const char*>(issuer.octets.data()),
         issuer.octets.size());
 
-    signed_data->tbsData = asn1::allocate<Vanetza_Security2_ToBeSignedData_t>();
+    signed_data->tbsData = asn1::allocate<asn1::ToBeSignedData>();
     signed_data->tbsData->headerInfo.psid = aid::CRL;
-    signed_data->tbsData->payload = asn1::allocate<Vanetza_Security2_SignedDataPayload_t>();
-    auto* inner = asn1::allocate<Vanetza_Security2_EtsiTs103097Data_t>();
+    signed_data->tbsData->payload = asn1::allocate<asn1::SignedDataPayload>();
+    auto* inner = asn1::allocate<asn1::EtsiTs103097Data>();
     signed_data->tbsData->payload->data = inner;
     inner->protocolVersion = 3;
-    inner->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+    inner->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
     inner->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
     OCTET_STRING_fromBuf(&inner->content->choice.unsecuredData, reinterpret_cast<const char*>(tbs_bytes.data()),
         tbs_bytes.size());

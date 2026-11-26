@@ -32,10 +32,10 @@ bool copy_curve_point(PublicKey& to, const asn1::EccP384CurvePoint& from);
 
 bool is_compressed(const Vanetza_Security2_EccP256CurvePoint& point);
 bool is_compressed(const Vanetza_Security2_EccP384CurvePoint& point);
-bool is_signature_x_only(const Vanetza_Security2_Signature_t& sig);
+bool is_signature_x_only(const asn1::Signature& sig);
 bool compress(Vanetza_Security2_EccP256CurvePoint&);
 bool compress(Vanetza_Security2_EccP384CurvePoint&);
-bool contains_permission(const Vanetza_Security2_SequenceOfPsidSspRange_t& permissions, ItsAid aid);
+bool contains_permission(const asn1::SequenceOfPsidSspRange& permissions, ItsAid aid);
 bool equal(const asn1::TwoDLocation& lhs, const asn1::TwoDLocation& rhs);
 bool equal(const asn1::RectangularRegion& lhs, const asn1::RectangularRegion& rhs);
 bool equal(const asn1::SequenceOfRectangularRegion& lhs, const asn1::SequenceOfRectangularRegion& rhs);
@@ -45,10 +45,10 @@ bool is_within(const asn1::GeographicRegion& inner, const asn1::PolygonalRegion&
 bool is_within(const asn1::GeographicRegion& inner, const asn1::GeographicRegion& outer);
 bool make_x_only(Vanetza_Security2_EccP256CurvePoint&);
 bool make_x_only(Vanetza_Security2_EccP384CurvePoint&);
-bool make_signature_x_only(Vanetza_Security2_Signature_t& sig);
+bool make_signature_x_only(asn1::Signature& sig);
 
 // duration of validity, a year is 31556952 s (IEEE 1609.2 clause 6.4.16), zero for unknown units
-Clock::duration validity_duration(const Vanetza_Security2_Duration_t& duration)
+Clock::duration validity_duration(const asn1::Duration& duration)
 {
     switch (duration.present) {
         case Vanetza_Security2_Duration_PR_microseconds:
@@ -830,7 +830,7 @@ void serialize(OutputArchive& ar, const Certificate& certificate)
 namespace
 {
 
-bool contains_permission(const Vanetza_Security2_SequenceOfPsidSspRange_t& permissions, ItsAid aid)
+bool contains_permission(const asn1::SequenceOfPsidSspRange& permissions, ItsAid aid)
 {
     for (int i = 0; i < permissions.list.count; ++i) {
         const auto* permission = permissions.list.array[i];
@@ -1008,7 +1008,7 @@ bool is_compressed(const Vanetza_Security2_EccP384CurvePoint& point)
     }
 }
 
-bool is_signature_x_only(const Vanetza_Security2_Signature_t& sig)
+bool is_signature_x_only(const asn1::Signature& sig)
 {
     switch (sig.present) {
         case Vanetza_Security2_Signature_PR_ecdsaNistP256Signature:

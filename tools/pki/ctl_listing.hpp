@@ -1,6 +1,7 @@
 #pragma once
 
 #include "security_module.hpp"
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 
 namespace vanetza
@@ -20,11 +21,11 @@ public:
     {
     }
 
-    void add_root_ca(const Vanetza_Security2_RootCaEntry_t&) override;
-    void add_trust_list_manager(const Vanetza_Security2_TlmEntry_t&) override;
-    void add_distribution_centre(const Vanetza_Security2_DcEntry_t&) override;
-    void add_authorization_authority(const Vanetza_Security2_AaEntry_t&) override;
-    void add_enrolment_authority(const Vanetza_Security2_EaEntry_t&) override;
+    void add_root_ca(const asn1::RootCaEntry&) override;
+    void add_trust_list_manager(const asn1::TlmEntry&) override;
+    void add_distribution_centre(const asn1::DcEntry&) override;
+    void add_authorization_authority(const asn1::AaEntry&) override;
+    void add_enrolment_authority(const asn1::EaEntry&) override;
 
 private:
     CryptoProvider& m_crypto;

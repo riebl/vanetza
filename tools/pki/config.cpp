@@ -1,6 +1,7 @@
 #include "hashed_id8.hpp"
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
 
@@ -20,7 +21,7 @@ boost::optional<std::string> lookup_dc_url(const std::filesystem::path& ectl_fil
         {
         }
 
-        void add_distribution_centre(const Vanetza_Security2_DcEntry_t& dc) override
+        void add_distribution_centre(const asn1::DcEntry& dc) override
         {
             if (url) {
                 return;

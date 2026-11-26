@@ -60,8 +60,8 @@ bool is_inside(const PositionFix& location, const asn1::RectangularRegion& regio
         } else {
             static constexpr long scale_90deg = Vanetza_Security2_NinetyDegreeInt_max / 90;
             static constexpr long scale_180deg = Vanetza_Security2_OneEightyDegreeInt_max / 180;
-            Vanetza_Security2_NinetyDegreeInt_t loc_lat = location.latitude / units::degree * scale_90deg;
-            Vanetza_Security2_OneEightyDegreeInt_t loc_lon = location.longitude / units::degree * scale_180deg;
+            asn1::NinetyDegreeInt loc_lat = location.latitude / units::degree * scale_90deg;
+            asn1::OneEightyDegreeInt loc_lon = location.longitude / units::degree * scale_180deg;
 
             if (loc_lat >= region.southEast.latitude && loc_lat <= region.northWest.latitude) {
                 if (region.northWest.longitude < region.southEast.longitude) {

@@ -11,6 +11,7 @@
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_TlmCertificateTrustListMessage.h)
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/security/tests/certificates_v3.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
@@ -31,7 +32,7 @@ namespace pki
 {
 
 // entry certificate created like v3::make_test_certificate, thus tests derive the same HashedId8 from a key
-inline void populate_certificate(Vanetza_Security2_EtsiTs103097Certificate_t& entry, const security::PublicKey& key)
+inline void populate_certificate(asn1::EtsiTs103097Certificate& entry, const security::PublicKey& key)
 {
     security::v3::Certificate certificate = security::v3::make_test_certificate(key);
     std::swap(entry, *certificate);
@@ -57,7 +58,7 @@ public:
 
     TestRcaCtlBuilder& add_aa(const security::PublicKey& key, const std::string& url)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_aa;
         auto& aa = cmd->choice.add.choice.aa;
@@ -69,7 +70,7 @@ public:
 
     TestRcaCtlBuilder& add_ea(const security::PublicKey& key, const std::string& aa_access_point)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_ea;
         auto& ea = cmd->choice.add.choice.ea;
@@ -82,13 +83,13 @@ public:
 
     TestRcaCtlBuilder& add_dc(const std::string& url, const std::vector<security::HashedId8>& certs)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_dc;
         auto& dc = cmd->choice.add.choice.dc;
         OCTET_STRING_fromBuf(&dc.url, url.data(), url.size());
         for (const auto& id : certs) {
-            auto* entry = asn1::allocate<Vanetza_Security2_HashedId8_t>();
+            auto* entry = asn1::allocate<asn1::HashedId8>();
             OCTET_STRING_fromBuf(entry, reinterpret_cast<const char*>(id.octets.data()), id.octets.size());
             asn_sequence_add(&dc.cert, entry);
         }
@@ -98,7 +99,7 @@ public:
 
     TestRcaCtlBuilder& delete_cert(const security::HashedId8& id)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_delete;
         cmd->choice.Delete.present = Vanetza_Security2_CtlDelete_PR_cert;
         OCTET_STRING_fromBuf(&cmd->choice.Delete.choice.cert, reinterpret_cast<const char*>(id.octets.data()),
@@ -109,7 +110,7 @@ public:
 
     TestRcaCtlBuilder& delete_dc(const std::string& url)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_delete;
         cmd->choice.Delete.present = Vanetza_Security2_CtlDelete_PR_dc;
         OCTET_STRING_fromBuf(&cmd->choice.Delete.choice.dc, url.data(), url.size());
@@ -121,13 +122,13 @@ public:
     {
         ByteBuffer inner_bytes = m_data.encode();
 
-        asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_RcaCertificateTrustListMessage_t>
+        asn1::asn1c_oer_wrapper<asn1::RcaCertificateTrustListMessage>
             outer(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_RcaCertificateTrustListMessage);
         outer->protocolVersion = 3;
-        outer->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+        outer->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
         outer->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_signedData;
 
-        auto* signed_data = asn1::allocate<Vanetza_Security2_SignedData_t>();
+        auto* signed_data = asn1::allocate<asn1::SignedData>();
         outer->content->choice.signedData = signed_data;
         signed_data->hashId = Vanetza_Security2_HashAlgorithm_sha256;
 
@@ -135,13 +136,13 @@ public:
         OCTET_STRING_fromBuf(&signed_data->signer.choice.digest, reinterpret_cast<const char*>(m_issuer.octets.data()),
             m_issuer.octets.size());
 
-        signed_data->tbsData = asn1::allocate<Vanetza_Security2_ToBeSignedData_t>();
+        signed_data->tbsData = asn1::allocate<asn1::ToBeSignedData>();
         signed_data->tbsData->headerInfo.psid = aid::CTL;
-        signed_data->tbsData->payload = asn1::allocate<Vanetza_Security2_SignedDataPayload_t>();
-        auto* inner_data = asn1::allocate<Vanetza_Security2_EtsiTs103097Data_t>();
+        signed_data->tbsData->payload = asn1::allocate<asn1::SignedDataPayload>();
+        auto* inner_data = asn1::allocate<asn1::EtsiTs103097Data>();
         signed_data->tbsData->payload->data = inner_data;
         inner_data->protocolVersion = 3;
-        inner_data->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+        inner_data->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
         inner_data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
         OCTET_STRING_fromBuf(&inner_data->content->choice.unsecuredData,
             reinterpret_cast<const char*>(inner_bytes.data()), inner_bytes.size());
@@ -159,7 +160,9 @@ public:
 private:
 
     security::HashedId8 m_issuer;
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> m_data { asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data };
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> m_data {
+        asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor()
+    };
 };
 
 inline security::HashedId8 make_id(std::uint8_t fill)
@@ -187,7 +190,7 @@ public:
 
     TestTlmCtlBuilder& add_root_ca(const security::PublicKey& key)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_rca;
         auto& rca = cmd->choice.add.choice.rca;
@@ -198,7 +201,7 @@ public:
 
     TestTlmCtlBuilder& add_tlm(const security::PublicKey& key, const std::string& cpoc_url)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_add;
         cmd->choice.add.present = Vanetza_Security2_CtlEntry_PR_tlm;
         auto& tlm = cmd->choice.add.choice.tlm;
@@ -210,7 +213,7 @@ public:
 
     TestTlmCtlBuilder& delete_cert(const security::HashedId8& id)
     {
-        auto* cmd = asn1::allocate<Vanetza_Security2_CtlCommand_t>();
+        auto* cmd = asn1::allocate<asn1::CtlCommand>();
         cmd->present = Vanetza_Security2_CtlCommand_PR_delete;
         cmd->choice.Delete.present = Vanetza_Security2_CtlDelete_PR_cert;
         OCTET_STRING_fromBuf(&cmd->choice.Delete.choice.cert, reinterpret_cast<const char*>(id.octets.data()),
@@ -223,13 +226,13 @@ public:
     {
         ByteBuffer inner_bytes = m_data.encode();
 
-        asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_TlmCertificateTrustListMessage_t>
+        asn1::asn1c_oer_wrapper<asn1::TlmCertificateTrustListMessage>
             outer(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_TlmCertificateTrustListMessage);
         outer->protocolVersion = 3;
-        outer->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+        outer->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
         outer->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_signedData;
 
-        auto* signed_data = asn1::allocate<Vanetza_Security2_SignedData_t>();
+        auto* signed_data = asn1::allocate<asn1::SignedData>();
         outer->content->choice.signedData = signed_data;
         signed_data->hashId = Vanetza_Security2_HashAlgorithm_sha256;
 
@@ -237,13 +240,13 @@ public:
         OCTET_STRING_fromBuf(&signed_data->signer.choice.digest, reinterpret_cast<const char*>(m_issuer.octets.data()),
             m_issuer.octets.size());
 
-        signed_data->tbsData = asn1::allocate<Vanetza_Security2_ToBeSignedData_t>();
+        signed_data->tbsData = asn1::allocate<asn1::ToBeSignedData>();
         signed_data->tbsData->headerInfo.psid = aid::CTL;
-        signed_data->tbsData->payload = asn1::allocate<Vanetza_Security2_SignedDataPayload_t>();
-        auto* inner_data = asn1::allocate<Vanetza_Security2_EtsiTs103097Data_t>();
+        signed_data->tbsData->payload = asn1::allocate<asn1::SignedDataPayload>();
+        auto* inner_data = asn1::allocate<asn1::EtsiTs103097Data>();
         signed_data->tbsData->payload->data = inner_data;
         inner_data->protocolVersion = 3;
-        inner_data->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+        inner_data->content = asn1::allocate<asn1::Ieee1609Dot2Content>();
         inner_data->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
         OCTET_STRING_fromBuf(&inner_data->content->choice.unsecuredData,
             reinterpret_cast<const char*>(inner_bytes.data()), inner_bytes.size());
@@ -261,7 +264,9 @@ public:
 private:
 
     security::HashedId8 m_issuer;
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> m_data { asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data };
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> m_data {
+        asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor()
+    };
 };
 
 } // namespace pki

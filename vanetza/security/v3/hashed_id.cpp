@@ -24,12 +24,12 @@ HashedId create_hashed_id(const OCTET_STRING_t& in)
 
 } // namespace
 
-HashedId8 create_hashed_id8(const Vanetza_Security2_HashedId8_t& in)
+HashedId8 create_hashed_id8(const v3::asn1::HashedId8& in)
 {
     return create_hashed_id<HashedId8>(in);
 }
 
-HashedId3 create_hashed_id3(const Vanetza_Security2_HashedId3_t& in)
+HashedId3 create_hashed_id3(const v3::asn1::HashedId3& in)
 {
     return create_hashed_id<HashedId3>(in);
 }

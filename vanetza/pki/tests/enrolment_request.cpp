@@ -4,6 +4,7 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/enrolment_request.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/tests/recover_key.hpp>
@@ -60,7 +61,7 @@ protected:
     }
 
     // Decode the unsecuredData payload of a signed Ieee1609Dot2Data into the given wrapper type.
-    template<class Wrapper> static Wrapper decode_unsecured(const Vanetza_Security2_SignedData_t& signed_data)
+    template<class Wrapper> static Wrapper decode_unsecured(const asn1::SignedData& signed_data)
     {
         const auto& payload = signed_data.tbsData->payload->data->content->choice.unsecuredData;
         Wrapper w;
@@ -174,7 +175,7 @@ TEST_F(EnrolmentRequestTest, inner_ec_request_carries_inputs)
 
     // Extract inner request from the POP's unsecured payload
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
+    asn1::asn1c_oer_wrapper<asn1::InnerEcRequest> inner(asn1::asn1_type_traits<asn1::InnerEcRequest>::descriptor());
     const auto& pop_payload = pop_sd.tbsData->payload->data->content->choice.unsecuredData;
     ASSERT_TRUE(inner.decode(pop_payload.buf, pop_payload.size));
 
@@ -200,7 +201,7 @@ TEST_F(EnrolmentRequestTest, inner_verification_key_matches_curve)
         const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
         MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
         const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-        asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
+        asn1::asn1c_oer_wrapper<asn1::InnerEcRequest> inner(asn1::asn1_type_traits<asn1::InnerEcRequest>::descriptor());
         const auto& pop_payload = pop_sd.tbsData->payload->data->content->choice.unsecuredData;
         ASSERT_TRUE(inner.decode(pop_payload.buf, pop_payload.size));
 
@@ -244,7 +245,7 @@ TEST_F(EnrolmentRequestTest, conformant_EC_permission_is_SCR_only_TS103097_7_2_2
     const security::v3::SignedData outer = security::v3::SignedData::decode(encoded).value();
     MgmtData mgmt = decode_unsecured<MgmtData>(*outer->content->choice.signedData);
     const auto& pop_sd = *mgmt->content.choice.enrolmentRequest.content->choice.signedData;
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_InnerEcRequest_t> inner(asn_DEF_Vanetza_Security2_InnerEcRequest);
+    asn1::asn1c_oer_wrapper<asn1::InnerEcRequest> inner(asn1::asn1_type_traits<asn1::InnerEcRequest>::descriptor());
     const auto& pop_payload = pop_sd.tbsData->payload->data->content->choice.unsecuredData;
     ASSERT_TRUE(inner.decode(pop_payload.buf, pop_payload.size));
 

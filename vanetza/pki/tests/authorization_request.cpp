@@ -8,6 +8,7 @@
 #include <vanetza/common/clock.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/authorization_request.hpp>
 #include <vanetza/pki/error.hpp>
 #include <vanetza/pki/tests/recover_key.hpp>
@@ -87,7 +88,7 @@ protected:
     // EtsiTs103097Data-Signed envelope when present (the default for AT
     // requests; TS 102 941 §6.2.3.3.1).
     bool decode_inner_management_data(const ByteBuffer& bytes,
-        asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>& mgmt) const
+        asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data>& mgmt) const
     {
         const expected<security::v3::SignedData> pop = security::v3::SignedData::decode(bytes);
         if (pop) {
@@ -182,7 +183,7 @@ TEST_F(AuthorizationRequestTest, opt_out_of_pop_returns_bare_management_data)
     params.include_pop = false;
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> mgmt(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
     ASSERT_TRUE(mgmt.decode(encoded.data(), encoded.size()));
     EXPECT_EQ(Vanetza_Security2_Version_v1, mgmt->version);
     EXPECT_EQ(Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_authorizationRequest, mgmt->content.present);
@@ -196,7 +197,7 @@ TEST_F(AuthorizationRequestTest, shared_at_request_fields_match_spec)
     auto params = make_params();
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> mgmt(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
     const auto& iar = mgmt->content.choice.authorizationRequest;
     const auto& sar = iar.sharedAtRequest;
@@ -231,7 +232,7 @@ TEST_F(AuthorizationRequestTest, optional_at_encryption_key_extends_keytag)
     params.at_encryption_key = compress(test_public_key(KeyType::BrainpoolP256r1));
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> mgmt(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
     const auto& iar = mgmt->content.choice.authorizationRequest;
 
@@ -257,7 +258,7 @@ TEST_F(AuthorizationRequestTest, ec_signature_is_encrypted_to_ea)
     auto params = make_params();
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> mgmt(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
     const auto& iar = mgmt->content.choice.authorizationRequest;
     ASSERT_EQ(Vanetza_Security2_EcSignature_PR_encryptedEcSignature, iar.ecSignature.present);
@@ -282,7 +283,7 @@ TEST_F(AuthorizationRequestTest, default_omits_validity_period_hint)
     auto params = make_params();
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> mgmt(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
     const auto& sar = mgmt->content.choice.authorizationRequest.sharedAtRequest;
     EXPECT_EQ(nullptr, sar.requestedSubjectAttributes.validityPeriod);
@@ -302,7 +303,7 @@ TEST_F(AuthorizationRequestTest, validity_period_hint_propagates_to_shared_at_re
 
     ByteBuffer encoded = build_signed_authorization_request(*m_security, *m_crypto, params).value();
 
-    asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t> mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data> mgmt(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
     ASSERT_TRUE(decode_inner_management_data(encoded, mgmt));
     const auto& sar = mgmt->content.choice.authorizationRequest.sharedAtRequest;
     ASSERT_NE(nullptr, sar.requestedSubjectAttributes.validityPeriod);

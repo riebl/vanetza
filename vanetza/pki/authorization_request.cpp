@@ -1,6 +1,7 @@
 #include <vanetza/asn1/asn1c_wrapper.hpp>
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/security_profile.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(EtsiTs102941MessagesItss_EtsiTs102941Data.h)
 #include VANETZA_ASN1_SECURITY_HEADER(InnerAtRequest.h)
 #include VANETZA_ASN1_SECURITY_HEADER(SharedAtRequest.h)
@@ -25,7 +26,7 @@ namespace pki
 namespace
 {
 
-using AuthorizationData = asn1::asn1c_oer_wrapper<Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data_t>;
+using AuthorizationData = asn1::asn1c_oer_wrapper<asn1::EtsiTs102941Data>;
 
 bool is_complete(const AuthorizationRequestParameters& p)
 {
@@ -33,7 +34,7 @@ bool is_complete(const AuthorizationRequestParameters& p)
 }
 
 // keyTag: leftmost octets of HMAC-SHA256(hmacKey, verification key [|| encryption key])
-std::error_code set_key_tag(Vanetza_Security2_InnerAtRequest_t& request, security::CryptoProvider& crypto,
+std::error_code set_key_tag(asn1::InnerAtRequest& request, security::CryptoProvider& crypto,
     const security::HmacKey& hmac_key)
 {
     asn1::asn1c_error error;
@@ -66,16 +67,16 @@ expected<ByteBuffer> build_signed_authorization_request(security::SecurityModule
         return make_error_code(Error::InvalidRequest);
     }
 
-    AuthorizationData mgmt(asn_DEF_Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941Data);
+    AuthorizationData mgmt(asn1::asn1_type_traits<asn1::EtsiTs102941Data>::descriptor());
     mgmt->version = Vanetza_Security2_Version_v1;
     mgmt->content.present = Vanetza_Security2_EtsiTs102941MessagesItss_EtsiTs102941DataContent_PR_authorizationRequest;
-    Vanetza_Security2_InnerAtRequest_t& iar = mgmt->content.choice.authorizationRequest;
+    asn1::InnerAtRequest& iar = mgmt->content.choice.authorizationRequest;
 
     // 1. public keys of the new AT
     if (!security::v3::assign(iar.publicKeys.verificationKey, params.verification_key)) {
         return make_error_code(Error::InvalidRequest);
     } else if (params.at_encryption_key) {
-        iar.publicKeys.encryptionKey = asn1::allocate<Vanetza_Security2_PublicEncryptionKey_t>();
+        iar.publicKeys.encryptionKey = asn1::allocate<asn1::PublicEncryptionKey>();
         if (!security::v3::assign(*iar.publicKeys.encryptionKey, *params.at_encryption_key)) {
             return make_error_code(Error::InvalidRequest);
         }
@@ -89,18 +90,18 @@ expected<ByteBuffer> build_signed_authorization_request(security::SecurityModule
     asn1::assign(iar.hmacKey, create_byte_view(hmac_key->octets));
 
     // 3. SharedAtRequest
-    Vanetza_Security2_SharedAtRequest_t& sar = iar.sharedAtRequest;
+    asn1::SharedAtRequest& sar = iar.sharedAtRequest;
     const boost::optional<security::HashedId8> ea_id = params.ea_certificate->calculate_digest(crypto);
     if (!ea_id) {
         return make_error_code(Error::MissingDigest);
     }
     asn1::assign(sar.eaId, ea_id->octets);
     sar.certificateFormat = Vanetza_Security2_CertificateFormat_ts103097v131;
-    sar.requestedSubjectAttributes.appPermissions = asn1::allocate<Vanetza_Security2_SequenceOfPsidSsp_t>();
+    sar.requestedSubjectAttributes.appPermissions = asn1::allocate<asn1::SequenceOfPsidSsp>();
     security::v3::assign(*sar.requestedSubjectAttributes.appPermissions, params.permissions);
     if (params.validity_period) {
-        sar.requestedSubjectAttributes.validityPeriod = asn1::allocate<Vanetza_Security2_ValidityPeriod_t>();
-        Vanetza_Security2_ValidityPeriod_t& validity = *sar.requestedSubjectAttributes.validityPeriod;
+        sar.requestedSubjectAttributes.validityPeriod = asn1::allocate<asn1::ValidityPeriod>();
+        asn1::ValidityPeriod& validity = *sar.requestedSubjectAttributes.validityPeriod;
         validity.start = security::v3::convert_time32(params.validity_period->start);
         validity.duration.present = Vanetza_Security2_Duration_PR_hours;
         validity.duration.choice.hours = params.validity_period->duration.count();

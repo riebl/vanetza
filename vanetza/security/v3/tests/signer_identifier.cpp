@@ -21,7 +21,7 @@ protected:
     const v3::asn1::Certificate* add_certificate()
     {
         data.signer.present = Vanetza_Security2_SignerIdentifier_PR_certificate;
-        auto certificate = asn1::allocate<Vanetza_Security2_Certificate_t>();
+        auto certificate = asn1::allocate<v3::asn1::Certificate>();
         ASN_SEQUENCE_ADD(&data.signer.choice.certificate, certificate);
         return certificate;
     }

@@ -22,7 +22,7 @@ TEST(SignedDataV3, content_accessors)
     EXPECT_EQ(nullptr, v3::get_unsecured_data(*none));
 
     v3::SecuredMessage unsecured;
-    unsecured->content = asn1::allocate<Vanetza_Security2_Ieee1609Dot2Content_t>();
+    unsecured->content = asn1::allocate<v3::asn1::Ieee1609Dot2Content>();
     unsecured->content->present = Vanetza_Security2_Ieee1609Dot2Content_PR_unsecuredData;
     EXPECT_EQ(nullptr, v3::get_signed_data(*unsecured));
     EXPECT_EQ(&unsecured->content->choice.unsecuredData, v3::get_unsecured_data(*unsecured));

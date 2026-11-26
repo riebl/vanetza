@@ -11,9 +11,9 @@ namespace
 const HashedId8 hid8 { 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef };
 
 // ASN.1 HashedId8 referring to given octets without owning them
-Vanetza_Security2_HashedId8_t asn1_view(std::uint8_t* octets, std::size_t size)
+v3::asn1::HashedId8 asn1_view(std::uint8_t* octets, std::size_t size)
 {
-    Vanetza_Security2_HashedId8_t asn {};
+    v3::asn1::HashedId8 asn {};
     asn.buf = octets;
     asn.size = size;
     return asn;
@@ -25,7 +25,7 @@ TEST(HashedIdV3, asn1_equals_identical_octets)
 {
     std::array<std::uint8_t, 8> octets { 1, 2, 3, 4, 5, 6, 7, 8 };
     const HashedId8 id { octets };
-    const Vanetza_Security2_HashedId8_t asn = asn1_view(octets.data(), octets.size());
+    const v3::asn1::HashedId8 asn = asn1_view(octets.data(), octets.size());
     EXPECT_TRUE(asn == id);
     EXPECT_FALSE(asn != id);
 
@@ -45,7 +45,7 @@ TEST(HashedIdV3, asn1_of_other_length_differs)
 TEST(HashedIdV3, asn1_never_equals_missing_digest)
 {
     std::array<std::uint8_t, 8> octets { 1, 2, 3, 4, 5, 6, 7, 8 };
-    const Vanetza_Security2_HashedId8_t asn = asn1_view(octets.data(), octets.size());
+    const v3::asn1::HashedId8 asn = asn1_view(octets.data(), octets.size());
     const boost::optional<HashedId8> missing;
     EXPECT_FALSE(asn == missing);
     EXPECT_TRUE(asn != missing);

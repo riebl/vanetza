@@ -7,6 +7,7 @@
 #include <vanetza/asn1/byte_view.hpp>
 #include <vanetza/asn1/octet_string.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/security/aes.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/ecies.hpp>
@@ -50,7 +51,7 @@ inline security::Aes128Key recover_key(security::CryptoProvider& crypto,
         throw std::runtime_error("data is addressed to another certificate");
     }
 
-    const Vanetza_Security2_EciesP256EncryptedKey_t* encrypted_key = nullptr;
+    const asn1::EciesP256EncryptedKey* encrypted_key = nullptr;
     if (recipient.encKey.present == Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesNistP256) {
         encrypted_key = &recipient.encKey.choice.eciesNistP256;
     } else if (recipient.encKey.present == Vanetza_Security2_EncryptedDataEncryptionKey_PR_eciesBrainpoolP256r1) {

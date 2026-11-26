@@ -8,6 +8,7 @@
 #include "time.hpp"
 #include <vanetza/common/visitor.hpp>
 #include <vanetza/pki/asn1.hpp>
+#include <vanetza/pki/asn1_types.hpp>
 #include <vanetza/pki/certificate_storage.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
 #include <vanetza/pki/error.hpp>
@@ -216,7 +217,7 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
         {
         }
 
-        void add_root_ca(const Vanetza_Security2_RootCaEntry_t& rca) override
+        void add_root_ca(const asn1::RootCaEntry& rca) override
         {
             Certificate root_ca { rca.selfsignedRootCa };
             if (std::error_code error = certificates->store(root_ca)) {
@@ -239,8 +240,8 @@ void fetch_ectl(Context& context, const HashedId8* tlm_id, bool dry_run)
     CertificateTrustList tlm_message;
     if (!tlm_message.decode(response.body())) {
         throw DecodingFailure("decoding received TLM certificate list message failed");
-    } else if (const Vanetza_Security2_SignedData_t* sdata = security::v3::get_signed_data(tlm_message.raw())) {
-        const Vanetza_Security2_EtsiTs103097Certificate_t* ectl_certificate = nullptr;
+    } else if (const asn1::SignedData* sdata = security::v3::get_signed_data(tlm_message.raw())) {
+        const asn1::EtsiTs103097Certificate* ectl_certificate = nullptr;
         if (sdata->signer.present == Vanetza_Security2_SignerIdentifier_PR_digest) {
             if (sdata->signer.choice.digest != tlm_hid8) {
                 throw VerificationFailure("expected a different HashedId8 digest in response message");
