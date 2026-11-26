@@ -10,8 +10,9 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/certificate_revocation_list.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
-#include <array>
+#include <vanetza/security/v3/signature.hpp>
 #include <stdexcept>
 #include <vector>
 
@@ -69,13 +70,9 @@ inline CertificateRevocationList build_test_crl(const security::HashedId8& issue
     OCTET_STRING_fromBuf(&inner->content->choice.unsecuredData, reinterpret_cast<const char*>(tbs_bytes.data()),
         tbs_bytes.size());
 
-    signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-    signed_data->signature.choice.ecdsaNistP256Signature.rSig.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-    std::array<std::uint8_t, 32> zeros {};
-    OCTET_STRING_fromBuf(&signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only,
-        reinterpret_cast<const char*>(zeros.data()), zeros.size());
-    OCTET_STRING_fromBuf(&signed_data->signature.choice.ecdsaNistP256Signature.sSig,
-        reinterpret_cast<const char*>(zeros.data()), zeros.size());
+    if (!security::v3::assign(signed_data->signature, security::zero_signature())) {
+        throw std::runtime_error("assigning zero signature failed");
+    }
 
     ByteBuffer outer_bytes = outer.encode();
     CertificateRevocationList crl;

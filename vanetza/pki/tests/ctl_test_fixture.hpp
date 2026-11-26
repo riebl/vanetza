@@ -12,11 +12,12 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/pki/asn1.hpp>
 #include <vanetza/pki/certificate_trust_list.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
 #include <vanetza/security/v3/public_key.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <gtest/gtest.h>
-#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -138,14 +139,7 @@ public:
         OCTET_STRING_fromBuf(&inner_data->content->choice.unsecuredData,
             reinterpret_cast<const char*>(inner_bytes.data()), inner_bytes.size());
 
-        signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-        signed_data->signature.choice.ecdsaNistP256Signature.rSig.present =
-            Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-        std::array<std::uint8_t, 32> zeros {};
-        OCTET_STRING_fromBuf(&signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only,
-            reinterpret_cast<const char*>(zeros.data()), zeros.size());
-        OCTET_STRING_fromBuf(&signed_data->signature.choice.ecdsaNistP256Signature.sSig,
-            reinterpret_cast<const char*>(zeros.data()), zeros.size());
+        EXPECT_TRUE(security::v3::assign(signed_data->signature, security::zero_signature()));
 
         ByteBuffer outer_bytes = outer.encode();
         CertificateTrustList ctl;
@@ -268,14 +262,7 @@ public:
         OCTET_STRING_fromBuf(&inner_data->content->choice.unsecuredData,
             reinterpret_cast<const char*>(inner_bytes.data()), inner_bytes.size());
 
-        signed_data->signature.present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-        signed_data->signature.choice.ecdsaNistP256Signature.rSig.present =
-            Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-        std::array<std::uint8_t, 32> zeros {};
-        OCTET_STRING_fromBuf(&signed_data->signature.choice.ecdsaNistP256Signature.rSig.choice.x_only,
-            reinterpret_cast<const char*>(zeros.data()), zeros.size());
-        OCTET_STRING_fromBuf(&signed_data->signature.choice.ecdsaNistP256Signature.sSig,
-            reinterpret_cast<const char*>(zeros.data()), zeros.size());
+        EXPECT_TRUE(security::v3::assign(signed_data->signature, security::zero_signature()));
 
         ByteBuffer outer_bytes = outer.encode();
         CertificateTrustList ctl;

@@ -9,10 +9,12 @@
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
 #include <vanetza/security/pqc/hybrid_certificate_validator.hpp>
 #include <vanetza/security/security_module.hpp>
+#include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/ecc_point.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/issuer_memory_lookup.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/trust_store.hpp>
 #include <gtest/gtest.h>
 #include <array>
@@ -96,14 +98,7 @@ void set_unsupported_alternative_signature(Certificate& certificate)
 {
     pqc::clear_alternative_signature(certificate);
     auto* signature = vanetza::asn1::allocate<v3::asn1::Signature>();
-    signature->present = Vanetza_Security2_Signature_PR_ecdsaNistP256Signature;
-    auto& r = signature->choice.ecdsaNistP256Signature.rSig;
-    r.present = Vanetza_Security2_EccP256CurvePoint_PR_x_only;
-    const std::array<char, 32> zeroes {{}};
-    OCTET_STRING_fromBuf(&r.choice.x_only, zeroes.data(), zeroes.size());
-    OCTET_STRING_fromBuf(
-        &signature->choice.ecdsaNistP256Signature.sSig,
-        zeroes.data(), zeroes.size());
+    EXPECT_TRUE(v3::assign(*signature, zero_signature()));
     certificate->toBeSigned.altSignatureValue = signature;
 }
 

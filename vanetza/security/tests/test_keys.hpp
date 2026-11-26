@@ -6,6 +6,7 @@
 #include <vanetza/security/key_type.hpp>
 #include <vanetza/security/private_key.hpp>
 #include <vanetza/security/public_key.hpp>
+#include <vanetza/security/signature.hpp>
 #include <stdexcept>
 #include <string>
 
@@ -107,6 +108,12 @@ inline PublicKey compress(PublicKey key)
     key.compression = key.y.back() % 2 == 0 ? KeyCompression::Y0 : KeyCompression::Y1;
     key.y.clear();
     return key;
+}
+
+// ECDSA signature of zeros, e.g. for test data whose signature is not verified
+inline Signature zero_signature(KeyType type = KeyType::NistP256)
+{
+    return Signature { ByteBuffer(key_length(type), 0x00), ByteBuffer(key_length(type), 0x00), type };
 }
 
 } // namespace security
