@@ -20,6 +20,7 @@
 #include <vanetza/security/v3/sign_header_policy.hpp>
 #include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/signed_data.hpp>
+#include <vanetza/security/v3/verification_report.hpp>
 #include <boost/optional.hpp>
 #include <boost/variant/get.hpp>
 #include <algorithm>
@@ -113,25 +114,6 @@ const Certificate* find_trusted_issuer(const IssuerLookup& issuers, const asn1::
         confirm.certificate_validity = CertificateInvalidReason::Unknown_Signer;
     }
     return issuer;
-}
-
-// report of a message's signature verified by its signer's certificate
-VerificationReport signature_report(const expected<bool>& verified)
-{
-    if (verified.has_value()) {
-        return *verified ? VerificationReport::Success : VerificationReport::False_Signature;
-    }
-
-    const std::error_code& error = verified.error();
-    if (error == SignedDataError::MissingSignerKey || error == SecurityModuleError::InvalidPublicKey) {
-        // signer's ticket carries an unusable key
-        return VerificationReport::Invalid_Certificate;
-    } else if (error.category() == signed_data_category() || error == SecurityModuleError::UnsupportedKeyType) {
-        // malformed or unsupported message, e.g. an unknown hash algorithm or a signer without canonical form
-        return VerificationReport::Incompatible_Protocol;
-    } else {
-        return VerificationReport::Configuration_Problem;
-    }
 }
 
 // enqueues certificates requested by a CAM and discards requests answered by it (peer-to-peer distribution)
@@ -549,7 +531,8 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
     if (m_context_v3.m_cert_validator) {
         auto verdict = m_context_v3.m_cert_validator->valid_for_signing(CertificateView { certificate }, msg.its_aid());
         if (verdict != CertificateValidator::Verdict::Valid) {
-            confirm.report = VerificationReport::Invalid_Certificate;
+            confirm.report = certificate_report(verdict);
+            confirm.certificate_validity = certificate_validity(verdict);
             return confirm;
         }
     }

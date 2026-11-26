@@ -38,7 +38,11 @@ namespace
 class RejectingCertificateValidator : public v3::CertificateValidator
 {
 public:
-    Verdict valid_for_signing(const v3::CertificateView&, ItsAid) override { return Verdict::Untrusted; }
+    explicit RejectingCertificateValidator(Verdict verdict = Verdict::Untrusted) : m_verdict(verdict) {}
+    Verdict valid_for_signing(const v3::CertificateView&, ItsAid) override { return m_verdict; }
+
+private:
+    Verdict m_verdict;
 };
 
 void set_signature(v3::Certificate& certificate, const Signature& signature)
@@ -221,6 +225,14 @@ TEST_F(CryptoProviderVerifyServiceTest, signer_certificate_rejected_by_validator
     RejectingCertificateValidator validator;
     service->use_certificate_validator(&validator);
     EXPECT_EQ(VerificationReport::Invalid_Certificate, service->verify(sign_message(ticket, ticket_key)).report);
+}
+
+// TS 102 723-8 reports revoked certificates by their own code, see also v3::certificate_report
+TEST_F(CryptoProviderVerifyServiceTest, revoked_signer_certificate_is_reported)
+{
+    RejectingCertificateValidator validator(v3::CertificateValidator::Verdict::Revoked);
+    service->use_certificate_validator(&validator);
+    EXPECT_EQ(VerificationReport::Revoked_Certificate, service->verify(sign_message(ticket, ticket_key)).report);
 }
 
 TEST_F(CryptoProviderVerifyServiceTest, unsupported_hash_algorithm_is_incompatible)
