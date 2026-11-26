@@ -131,6 +131,17 @@ TEST_F(SignedDataSignatureV3, unknown_hash_algorithm_is_unsupported)
     EXPECT_EQ(v3::SignedDataError::UnsupportedHashAlgorithm, verified.error());
 }
 
+TEST_F(SignedDataSignatureV3, hash_algorithm_of_other_curve_is_unsupported)
+{
+    const KeyReference key = module->create_signing_key(KeyType::NistP256).value();
+    const v3::Certificate ticket = v3::make_authorization_ticket(module->public_key(key).value(), now);
+    v3::SecuredMessage message = sign_message(ticket, key);
+    message.set_hash_id(HashAlgorithm::SHA384);
+    const expected<bool> verified = v3::verify_signature(*crypto, *v3::get_signed_data(*message), ticket);
+    ASSERT_FALSE(verified.has_value());
+    EXPECT_EQ(v3::SignedDataError::UnsupportedHashAlgorithm, verified.error());
+}
+
 TEST_F(SignedDataSignatureV3, missing_signature_is_unsupported)
 {
     const KeyReference key = module->create_signing_key(KeyType::NistP256).value();

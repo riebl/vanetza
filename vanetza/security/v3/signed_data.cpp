@@ -110,8 +110,9 @@ expected<bool> verify_signature(CryptoProvider& crypto, const asn1::SignedData& 
     if (!signature) {
         return make_error_code(SignedDataError::UnsupportedSignature);
     }
+    // IEEE 1609.2 clause 5.3.1.2.2: the hash algorithm is bound to the curve of the signer's key
     const HashAlgorithm algorithm = hash_algorithm(data);
-    if (algorithm == HashAlgorithm::Unspecified) {
+    if (algorithm == HashAlgorithm::Unspecified || algorithm != specified_hash_algorithm(public_key->type)) {
         return make_error_code(SignedDataError::UnsupportedHashAlgorithm);
     }
 

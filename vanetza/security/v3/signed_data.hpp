@@ -82,7 +82,7 @@ boost::optional<SomeHash> calculate_message_hash(
 enum class SignedDataError
 {
     MalformedData = 1, // signed data lacks its to-be-signed data or cannot be decoded or encoded
-    UnsupportedHashAlgorithm, // hashId names no supported hash algorithm
+    UnsupportedHashAlgorithm, // hashId names no hash algorithm supported for the signer's key
     UnsupportedSignature, // signature is no ECDSA signature of a supported curve
     NonCanonicalSigner, // signer certificate has no canonical encoding
     MissingSignerKey, // signer certificate carries no usable verification key
