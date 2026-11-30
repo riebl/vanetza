@@ -79,7 +79,7 @@ auto DefaultCertificateValidator::valid_for_signing(const CertificateView& signi
         return Verdict::Misconfiguration;
     } else if (!signing_cert.valid_for_application(its_aid)) {
         return Verdict::InsufficientPermission;
-    } else if (m_runtime && !signing_cert.valid_at_timepoint(m_runtime->now())) {
+    } else if (!m_disable_time_checks && !signing_cert.valid_at_timepoint(m_runtime->now())) {
         return Verdict::Expired;
     } else if (!is_chain_anchored(signing_cert)) {
         return Verdict::Untrusted;

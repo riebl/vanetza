@@ -399,6 +399,17 @@ TEST_F(DefaultCertificateValidatorTest, crl_expiry_reported_before_revocation)
               cert_validator.valid_for_signing(cert, vanetza::aid::CA));
 }
 
+TEST_F(DefaultCertificateValidatorTest, time_checks_can_be_disabled)
+{
+    Certificate cert = authorization_ticket();
+    cert_validator.disable_location_checks(true);
+    runtime.trigger(Clock::at("2099-01-01 00:00"));
+    EXPECT_EQ(CertificateValidator::Verdict::Expired, cert_validator.valid_for_signing(cert, vanetza::aid::CA));
+
+    cert_validator.disable_time_checks(true);
+    EXPECT_EQ(CertificateValidator::Verdict::Valid, cert_validator.valid_for_signing(cert, vanetza::aid::CA));
+}
+
 TEST_F(DefaultCertificateValidatorTest, identified_region_country_and_regions_fallback)
 {
     Certificate cert = authorization_ticket();
