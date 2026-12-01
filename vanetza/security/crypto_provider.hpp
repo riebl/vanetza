@@ -3,7 +3,7 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/expected.hpp>
-#include <vanetza/common/factory.hpp>
+#include <vanetza/di/registry.hpp>
 #include <vanetza/security/aes.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/hmac.hpp>
@@ -89,23 +89,23 @@ expected<bool> verify_hash(CryptoProvider& crypto, const SomeHash& hash, const S
     const PublicKey& key);
 
 /**
- * \brief get factory containing builtin crypto provider implementations
+ * \brief get registry containing builtin crypto provider implementations
  *
  * Included set of providers depends on CMake build configuration, it may be empty.
- * \return factory
+ * \return registry
  */
-const Factory<CryptoProvider>& builtin_crypto_providers();
+const di::Registry<CryptoProvider>& builtin_crypto_providers();
 
 /**
  * \brief create a crypto provider instance
  *
  * Name "default" selects the provider preferred by this build.
  * \param name identifying name of provider implementation
- * \param factory build provider registered by name from this factory
+ * \param registry build provider registered by name from this registry
  * \return provider instance or nullptr if unavailable
  */
 std::unique_ptr<CryptoProvider> create_crypto_provider(
-    const std::string& name = "default", const Factory<CryptoProvider>& factory = builtin_crypto_providers());
+    const std::string& name = "default", const di::Registry<CryptoProvider>& registry = builtin_crypto_providers());
 
 } // namespace security
 } // namespace vanetza

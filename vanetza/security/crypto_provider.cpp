@@ -35,24 +35,24 @@ struct HashVerifier : boost::static_visitor<expected<bool>>
     const PublicKey& key;
 };
 
-Factory<CryptoProvider> build_builtin_crypto_providers()
+di::Registry<CryptoProvider> build_builtin_crypto_providers()
 {
-    Factory<CryptoProvider> factory;
+    di::Registry<CryptoProvider> registry;
     // Crypto++ is the least preferred provider
 #if defined VANETZA_WITH_CRYPTOPP
-    factory.add("Crypto++", []() { return std::unique_ptr<CryptoProvider> { new CryptoppCryptoProvider() }; });
-    factory.configure_default("Crypto++");
+    registry.add("Crypto++", []() { return std::unique_ptr<CryptoProvider> { new CryptoppCryptoProvider() }; });
+    registry.configure_default("Crypto++");
 #endif
 #if defined VANETZA_WITH_PSA
-    factory.add("PSA", []() { return std::unique_ptr<CryptoProvider> { new PsaCryptoProvider() }; });
-    factory.configure_default("PSA");
+    registry.add("PSA", []() { return std::unique_ptr<CryptoProvider> { new PsaCryptoProvider() }; });
+    registry.configure_default("PSA");
 #endif
     // OpenSSL is preferred over PSA if both are available
 #if defined VANETZA_WITH_OPENSSL
-    factory.add("OpenSSL", []() { return std::unique_ptr<CryptoProvider> { new OpenSslCryptoProvider() }; });
-    factory.configure_default("OpenSSL");
+    registry.add("OpenSSL", []() { return std::unique_ptr<CryptoProvider> { new OpenSslCryptoProvider() }; });
+    registry.configure_default("OpenSSL");
 #endif
-    return factory;
+    return registry;
 }
 
 } // namespace
@@ -80,18 +80,19 @@ expected<bool> verify_hash(CryptoProvider& crypto, const SomeHash& hash, const S
     return boost::apply_visitor(HashVerifier(crypto, signature, key), hash);
 }
 
-const Factory<CryptoProvider>& builtin_crypto_providers()
+const di::Registry<CryptoProvider>& builtin_crypto_providers()
 {
-    static const Factory<CryptoProvider> factory = build_builtin_crypto_providers();
-    return factory;
+    static const di::Registry<CryptoProvider> registry = build_builtin_crypto_providers();
+    return registry;
 }
 
-std::unique_ptr<CryptoProvider> create_crypto_provider(const std::string& name, const Factory<CryptoProvider>& factory)
+std::unique_ptr<CryptoProvider> create_crypto_provider(
+    const std::string& name, const di::Registry<CryptoProvider>& registry)
 {
     if (name == "default") {
-        return factory.create();
+        return registry.create();
     } else {
-        return factory.create(name);
+        return registry.create(name);
     }
 }
 

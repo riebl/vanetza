@@ -1,4 +1,4 @@
-#include <vanetza/common/factory.hpp>
+#include <vanetza/di/registry.hpp>
 #include <vanetza/security/backend.hpp>
 #include <cassert>
 #include <stdexcept>
@@ -6,7 +6,7 @@
 namespace
 {
 
-static vanetza::Factory<vanetza::security::Backend> backend_factory;
+static vanetza::di::Registry<vanetza::security::Backend> backend_registry;
 
 template<typename T>
 class BackendRegistrar
@@ -15,7 +15,7 @@ public:
     explicit BackendRegistrar(const std::string& name)
     {
         auto f = []() { return std::unique_ptr<vanetza::security::Backend> { new T() }; };
-        bool success = backend_factory.add(name, f) && backend_factory.configure_default(name);
+        bool success = backend_registry.add(name, f) && backend_registry.configure_default(name);
         assert(success);
     }
 };
@@ -47,17 +47,17 @@ namespace vanetza
 namespace security
 {
 
-const Factory<Backend>& builtin_backends()
+const di::Registry<Backend>& builtin_backends()
 {
-    return backend_factory;
+    return backend_registry;
 }
 
-std::unique_ptr<Backend> create_backend(const std::string& name, const Factory<Backend>& factory)
+std::unique_ptr<Backend> create_backend(const std::string& name, const di::Registry<Backend>& registry)
 {
     if (name == "default") {
-        return factory.create();
+        return registry.create();
     } else {
-        return factory.create(name);
+        return registry.create(name);
     }
 }
 

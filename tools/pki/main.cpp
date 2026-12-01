@@ -29,11 +29,11 @@ using namespace vanetza::pki;
 namespace
 {
 
-// names of a factory's implementations including "default" for the build's preferred one
-template<typename Factory>
-std::vector<std::string> implementation_names(const Factory& factory)
+// names of a registry's implementations including "default" for the build's preferred one
+template<typename Registry>
+std::vector<std::string> implementation_names(const Registry& registry)
 {
-    std::vector<std::string> names = factory.names();
+    std::vector<std::string> names = registry.names();
     names.push_back("default");
     return names;
 }

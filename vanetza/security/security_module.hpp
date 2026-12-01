@@ -3,8 +3,8 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/expected.hpp>
-#include <vanetza/common/factory.hpp>
 #include <vanetza/common/provider.hpp>
+#include <vanetza/di/registry.hpp>
 #include <vanetza/security/aes.hpp>
 #include <vanetza/security/encrypted_symmetric_key.hpp>
 #include <vanetza/security/hmac.hpp>
@@ -125,15 +125,15 @@ struct SecurityModuleDependencies
     Provider<CredentialStorage> credential_storage;
 };
 
-using SecurityModuleFactory = Factory<SecurityModule, const SecurityModuleDependencies&>;
+using SecurityModuleRegistry = di::Registry<SecurityModule, const SecurityModuleDependencies&>;
 
 /**
- * \brief get factory containing builtin security module implementations
+ * \brief get registry containing builtin security module implementations
  *
  * Included set of modules depends on CMake build configuration, it may be empty.
- * \return factory
+ * \return registry
  */
-const SecurityModuleFactory& builtin_security_modules();
+const SecurityModuleRegistry& builtin_security_modules();
 
 /**
  * \brief create a security module instance
@@ -141,12 +141,12 @@ const SecurityModuleFactory& builtin_security_modules();
  * Name "default" selects the module preferred by this build.
  * \param name identifying name of module implementation
  * \param dependencies provided to the module, none by default, e.g. no credential storage
- * \param factory build module registered by name from this factory
+ * \param registry build module registered by name from this registry
  * \return module instance or nullptr if unavailable
  */
 std::unique_ptr<SecurityModule> create_security_module(const std::string& name = "default",
     const SecurityModuleDependencies& dependencies = {},
-    const SecurityModuleFactory& factory = builtin_security_modules());
+    const SecurityModuleRegistry& registry = builtin_security_modules());
 
 } // namespace security
 } // namespace vanetza

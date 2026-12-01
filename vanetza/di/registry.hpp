@@ -1,5 +1,5 @@
-#ifndef FACTORY_HPP_QLKNHPWZ
-#define FACTORY_HPP_QLKNHPWZ
+#ifndef REGISTRY_HPP_QLKNHPWZ
+#define REGISTRY_HPP_QLKNHPWZ
 
 #include <boost/optional/optional.hpp>
 #include <functional>
@@ -11,12 +11,14 @@
 
 namespace vanetza
 {
+namespace di
+{
 
 /**
- * Factory for a group of classes implementing T
+ * Registry of named factories for a group of classes implementing T
  */
 template<typename T, typename... Args>
-class Factory
+class Registry
 {
 public:
     using Result = std::unique_ptr<T>;
@@ -51,7 +53,7 @@ public:
     }
 
     /**
-     * Add an implementation to factory
+     * Add an implementation to registry
      * \param name of implementation
      * \param f function creating a new instance of this implementation
      * \return true if added successfully, i.e. no previous addition with same name
@@ -95,7 +97,8 @@ private:
     boost::optional<std::string> m_default;
 };
 
+} // namespace di
 } // namespace vanetza
 
-#endif /* FACTORY_HPP_QLKNHPWZ */
+#endif /* REGISTRY_HPP_QLKNHPWZ */
 

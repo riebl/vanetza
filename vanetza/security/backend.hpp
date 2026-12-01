@@ -2,7 +2,7 @@
 #define BACKEND_HPP_ZMRDTY2O
 
 #include <vanetza/common/byte_buffer.hpp>
-#include <vanetza/common/factory.hpp>
+#include <vanetza/di/registry.hpp>
 #include <vanetza/security/ecdsa256.hpp>
 #include <vanetza/security/hash_algorithm.hpp>
 #include <vanetza/security/private_key.hpp>
@@ -89,14 +89,14 @@ public:
 };
 
 /**
- * \brief get factory containing builtin backend implementations
+ * \brief get registry containing builtin backend implementations
  *
  * Included set of backends depends on CMake build configuration.
  * At least the "Null" backend is always included.
  * \deprecated use builtin_crypto_providers() and builtin_security_modules()
- * \return factory
+ * \return registry
  */
-const Factory<Backend>& builtin_backends();
+const di::Registry<Backend>& builtin_backends();
 
 /**
  * \brief create a backend instance
@@ -106,10 +106,10 @@ const Factory<Backend>& builtin_backends();
  * \deprecated use create_crypto_provider() and create_security_module()
  *
  * \param name identifying name of backend implementation
- * \param factory build backend registered by name from this factory
+ * \param registry build backend registered by name from this registry
  * \return backend instance (if available) or nullptr
  */
-std::unique_ptr<Backend> create_backend(const std::string& name, const Factory<Backend>& = builtin_backends());
+std::unique_ptr<Backend> create_backend(const std::string& name, const di::Registry<Backend>& = builtin_backends());
 
 /**
  * \brief create a backend instance
