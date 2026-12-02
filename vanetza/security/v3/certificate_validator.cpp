@@ -183,7 +183,7 @@ bool DefaultCertificateValidator::is_chain_anchored(const CertificateView& signi
         if (cert->issuer_is_self()) {
             // Reached a self-signed cert: anchored iff it's in the trust store.
             const auto cert_digest = cert->calculate_digest(m_crypto);
-            return cert_digest && !m_trust_store->lookup(*cert_digest).empty();
+            return cert_digest && m_trust_store->contains(*cert_digest);
         }
         const auto issuer_digest = cert->issuer_digest();
         if (!issuer_digest) {

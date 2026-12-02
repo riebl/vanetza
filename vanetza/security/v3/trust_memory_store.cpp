@@ -22,19 +22,19 @@ std::error_code TrustMemoryStore::insert(const Certificate& certificate)
     if (!id) {
         return CertificateStoreError::UncomputableDigest;
     }
-    m_certificates.insert(std::make_pair(*id, certificate));
+    m_certificates[*id] = std::make_shared<const Certificate>(certificate);
     return {};
 }
 
-std::list<Certificate> TrustMemoryStore::lookup(HashedId8 id) const
+std::shared_ptr<const CertificateView> TrustMemoryStore::lookup(const HashedId8& digest) const
 {
-    using iterator = std::multimap<HashedId8, Certificate>::const_iterator;
-    std::pair<iterator, iterator> range = m_certificates.equal_range(id);
-    std::list<Certificate> matches;
-    for (auto item = range.first; item != range.second; ++item) {
-        matches.push_back(item->second);
-    }
-    return matches;
+    auto it = m_certificates.find(digest);
+    return it == m_certificates.end() ? nullptr : it->second;
+}
+
+bool TrustMemoryStore::contains(const HashedId8& digest) const
+{
+    return m_certificates.count(digest) > 0;
 }
 
 } // namespace v3

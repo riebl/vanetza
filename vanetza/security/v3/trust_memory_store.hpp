@@ -1,6 +1,7 @@
 #pragma once
 #include <vanetza/security/v3/trust_store.hpp>
-#include <map>
+#include <memory>
+#include <unordered_map>
 
 namespace vanetza
 {
@@ -17,12 +18,13 @@ class TrustMemoryStore : public TrustStore
 public:
     explicit TrustMemoryStore(CryptoProvider& crypto);
 
-    std::list<Certificate> lookup(HashedId8 id) const override;
+    std::shared_ptr<const CertificateView> lookup(const HashedId8& digest) const override;
+    bool contains(const HashedId8& digest) const override;
     std::error_code insert(const Certificate& trusted_certificate) override;
 
 private:
     CryptoProvider& m_crypto;
-    std::multimap<HashedId8, Certificate> m_certificates;
+    std::unordered_map<HashedId8, std::shared_ptr<const Certificate>> m_certificates;
 };
 
 } // namespace v3

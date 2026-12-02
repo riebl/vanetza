@@ -37,7 +37,16 @@ TEST_F(TrustMemoryStoreTest, looks_up_inserted_root)
     ASSERT_SUCCESS(store.insert(root));
     const auto digest = root.calculate_digest(*crypto);
     ASSERT_TRUE(digest);
-    EXPECT_EQ(1, store.lookup(*digest).size());
+    EXPECT_TRUE(store.contains(*digest));
+    EXPECT_NE(nullptr, store.lookup(*digest));
+}
+
+TEST_F(TrustMemoryStoreTest, misses_unknown_root)
+{
+    const auto digest = credentials.root_certificate()->calculate_digest(*crypto);
+    ASSERT_TRUE(digest);
+    EXPECT_FALSE(store.contains(*digest));
+    EXPECT_EQ(nullptr, store.lookup(*digest));
 }
 
 TEST_F(TrustMemoryStoreTest, rejects_authority)

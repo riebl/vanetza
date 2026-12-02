@@ -1,7 +1,7 @@
 #pragma once
 #include <vanetza/security/hashed_id.hpp>
 #include <vanetza/security/v3/certificate.hpp>
-#include <list>
+#include <memory>
 #include <system_error>
 
 namespace vanetza
@@ -20,10 +20,13 @@ public:
     virtual ~TrustStore() = default;
 
     /**
-     * \param id hash identifier of the certificate
-     * \return all stored certificates matching the passed identifier
+     * \param digest Root CA's HashedId8
+     * \return trusted Root CA certificate, or nullptr if unknown
      */
-    virtual std::list<Certificate> lookup(HashedId8 id) const = 0;
+    virtual std::shared_ptr<const CertificateView> lookup(const HashedId8& digest) const = 0;
+
+    // true if the certificate with this digest is a trust anchor
+    virtual bool contains(const HashedId8& digest) const { return lookup(digest) != nullptr; }
 
     /**
      * Insert a Root CA certificate, i.e. consider it as trustworthy
