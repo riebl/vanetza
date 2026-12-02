@@ -2,8 +2,8 @@
 #include <vanetza/security/pqc/fndsa512.hpp>
 #include <vanetza/security/pqc/hybrid_certificate_validator.hpp>
 #include <vanetza/security/v3/certificate.hpp>
-#include <vanetza/security/v3/issuer_memory_lookup.hpp>
-#include <vanetza/security/v3/trust_store.hpp>
+#include <vanetza/security/v3/issuer_memory_store.hpp>
+#include <vanetza/security/v3/trust_memory_store.hpp>
 #include <boost/program_options.hpp>
 #include <stdexcept>
 
@@ -41,19 +41,20 @@ public:
 
     void add_chain_certificate(const vanetza::security::v3::Certificate& certificate) override
     {
-        if (!m_issuer_lookup.insert(certificate)) {
+        if (m_issuer_lookup.insert(certificate)) {
             throw std::invalid_argument(
                 "V3 certificate chain contains a certificate that cannot act as an issuer");
         }
-        if (certificate.issuer_is_self()) {
-            m_trust_store.insert(certificate);
+        if (certificate.issuer_is_self() && m_trust_store.insert(certificate)) {
+            throw std::invalid_argument(
+                "V3 certificate chain contains a root certificate that cannot act as trust anchor");
         }
     }
 
 private:
     std::unique_ptr<vanetza::security::pqc::Backend> m_pqc_backend;
-    vanetza::security::v3::IssuerMemoryLookup m_issuer_lookup;
-    vanetza::security::v3::TrustStore m_trust_store;
+    vanetza::security::v3::IssuerMemoryStore m_issuer_lookup;
+    vanetza::security::v3::TrustMemoryStore m_trust_store;
     vanetza::security::pqc::HybridCertificateValidator m_validator;
 };
 

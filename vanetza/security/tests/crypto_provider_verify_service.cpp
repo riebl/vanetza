@@ -4,6 +4,7 @@
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/manual_runtime.hpp>
 #include <vanetza/common/stored_position_provider.hpp>
+#include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/crypto_provider_verify_service.hpp>
 #include <vanetza/security/scoped_key_pair.hpp>
@@ -20,7 +21,7 @@
 #include <vanetza/security/v3/certificate_cache.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
 #include <vanetza/security/v3/hash.hpp>
-#include <vanetza/security/v3/issuer_memory_lookup.hpp>
+#include <vanetza/security/v3/issuer_memory_store.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>
 #include <vanetza/security/v3/signature.hpp>
@@ -81,7 +82,7 @@ protected:
         }
         aa_key = create_key(KeyType::NistP256);
         aa = v3::make_test_authorization_authority(public_key(aa_key), start);
-        ASSERT_TRUE(issuers.insert(aa));
+        ASSERT_SUCCESS(issuers.insert(aa));
         ticket_key = create_key(KeyType::NistP256);
         ticket = v3::make_test_authorization_ticket(public_key(ticket_key), start);
         issue(ticket, aa, aa_key);
@@ -168,7 +169,7 @@ protected:
     const Clock::time_point start = Clock::at("2024-08-12 11:30");
     ManualRuntime runtime { start };
     StoredPositionProvider positioning;
-    v3::IssuerMemoryLookup issuers { crypto ? *crypto : NullCryptoProvider::instance() };
+    v3::IssuerMemoryStore issuers { crypto ? *crypto : NullCryptoProvider::instance() };
     KeyReference aa_key;
     v3::Certificate aa;
     KeyReference ticket_key;
@@ -246,14 +247,14 @@ TEST_F(CryptoProviderVerifyServiceTest, ticket_of_sha384_issuer_is_verified)
 {
     const KeyReference key = create_key(KeyType::BrainpoolP384r1);
     const v3::Certificate authority = v3::make_test_authorization_authority(public_key(key), start);
-    ASSERT_TRUE(issuers.insert(authority));
+    ASSERT_SUCCESS(issuers.insert(authority));
     issue(ticket, authority, key);
     EXPECT_EQ(VerificationReport::Success, service->verify(sign_message(ticket, ticket_key)).report);
 }
 
 TEST_F(CryptoProviderVerifyServiceTest, ticket_of_unknown_issuer_is_rejected)
 {
-    v3::IssuerMemoryLookup no_issuers { *crypto };
+    v3::IssuerMemoryStore no_issuers { *crypto };
     CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
     verifier.use_issuer_lookup(&no_issuers);
     const VerifyConfirm confirm = verifier.verify(sign_message(ticket, ticket_key));
@@ -307,7 +308,7 @@ TEST_F(CryptoProviderVerifyServiceTest, cached_ticket_of_untrusted_issuer_is_rej
     ASSERT_EQ(VerificationReport::Success, service->verify(message).report);
 
     // issuer is not trusted anymore, e.g. revoked meanwhile
-    v3::IssuerMemoryLookup no_issuers { *crypto };
+    v3::IssuerMemoryStore no_issuers { *crypto };
     CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
     verifier.use_issuer_lookup(&no_issuers);
     verifier.use_certificate_cache(&cache);
@@ -338,7 +339,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unusable_signer_key_is_invalid_certifica
 TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_configuration_problem)
 {
     const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
-    ASSERT_TRUE(issuers.insert(unusable));
+    ASSERT_SUCCESS(issuers.insert(unusable));
     issue(ticket, unusable, aa_key);
     EXPECT_EQ(VerificationReport::Configuration_Problem, service->verify(sign_message(ticket, ticket_key)).report);
 }
@@ -346,7 +347,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_configuration_pro
 TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_unusable_signer_key)
 {
     const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
-    ASSERT_TRUE(issuers.insert(unusable));
+    ASSERT_SUCCESS(issuers.insert(unusable));
     issue(ticket, unusable, aa_key);
     const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
     ASSERT_FALSE(confirm.certificate_validity);
@@ -362,7 +363,7 @@ TEST_F(CryptoProviderVerifyServiceTest, issuer_without_verification_key_is_confi
     indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue;
     indicator.choice.reconstructionValue.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
     vanetza::asn1::assign(indicator.choice.reconstructionValue.choice.compressed_y_0, ByteBuffer(32, 0x02));
-    ASSERT_TRUE(issuers.insert(implicit));
+    ASSERT_SUCCESS(issuers.insert(implicit));
     vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
     ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
     vanetza::asn1::assign(ticket->issuer.choice.sha256AndDigest, implicit.calculate_digest(*crypto).value().octets);

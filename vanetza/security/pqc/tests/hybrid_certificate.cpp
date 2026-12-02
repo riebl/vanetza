@@ -13,9 +13,9 @@
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/ecc_point.hpp>
 #include <vanetza/security/v3/hash.hpp>
-#include <vanetza/security/v3/issuer_memory_lookup.hpp>
+#include <vanetza/security/v3/issuer_memory_store.hpp>
 #include <vanetza/security/v3/signature.hpp>
-#include <vanetza/security/v3/trust_store.hpp>
+#include <vanetza/security/v3/trust_memory_store.hpp>
 #include <gtest/gtest.h>
 #include <array>
 #include <memory>
@@ -170,11 +170,9 @@ struct Chain
 v3::CertificateValidator::Verdict validate(
     Chain& chain, pqc::HybridCertificateValidator::VerificationPolicy policy)
 {
-    TrustStore trust_store { *chain.crypto };
-    trust_store.insert(chain.root);
-
-    IssuerMemoryLookup issuer_lookup { *chain.crypto };
-    if (!issuer_lookup.insert(chain.root) || !issuer_lookup.insert(chain.aa)) {
+    TrustMemoryStore trust_store { *chain.crypto };
+    IssuerMemoryStore issuer_lookup { *chain.crypto };
+    if (trust_store.insert(chain.root) || issuer_lookup.insert(chain.root) || issuer_lookup.insert(chain.aa)) {
         throw std::runtime_error("cannot populate issuer lookup");
     }
 

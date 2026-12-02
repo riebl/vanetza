@@ -6,8 +6,8 @@
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
 #include <vanetza/security/pqc/hybrid_certificate_validator.hpp>
 #include <vanetza/security/security_module.hpp>
-#include <vanetza/security/v3/issuer_memory_lookup.hpp>
-#include <vanetza/security/v3/trust_store.hpp>
+#include <vanetza/security/v3/issuer_memory_store.hpp>
+#include <vanetza/security/v3/trust_memory_store.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <boost/program_options.hpp>
 #include <iostream>
@@ -390,10 +390,12 @@ int verify_chain(const std::vector<std::string>& arguments)
     auto pqc_backend = pqc::create_fndsa512_backend();
 
     const auto ecc_crypto = create_crypto_provider_or_throw();
-    TrustStore trust_store { *ecc_crypto };
-    trust_store.insert(root);
-    IssuerMemoryLookup issuer_lookup { *ecc_crypto };
-    if (!issuer_lookup.insert(root) || !issuer_lookup.insert(aa)) {
+    TrustMemoryStore trust_store { *ecc_crypto };
+    if (trust_store.insert(root)) {
+        throw std::runtime_error("Root cannot be used as trust anchor");
+    }
+    IssuerMemoryStore issuer_lookup { *ecc_crypto };
+    if (issuer_lookup.insert(root) || issuer_lookup.insert(aa)) {
         throw std::runtime_error("Root or AA cannot be used as an issuer certificate");
     }
 

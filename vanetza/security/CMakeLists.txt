@@ -68,6 +68,7 @@ add_vanetza_component(security
     v3/boost_geometry.cpp
     v3/certificate.cpp
     v3/certificate_cache.cpp
+    v3/certificate_store_error.cpp
     v3/certificate_validator.cpp
     v3/distance.cpp
     v3/ecc_point.cpp
@@ -76,7 +77,7 @@ add_vanetza_component(security
     v3/hash.cpp
     v3/hashed_id.cpp
     v3/identity_manager.cpp
-    v3/issuer_memory_lookup.cpp
+    v3/issuer_memory_store.cpp
     v3/location_checker.cpp
     v3/memory_authorization_ticket_pool.cpp
     v3/public_key.cpp
@@ -94,7 +95,7 @@ add_vanetza_component(security
     v3/static_credential_provider.cpp
     v3/persistence.cpp
     v3/revocation_lookup.cpp
-    v3/trust_store.cpp
+    v3/trust_memory_store.cpp
     v3/validity_restriction.cpp
     v3/verification_report.cpp
 )

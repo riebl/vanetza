@@ -8,11 +8,11 @@
 #include <vanetza/security/tests/null_crypto_provider.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
-#include <vanetza/security/v3/issuer_memory_lookup.hpp>
+#include <vanetza/security/v3/issuer_memory_store.hpp>
 #include <vanetza/security/v3/location_checker.hpp>
 #include <vanetza/security/v3/naive_credential_provider.hpp>
 #include <vanetza/security/v3/revocation_lookup.hpp>
-#include <vanetza/security/v3/trust_store.hpp>
+#include <vanetza/security/v3/trust_memory_store.hpp>
 #include <gtest/gtest.h>
 #include <vanetza/asn1/support/OCTET_STRING.h>
 #include <vanetza/common/tests/error_code.hpp>
@@ -57,8 +57,8 @@ public:
         ASSERT_TRUE(credentials->root_certificate() && credentials->aa_certificate());
         ASSERT_TRUE(credentials->signing_credential(aid::CA)) << "ticket permits CA";
 
-        trust_store.insert(root_certificate());
-        issuer_lookup.insert(aa_certificate());
+        ASSERT_SUCCESS(trust_store.insert(root_certificate()));
+        ASSERT_SUCCESS(issuer_lookup.insert(aa_certificate()));
     }
 
     const Certificate& root_certificate() const { return *credentials->root_certificate(); }
@@ -73,8 +73,8 @@ protected:
     std::unique_ptr<CryptoProvider> crypto;
     std::unique_ptr<SecurityModule> security;
     std::unique_ptr<NaiveCredentialProvider> credentials;
-    TrustStore trust_store;
-    IssuerMemoryLookup issuer_lookup;
+    TrustMemoryStore trust_store;
+    IssuerMemoryStore issuer_lookup;
     DefaultCertificateValidator cert_validator;
 };
 
@@ -348,7 +348,7 @@ TEST_F(DefaultCertificateValidatorTest, crl_aa_revoked_by_root)
     Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
     // Make root reachable so the chain walk can step AT -> AA -> root.
-    ASSERT_TRUE(issuer_lookup.insert(root_certificate()));
+    ASSERT_SUCCESS(issuer_lookup.insert(root_certificate()));
 
     RevocationMemoryLookup revocation_lookup;
     cert_validator.use_revocation_lookup(&revocation_lookup);
@@ -447,7 +447,7 @@ TEST_F(DefaultCertificateValidatorTest, anchored_chain_is_valid)
 {
     Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
-    ASSERT_TRUE(issuer_lookup.insert(root_certificate()));
+    ASSERT_SUCCESS(issuer_lookup.insert(root_certificate()));
     cert_validator.use_trust_store(&trust_store);
 
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
@@ -458,9 +458,9 @@ TEST_F(DefaultCertificateValidatorTest, untrusted_when_root_not_in_trust_store)
 {
     Certificate cert = authorization_ticket();
     cert_validator.disable_location_checks(true);
-    ASSERT_TRUE(issuer_lookup.insert(root_certificate()));
+    ASSERT_SUCCESS(issuer_lookup.insert(root_certificate()));
 
-    TrustStore empty_trust_store { *crypto };
+    TrustMemoryStore empty_trust_store { *crypto };
     cert_validator.use_trust_store(&empty_trust_store);
 
     EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
@@ -532,8 +532,8 @@ TEST_F(DefaultCertificateValidatorTest, consistency_accepts_permission_issued_by
     auto aa_digest = aa.calculate_digest(*crypto);
     ASSERT_TRUE(aa_digest);
 
-    IssuerMemoryLookup local_issuer_lookup { *crypto };
-    ASSERT_TRUE(local_issuer_lookup.insert(aa));
+    IssuerMemoryStore local_issuer_lookup { *crypto };
+    ASSERT_SUCCESS(local_issuer_lookup.insert(aa));
     cert_validator.use_issuer_lookup(&local_issuer_lookup);
     cert_validator.disable_location_checks(true);
 
@@ -584,8 +584,8 @@ TEST_F(DefaultCertificateValidatorTest, consistency_rejects_subject_region_outsi
     auto aa_digest = aa.calculate_digest(*crypto);
     ASSERT_TRUE(aa_digest);
 
-    IssuerMemoryLookup local_issuer_lookup { *crypto };
-    ASSERT_TRUE(local_issuer_lookup.insert(aa));
+    IssuerMemoryStore local_issuer_lookup { *crypto };
+    ASSERT_SUCCESS(local_issuer_lookup.insert(aa));
     cert_validator.use_issuer_lookup(&local_issuer_lookup);
     cert_validator.disable_location_checks(true);
 
