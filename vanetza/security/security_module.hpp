@@ -3,7 +3,7 @@
 #include <vanetza/common/byte_buffer.hpp>
 #include <vanetza/common/byte_view.hpp>
 #include <vanetza/common/expected.hpp>
-#include <vanetza/common/provider.hpp>
+#include <vanetza/di/factory.hpp>
 #include <vanetza/di/registry.hpp>
 #include <vanetza/security/aes.hpp>
 #include <vanetza/security/encrypted_symmetric_key.hpp>
@@ -122,7 +122,7 @@ private:
  */
 struct SecurityModuleDependencies
 {
-    Provider<CredentialStorage> credential_storage;
+    di::Factory<CredentialStorage> credential_storage;
 };
 
 using SecurityModuleRegistry = di::Registry<SecurityModule, const SecurityModuleDependencies&>;

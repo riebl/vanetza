@@ -1,6 +1,7 @@
 #pragma once
 
 #include <gtest/gtest.h>
+#include <vanetza/common/expected.hpp>
 #include <system_error>
 
 namespace vanetza
@@ -13,6 +14,13 @@ inline ::testing::AssertionResult succeeded(std::error_code error)
         return ::testing::AssertionSuccess();
     }
     return ::testing::AssertionFailure() << error.category().name() << ": " << error.message();
+}
+
+// success if a value is present, otherwise failure naming the error
+template<typename T>
+::testing::AssertionResult succeeded(const expected<T>& result)
+{
+    return result ? ::testing::AssertionSuccess() : succeeded(result.error());
 }
 
 } // namespace vanetza
