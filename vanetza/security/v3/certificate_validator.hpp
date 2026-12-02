@@ -1,6 +1,7 @@
 #pragma once
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/v3/location_checker.hpp>
+#include <memory>
 
 namespace vanetza
 {
@@ -74,11 +75,14 @@ public:
     void disable_region_consistency_checks(bool flag);
 
 private:
-    const Certificate* find_issuer_certificate(const CertificateView& certificate) const;
+    std::shared_ptr<const CertificateView> find_issuer_certificate(const CertificateView& certificate) const;
     bool chain_is_consistent(const CertificateView& signing_cert, ItsAid its_aid) const;
+    bool chain_is_consistent(const CertificateView& subject, ItsAid its_aid, int depth) const;
     bool chain_is_revoked(const CertificateView& signing_cert) const;
+    bool chain_is_revoked(const CertificateView& cert, int depth) const;
     bool check_consistency(const CertificateView& subject, const CertificateView& issuer, ItsAid its_aid) const;
     bool is_chain_anchored(const CertificateView& signing_cert) const;
+    bool is_chain_anchored(const CertificateView& cert, int depth) const;
 
     CryptoProvider& m_crypto;
     const Runtime* m_runtime = nullptr;

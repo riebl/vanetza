@@ -40,6 +40,26 @@ TEST_F(IssuerMemoryStoreTest, finds_inserted_authority)
     EXPECT_NE(nullptr, store.find_issuer(*digest));
 }
 
+TEST_F(IssuerMemoryStoreTest, misses_unknown_authority)
+{
+    const auto digest = credentials.aa_certificate()->calculate_digest(*crypto);
+    ASSERT_TRUE(digest);
+    EXPECT_EQ(nullptr, store.find_issuer(*digest));
+}
+
+TEST_F(IssuerMemoryStoreTest, found_authority_outlives_replacement)
+{
+    const v3::Certificate& aa = *credentials.aa_certificate();
+    ASSERT_SUCCESS(store.insert(aa));
+    const auto digest = aa.calculate_digest(*crypto);
+    ASSERT_TRUE(digest);
+    std::shared_ptr<const v3::CertificateView> found = store.find_issuer(*digest);
+    ASSERT_NE(nullptr, found);
+    ASSERT_SUCCESS(store.insert(aa));
+    EXPECT_NE(found, store.find_issuer(*digest));
+    EXPECT_TRUE(digest == found->calculate_digest(*crypto));
+}
+
 TEST_F(IssuerMemoryStoreTest, rejects_ticket)
 {
     const v3::Certificate& ticket = credentials.signing_credential(aid::CA)->certificate;

@@ -1,5 +1,6 @@
 #pragma once
 #include <vanetza/security/hashed_id.hpp>
+#include <memory>
 
 namespace vanetza
 {
@@ -8,7 +9,7 @@ namespace security
 namespace v3
 {
 
-class Certificate;
+class CertificateView;
 
 /**
  * Resolves a signing certificate's issuer by digest, typically backed by
@@ -21,9 +22,9 @@ public:
 
     /**
      * \param digest issuer's HashedId8
-     * \return pointer to the issuer certificate, or nullptr if unknown.
+     * \return issuer certificate, or nullptr if unknown
      */
-    virtual const Certificate* find_issuer(const HashedId8& digest) const = 0;
+    virtual std::shared_ptr<const CertificateView> find_issuer(const HashedId8& digest) const = 0;
 };
 
 } // namespace v3

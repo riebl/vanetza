@@ -66,7 +66,7 @@ public:
     void disable_region_consistency_checks(bool);
 
 private:
-    bool chain_is_authentic(const v3::CertificateView&) const;
+    bool chain_is_authentic(const v3::CertificateView& subject, int depth) const;
     bool alternative_signature_is_accepted(
         const v3::CertificateView& subject, const v3::CertificateView* issuer) const;
 

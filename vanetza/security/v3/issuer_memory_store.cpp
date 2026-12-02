@@ -22,14 +22,14 @@ std::error_code IssuerMemoryStore::insert(const Certificate& certificate)
     if (!digest) {
         return CertificateStoreError::UncomputableDigest;
     }
-    m_certificates[*digest] = certificate;
+    m_certificates[*digest] = std::make_shared<const Certificate>(certificate);
     return {};
 }
 
-const Certificate* IssuerMemoryStore::find_issuer(const HashedId8& digest) const
+std::shared_ptr<const CertificateView> IssuerMemoryStore::find_issuer(const HashedId8& digest) const
 {
     auto it = m_certificates.find(digest);
-    return it == m_certificates.end() ? nullptr : &it->second;
+    return it == m_certificates.end() ? nullptr : it->second;
 }
 
 } // namespace v3

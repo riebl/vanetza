@@ -67,7 +67,7 @@ namespace
 
 // checks issuer's signature of a ticket (IEEE 1609.2 clause 5.3.1), false if confirm reports its rejection
 bool check_issuer_signature(
-    CryptoProvider& crypto, const asn1::Certificate& ticket, const Certificate& issuer, VerifyConfirm& confirm)
+    CryptoProvider& crypto, const asn1::Certificate& ticket, const CertificateView& issuer, VerifyConfirm& confirm)
 {
     const expected<bool> verified = verify_certificate_signature(crypto, CertificateView { &ticket }, &issuer);
     if (verified.has_value() && *verified) {
@@ -95,12 +95,12 @@ bool check_issuer_signature(
 }
 
 // finds a ticket's issuer among the trusted ones, nullptr if confirm reports the ticket's rejection
-const Certificate* find_trusted_issuer(const IssuerLookup& issuers, const asn1::Certificate& ticket,
-    VerifyConfirm& confirm)
+std::shared_ptr<const CertificateView> find_trusted_issuer(const IssuerLookup& issuers,
+    const asn1::Certificate& ticket, VerifyConfirm& confirm)
 {
     const CertificateView view { &ticket };
     const boost::optional<HashedId8> issuer_id = view.issuer_digest();
-    const Certificate* issuer = issuer_id ? issuers.find_issuer(*issuer_id) : nullptr;
+    std::shared_ptr<const CertificateView> issuer = issuer_id ? issuers.find_issuer(*issuer_id) : nullptr;
     if (view.issuer_is_self()) {
         // tickets are issued by an AA, they are never self-signed
         confirm.report = VerificationReport::Invalid_Certificate;
@@ -553,7 +553,8 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
     }
 
     if (m_context_v3.m_issuer_lookup) {
-        const Certificate* issuer = find_trusted_issuer(*m_context_v3.m_issuer_lookup, *certificate, confirm);
+        std::shared_ptr<const CertificateView> issuer =
+            find_trusted_issuer(*m_context_v3.m_issuer_lookup, *certificate, confirm);
         if (!issuer) {
             return confirm;
         }

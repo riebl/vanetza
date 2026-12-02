@@ -20,6 +20,9 @@ namespace v3
 namespace
 {
 
+// C-ITS chains are AT -> AA -> RCA (depth 3). The bound is defense against IssuerLookup cycles.
+constexpr int max_chain_depth = 8;
+
 bool check_time_consistency(const CertificateView& subject, const CertificateView& issuer)
 {
     const auto subject_time = subject.get_start_and_end_validity();
@@ -158,7 +161,8 @@ void DefaultCertificateValidator::disable_region_consistency_checks(bool flag)
     m_disable_region_consistency_checks = flag;
 }
 
-const Certificate* DefaultCertificateValidator::find_issuer_certificate(const CertificateView& at_cert) const
+std::shared_ptr<const CertificateView> DefaultCertificateValidator::find_issuer_certificate(
+    const CertificateView& at_cert) const
 {
     if (m_issuer_lookup) {
         auto maybe_issuer_digest = at_cert.issuer_digest();
@@ -177,25 +181,24 @@ bool DefaultCertificateValidator::is_chain_anchored(const CertificateView& signi
         return true;
     }
 
-    constexpr int max_chain_depth = 8;
-    const CertificateView* cert = &signing_cert;
-    for (int depth = 0; depth < max_chain_depth; ++depth) {
-        if (cert->issuer_is_self()) {
-            // Reached a self-signed cert: anchored iff it's in the trust store.
-            const auto cert_digest = cert->calculate_digest(m_crypto);
-            return cert_digest && m_trust_store->contains(*cert_digest);
-        }
-        const auto issuer_digest = cert->issuer_digest();
-        if (!issuer_digest) {
-            return false;
-        }
-        const Certificate* issuer = m_issuer_lookup->find_issuer(*issuer_digest);
-        if (!issuer) {
-            return false;
-        }
-        cert = issuer;
+    return is_chain_anchored(signing_cert, 0);
+}
+
+bool DefaultCertificateValidator::is_chain_anchored(const CertificateView& cert, int depth) const
+{
+    if (depth >= max_chain_depth) {
+        return false;
+    } else if (cert.issuer_is_self()) {
+        // Reached a self-signed cert: anchored iff it's in the trust store.
+        const auto cert_digest = cert.calculate_digest(m_crypto);
+        return cert_digest && m_trust_store->contains(*cert_digest);
     }
-    return false;
+    const auto issuer_digest = cert.issuer_digest();
+    if (!issuer_digest) {
+        return false;
+    }
+    const std::shared_ptr<const CertificateView> issuer = m_issuer_lookup->find_issuer(*issuer_digest);
+    return issuer && is_chain_anchored(*issuer, depth + 1);
 }
 
 bool DefaultCertificateValidator::chain_is_consistent(const CertificateView& signing_cert, ItsAid its_aid) const
@@ -208,20 +211,19 @@ bool DefaultCertificateValidator::chain_is_consistent(const CertificateView& sig
         return true;
     }
 
-    constexpr int max_chain_depth = 8;
-    const CertificateView* subject = &signing_cert;
-    for (int depth = 0; depth < max_chain_depth && !subject->issuer_is_self(); ++depth) {
-        const Certificate* issuer = find_issuer_certificate(*subject);
-        if (!issuer) {
-            return true;
-        }
-        if (!check_consistency(*subject, *issuer, its_aid)) {
-            return false;
-        }
-        subject = issuer;
-    }
+    return chain_is_consistent(signing_cert, its_aid, 0);
+}
 
-    return true;
+bool DefaultCertificateValidator::chain_is_consistent(const CertificateView& subject, ItsAid its_aid, int depth) const
+{
+    if (depth >= max_chain_depth || subject.issuer_is_self()) {
+        return true;
+    }
+    const std::shared_ptr<const CertificateView> issuer = find_issuer_certificate(subject);
+    if (!issuer) {
+        return true;
+    }
+    return check_consistency(subject, *issuer, its_aid) && chain_is_consistent(*issuer, its_aid, depth + 1);
 }
 
 bool DefaultCertificateValidator::chain_is_revoked(const CertificateView& signing_cert) const
@@ -230,26 +232,24 @@ bool DefaultCertificateValidator::chain_is_revoked(const CertificateView& signin
         return false;
     }
 
-    // C-ITS chains are AT -> AA -> RCA (depth 3). The bound is defense against IssuerLookup cycles.
+    return chain_is_revoked(signing_cert, 0);
+}
+
+bool DefaultCertificateValidator::chain_is_revoked(const CertificateView& cert, int depth) const
+{
     // The walk stops at the self-signed root: RCA revocation is the ECTL's job, not a CRL's.
-    constexpr int max_chain_depth = 8;
-    const CertificateView* cert = &signing_cert;
-    for (int depth = 0; depth < max_chain_depth; ++depth) {
-        const auto cert_digest = cert->calculate_digest(m_crypto);
-        const auto issuer_digest = cert->issuer_digest();
-        if (!cert_digest || !issuer_digest) {
-            break;
-        }
-        if (m_revocation_lookup->is_revoked(*issuer_digest, *cert_digest)) {
-            return true;
-        }
-        const Certificate* issuer = m_issuer_lookup->find_issuer(*issuer_digest);
-        if (!issuer || issuer->issuer_is_self()) {
-            break;
-        }
-        cert = issuer;
+    if (depth >= max_chain_depth) {
+        return false;
     }
-    return false;
+    const auto cert_digest = cert.calculate_digest(m_crypto);
+    const auto issuer_digest = cert.issuer_digest();
+    if (!cert_digest || !issuer_digest) {
+        return false;
+    } else if (m_revocation_lookup->is_revoked(*issuer_digest, *cert_digest)) {
+        return true;
+    }
+    const std::shared_ptr<const CertificateView> issuer = m_issuer_lookup->find_issuer(*issuer_digest);
+    return issuer && !issuer->issuer_is_self() && chain_is_revoked(*issuer, depth + 1);
 }
 
 bool DefaultCertificateValidator::check_consistency(

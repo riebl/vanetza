@@ -28,7 +28,7 @@ auto HybridCertificateValidator::valid_for_signing(
             (m_verification_policy != VerificationPolicy::ClassicalOnly && !m_pqc_backend)) {
         return Verdict::Misconfiguration;
     }
-    return chain_is_authentic(certificate) ? Verdict::Valid : Verdict::Untrusted;
+    return chain_is_authentic(certificate, 0) ? Verdict::Valid : Verdict::Untrusted;
 }
 
 void HybridCertificateValidator::use_runtime(const Runtime* runtime)
@@ -112,43 +112,35 @@ bool HybridCertificateValidator::alternative_signature_is_accepted(
         subject, issuer, m_crypto, *m_pqc_backend);
 }
 
-bool HybridCertificateValidator::chain_is_authentic(
-    const v3::CertificateView& signing_certificate) const
+bool HybridCertificateValidator::chain_is_authentic(const v3::CertificateView& subject, int depth) const
 {
     constexpr int maximum_chain_depth = 8;
-    const v3::CertificateView* subject = &signing_certificate;
-
-    for (int depth = 0; depth < maximum_chain_depth; ++depth) {
-        if (subject->issuer_is_self()) {
-            const auto root_digest = subject->calculate_digest(m_crypto);
-            if (!root_digest || !m_trust_store->contains(*root_digest)) {
-                return false;
-            }
-            return verify_primary_certificate(*subject, nullptr, m_crypto) &&
-                alternative_signature_is_accepted(*subject, nullptr);
-        }
-
-        const auto expected_issuer_digest = subject->issuer_digest();
-        if (!expected_issuer_digest) {
+    if (depth >= maximum_chain_depth) {
+        return false;
+    } else if (subject.issuer_is_self()) {
+        const auto root_digest = subject.calculate_digest(m_crypto);
+        if (!root_digest || !m_trust_store->contains(*root_digest)) {
             return false;
         }
-        const v3::Certificate* issuer = m_issuer_lookup->find_issuer(*expected_issuer_digest);
-        if (!issuer) {
-            return false;
-        }
-        const auto actual_issuer_digest = issuer->calculate_digest(m_crypto);
-        if (!actual_issuer_digest || *actual_issuer_digest != *expected_issuer_digest) {
-            return false;
-        }
-
-        if (!verify_primary_certificate(*subject, issuer, m_crypto) ||
-                !alternative_signature_is_accepted(*subject, issuer)) {
-            return false;
-        }
-        subject = issuer;
+        return verify_primary_certificate(subject, nullptr, m_crypto) &&
+            alternative_signature_is_accepted(subject, nullptr);
     }
 
-    return false;
+    const auto expected_issuer_digest = subject.issuer_digest();
+    if (!expected_issuer_digest) {
+        return false;
+    }
+    const std::shared_ptr<const v3::CertificateView> issuer = m_issuer_lookup->find_issuer(*expected_issuer_digest);
+    if (!issuer) {
+        return false;
+    }
+    const auto actual_issuer_digest = issuer->calculate_digest(m_crypto);
+    if (!actual_issuer_digest || *actual_issuer_digest != *expected_issuer_digest) {
+        return false;
+    }
+
+    return verify_primary_certificate(subject, issuer.get(), m_crypto) &&
+        alternative_signature_is_accepted(subject, issuer.get()) && chain_is_authentic(*issuer, depth + 1);
 }
 
 } // namespace pqc
