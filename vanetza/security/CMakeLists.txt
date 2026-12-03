@@ -70,6 +70,7 @@ add_vanetza_component(security
     v3/certificate_cache.cpp
     v3/certificate_store_error.cpp
     v3/certificate_validator.cpp
+    v3/chain_validator.cpp
     v3/distance.cpp
     v3/ecc_point.cpp
     v3/encrypted_data.cpp

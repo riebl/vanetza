@@ -31,6 +31,16 @@ TEST(VerificationReportV3, certificate_verdicts)
             CertificateInvalidReason::Off_Region },
         { "InsufficientPermission", Verdict::InsufficientPermission, VerificationReport::Invalid_Certificate,
             CertificateInvalidReason::Insufficient_ITS_AID },
+        { "InvalidSignature", Verdict::InvalidSignature, VerificationReport::Invalid_Certificate,
+            CertificateInvalidReason::Invalid_Signature },
+        { "MissingSignature", Verdict::MissingSignature, VerificationReport::Invalid_Certificate,
+            CertificateInvalidReason::Missing_Signature },
+        { "UnsupportedSignature", Verdict::UnsupportedSignature, VerificationReport::Invalid_Certificate,
+            CertificateInvalidReason::Invalid_Signer },
+        { "NonCanonicalCertificate", Verdict::NonCanonicalCertificate, VerificationReport::Incompatible_Protocol,
+            boost::none },
+        { "UnusableIssuerKey", Verdict::UnusableIssuerKey, VerificationReport::Configuration_Problem,
+            CertificateInvalidReason::Unusable_Signer_Key },
         { "Unknown", Verdict::Unknown, VerificationReport::Invalid_Certificate, boost::none },
     };
     for (const Expectation& expectation : expectations) {

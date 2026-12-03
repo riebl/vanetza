@@ -4,8 +4,12 @@
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(PublicEncryptionKey.h)
 #include <vanetza/common/its_aid.hpp>
+#include <vanetza/security/crypto_provider.hpp>
+#include <vanetza/security/security_module.hpp>
 #include <vanetza/security/v3/basic_elements.hpp>
+#include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/public_key.hpp>
+#include <vanetza/security/v3/signature.hpp>
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -89,6 +93,46 @@ Certificate make_test_authorization_authority(const PublicKey& key, Clock::time_
     permissions->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_all;
     authority.add_cert_issue_permission(permissions);
     return authority;
+}
+
+Certificate issue_test_certificate(CryptoProvider& crypto, SecurityModule& module, Certificate subject,
+    const Certificate& issuer, const KeyReference& issuer_key)
+{
+    const HashAlgorithm algo = specified_hash_algorithm(issuer.get_verification_key_type());
+    const boost::optional<HashedId8> issuer_id = issuer.calculate_digest(crypto);
+    if (!issuer_id) {
+        throw std::runtime_error("digest of issuer certificate is not computable");
+    }
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &subject->issuer);
+    switch (algo) {
+        case HashAlgorithm::SHA256:
+            subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
+            vanetza::asn1::assign(subject->issuer.choice.sha256AndDigest, issuer_id->octets);
+            break;
+        case HashAlgorithm::SHA384:
+            subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha384AndDigest;
+            vanetza::asn1::assign(subject->issuer.choice.sha384AndDigest, issuer_id->octets);
+            break;
+        default:
+            throw std::runtime_error("issuer key has no hash algorithm");
+    }
+
+    const ByteBuffer tbs =
+        vanetza::asn1::encode_oer(asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &subject->toBeSigned);
+    const boost::optional<SomeHash> digest = calculate_message_hash(crypto, algo, tbs, &issuer);
+    if (!digest) {
+        throw std::runtime_error("hash of certificate is not computable");
+    }
+    const expected<Signature> signature = module.sign(octets(*digest), issuer_key);
+    if (!signature) {
+        throw std::runtime_error("certificate cannot be signed: " + signature.error().message());
+    }
+    vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, subject->signature);
+    subject->signature = vanetza::asn1::allocate<asn1::Signature>();
+    if (!assign(*subject->signature, *signature)) {
+        throw std::runtime_error("signature of certificate is not assignable");
+    }
+    return subject;
 }
 
 } // namespace v3

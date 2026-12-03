@@ -40,6 +40,11 @@ public:
         OutsideRegion,
         InsufficientPermission,
         Misconfiguration,
+        InvalidSignature, // issuer's signature of a certificate is invalid
+        MissingSignature, // certificate carries no signature
+        UnsupportedSignature, // certificate's signature is of an unsupported kind
+        NonCanonicalCertificate, // certificate or its issuer has no canonical encoding
+        UnusableIssuerKey, // issuer's verification key cannot be used
     };
 
     /**

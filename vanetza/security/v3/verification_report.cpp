@@ -18,7 +18,10 @@ VerificationReport certificate_report(CertificateValidator::Verdict verdict)
         case Verdict::InconsistentChain:
             return VerificationReport::Inconsistent_Chain;
         case Verdict::Misconfiguration:
+        case Verdict::UnusableIssuerKey:
             return VerificationReport::Configuration_Problem;
+        case Verdict::NonCanonicalCertificate:
+            return VerificationReport::Incompatible_Protocol;
         default:
             return VerificationReport::Invalid_Certificate;
     }
@@ -38,6 +41,14 @@ CertificateValidity certificate_validity(CertificateValidator::Verdict verdict)
             return CertificateInvalidReason::Off_Region;
         case Verdict::InsufficientPermission:
             return CertificateInvalidReason::Insufficient_ITS_AID;
+        case Verdict::InvalidSignature:
+            return CertificateInvalidReason::Invalid_Signature;
+        case Verdict::MissingSignature:
+            return CertificateInvalidReason::Missing_Signature;
+        case Verdict::UnsupportedSignature:
+            return CertificateInvalidReason::Invalid_Signer;
+        case Verdict::UnusableIssuerKey:
+            return CertificateInvalidReason::Unusable_Signer_Key;
         default:
             return CertificateValidity::valid();
     }

@@ -1,6 +1,7 @@
 include(UseGTest)
 configure_gtest_directory(LINK_LIBRARIES geodesy security security_test
     COMPILE_DEFINITIONS ASSET_DIR="${SECURITY_TEST_ASSET_DIR}")
+add_gtest(ChainValidatorV3 chain_validator.cpp)
 add_gtest(Distance distance.cpp)
 add_gtest(DefaultCertificateValidatorV3 default_certificate_validator_v3.cpp)
 add_gtest(EncryptedDataV3 encrypted_data.cpp)

@@ -46,13 +46,6 @@ private:
     Verdict m_verdict;
 };
 
-void set_signature(v3::Certificate& certificate, const Signature& signature)
-{
-    vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, certificate->signature);
-    certificate->signature = vanetza::asn1::allocate<v3::asn1::Signature>();
-    ASSERT_TRUE(v3::assign(*certificate->signature, signature));
-}
-
 v2::Certificate v2_certificate(v2::SubjectType type)
 {
     v2::Certificate certificate;
@@ -85,7 +78,7 @@ protected:
         ASSERT_SUCCESS(issuers.insert(aa));
         ticket_key = create_key(KeyType::NistP256);
         ticket = v3::make_test_authorization_ticket(public_key(ticket_key), start);
-        issue(ticket, aa, aa_key);
+        ticket = v3::issue_test_certificate(*crypto, *module, ticket, aa, aa_key);
         service = std::make_unique<CryptoProviderVerifyService>(runtime, *crypto, positioning);
         service->use_issuer_lookup(&issuers);
         // v2 verification requires cache, validator and policy, tests set up the optional v3 ones as needed
@@ -110,33 +103,6 @@ protected:
         expected<PublicKey> public_key = module->public_key(key);
         EXPECT_TRUE(public_key.has_value());
         return public_key.has_value() ? *public_key : PublicKey {};
-    }
-
-    // issuer signs subject's certificate: H(H(tbs) || H(issuer certificate)) (IEEE 1609.2 clause 5.3.1.2.2)
-    void issue(v3::Certificate& subject, const v3::Certificate& issuer, const KeyReference& issuer_key)
-    {
-        const HashAlgorithm algo = v3::specified_hash_algorithm(issuer.get_verification_key_type());
-        const HashedId8 issuer_id = issuer.calculate_digest(*crypto).value();
-        vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &subject->issuer);
-        switch (algo) {
-            case HashAlgorithm::SHA256:
-                subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
-                vanetza::asn1::assign(subject->issuer.choice.sha256AndDigest, issuer_id.octets);
-                break;
-            case HashAlgorithm::SHA384:
-                subject->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha384AndDigest;
-                vanetza::asn1::assign(subject->issuer.choice.sha384AndDigest, issuer_id.octets);
-                break;
-            default:
-                FAIL() << "issuer key has no hash algorithm";
-        }
-        const ByteBuffer tbs = vanetza::asn1::encode_oer(
-            asn_DEF_Vanetza_Security2_ToBeSignedCertificate, &subject->toBeSigned);
-        const boost::optional<SomeHash> digest = v3::calculate_message_hash(*crypto, algo, tbs, &issuer);
-        ASSERT_TRUE(digest.has_value());
-        const expected<Signature> signature = module->sign(octets(*digest), issuer_key);
-        ASSERT_TRUE(signature.has_value());
-        set_signature(subject, *signature);
     }
 
     // message signed with key, a DENM by default, its signer identifier is the signer's certificate
@@ -248,7 +214,7 @@ TEST_F(CryptoProviderVerifyServiceTest, ticket_of_sha384_issuer_is_verified)
     const KeyReference key = create_key(KeyType::BrainpoolP384r1);
     const v3::Certificate authority = v3::make_test_authorization_authority(public_key(key), start);
     ASSERT_SUCCESS(issuers.insert(authority));
-    issue(ticket, authority, key);
+    ticket = v3::issue_test_certificate(*crypto, *module, ticket, authority, key);
     EXPECT_EQ(VerificationReport::Success, service->verify(sign_message(ticket, ticket_key)).report);
 }
 
@@ -340,7 +306,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_configuration_pro
 {
     const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
     ASSERT_SUCCESS(issuers.insert(unusable));
-    issue(ticket, unusable, aa_key);
+    ticket = v3::issue_test_certificate(*crypto, *module, ticket, unusable, aa_key);
     EXPECT_EQ(VerificationReport::Configuration_Problem, service->verify(sign_message(ticket, ticket_key)).report);
 }
 
@@ -348,7 +314,7 @@ TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_unusable_signer_k
 {
     const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
     ASSERT_SUCCESS(issuers.insert(unusable));
-    issue(ticket, unusable, aa_key);
+    ticket = v3::issue_test_certificate(*crypto, *module, ticket, unusable, aa_key);
     const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
     ASSERT_FALSE(confirm.certificate_validity);
     EXPECT_EQ(CertificateInvalidReason::Unusable_Signer_Key, confirm.certificate_validity.reason());

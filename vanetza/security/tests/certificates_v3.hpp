@@ -1,5 +1,6 @@
 #pragma once
 #include <vanetza/common/clock.hpp>
+#include <vanetza/security/key_reference.hpp>
 #include <vanetza/security/public_key.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <chrono>
@@ -8,6 +9,10 @@ namespace vanetza
 {
 namespace security
 {
+// forward declarations
+class CryptoProvider;
+class SecurityModule;
+
 namespace v3
 {
 
@@ -37,6 +42,14 @@ Certificate make_test_authorization_ticket(const PublicKey& key, Clock::time_poi
  * Its issuer is fictitious like the one of make_test_authorization_ticket.
  */
 Certificate make_test_authorization_authority(const PublicKey& key, Clock::time_point start);
+
+/**
+ * Issue a test certificate, i.e. refer to its issuer by digest and sign it by the issuer's key
+ * (IEEE 1609.2 clause 5.3.1.2.2)
+ * \throw std::runtime_error if the certificate cannot be signed
+ */
+Certificate issue_test_certificate(CryptoProvider& crypto, SecurityModule& module, Certificate subject,
+    const Certificate& issuer, const KeyReference& issuer_key);
 
 } // namespace v3
 } // namespace security
