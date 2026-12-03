@@ -86,6 +86,7 @@ add_vanetza_component(security
     v3/psid_ssp.cpp
     v3/secured_data.cpp
     v3/secured_message.cpp
+    v3/security_context.cpp
     v3/sign_service.cpp
     v3/naive_certificate_provider.cpp
     v3/naive_credential_provider.cpp

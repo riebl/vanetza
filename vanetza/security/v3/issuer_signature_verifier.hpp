@@ -47,6 +47,15 @@ private:
     CryptoProvider& m_crypto;
 };
 
+/**
+ * Accepts any issuer signature, e.g. of the own chain whose signatures have been verified when provisioned
+ */
+class NullSignatureVerifier : public IssuerSignatureVerifier
+{
+public:
+    Verdict verify(const CertificateView&, const CertificateView&) const override { return Verdict::Valid; }
+};
+
 } // namespace v3
 } // namespace security
 } // namespace vanetza
