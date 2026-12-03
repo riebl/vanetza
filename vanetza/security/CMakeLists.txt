@@ -79,6 +79,7 @@ add_vanetza_component(security
     v3/hashed_id.cpp
     v3/identity_manager.cpp
     v3/issuer_memory_store.cpp
+    v3/issuer_signature_verifier.cpp
     v3/location_checker.cpp
     v3/memory_authorization_ticket_pool.cpp
     v3/public_key.cpp
@@ -118,7 +119,7 @@ if(VANETZA_WITH_PQC)
     set_property(TARGET security APPEND PROPERTY SOURCES
         pqc/fndsa512_oqs.cpp
         pqc/hybrid_certificate.cpp
-        pqc/hybrid_certificate_validator.cpp)
+        pqc/hybrid_signature_verifier.cpp)
     target_link_libraries(security PRIVATE OQS::oqs)
 endif()
 

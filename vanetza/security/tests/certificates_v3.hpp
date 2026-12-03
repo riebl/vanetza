@@ -44,6 +44,14 @@ Certificate make_test_authorization_ticket(const PublicKey& key, Clock::time_poi
 Certificate make_test_authorization_authority(const PublicKey& key, Clock::time_point start);
 
 /**
+ * Restrict a certificate's validity region to a circle
+ * \param latitude center's latitude in degrees
+ * \param longitude center's longitude in degrees
+ * \param radius circle's radius in meters
+ */
+void restrict_region(Certificate& certificate, double latitude, double longitude, double radius);
+
+/**
  * Issue a test certificate, i.e. refer to its issuer by digest and sign it by the issuer's key
  * (IEEE 1609.2 clause 5.3.1.2.2)
  * \throw std::runtime_error if the certificate cannot be signed

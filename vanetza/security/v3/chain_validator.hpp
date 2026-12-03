@@ -1,6 +1,7 @@
 #pragma once
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
+#include <vanetza/security/v3/issuer_signature_verifier.hpp>
 #include <memory>
 
 namespace vanetza
@@ -56,8 +57,8 @@ public:
 class DefaultChainValidator : public ChainValidator
 {
 public:
-    DefaultChainValidator(CryptoProvider&, const TrustStore& trust_anchors, const IssuerLookup& issuers,
-        const RevocationLookup& revocations);
+    DefaultChainValidator(CryptoProvider&, const IssuerSignatureVerifier& signature_verifier,
+        const TrustStore& trust_anchors, const IssuerLookup& issuers, const RevocationLookup& revocations);
 
     // chains of certificates in this cache are assumed to be authenticated, their signatures are not verified again
     void use_certificate_cache(const CertificateCache* cache);
@@ -67,12 +68,19 @@ public:
 
     Result validate_chain(const CertificateView& certificate, ItsAid its_aid) const override;
 
-private:
-    Result validate_chain(const CertificateView& subject, ItsAid its_aid, bool authenticated, int depth) const;
-    bool is_consistent(const CertificateView& subject, const CertificateView& issuer,
+protected:
+    /**
+     * Check consistency of a certificate with its issuer (IEEE 1609.2 clause 5.1.2.4)
+     * \param issuer_region certificate defining the issuer's validity region, nullptr if valid worldwide
+     */
+    virtual bool is_consistent(const CertificateView& subject, const CertificateView& issuer,
         const CertificateView* issuer_region, ItsAid its_aid) const;
 
+private:
+    Result validate_chain(const CertificateView& subject, ItsAid its_aid, bool authenticated, int depth) const;
+
     CryptoProvider& m_crypto;
+    const IssuerSignatureVerifier& m_signature_verifier;
     const TrustStore& m_trust_anchors;
     const IssuerLookup& m_issuers;
     const RevocationLookup& m_revocations;

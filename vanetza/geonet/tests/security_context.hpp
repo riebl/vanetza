@@ -15,6 +15,7 @@
 #include <vanetza/security/v2/trust_store.hpp>
 #include <vanetza/security/v3/certificate_cache.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
+#include <vanetza/security/v3/chain_validator.hpp>
 #include <vanetza/security/v3/location_checker.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>
 #include <memory>
@@ -37,7 +38,7 @@ public:
         sign_header_policy(rt, *crypto, position_provider),
         cert_cache_v3(*crypto),
         sign_header_policy_v3(rt, *crypto, position_provider, cert_cache_v3),
-        certificate_validator_v3(*crypto),
+        certificate_validator_v3(chain_validator_v3),
         security(build_sign_service(), build_verify_service(rt))
     {
         const std::error_code error = credentials.issue_certificates(rt.now());
@@ -127,6 +128,7 @@ private:
 
     security::v3::CertificateCache cert_cache_v3;
     security::v3::DefaultSignHeaderPolicy sign_header_policy_v3;
+    security::v3::NullChainValidator chain_validator_v3;
     security::v3::DefaultCertificateValidator certificate_validator_v3;
     
     security::DelegatingSecurityEntity security;

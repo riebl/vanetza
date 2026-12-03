@@ -4,7 +4,6 @@
 #include <vanetza/security/v3/chain_validator.hpp>
 #include <vanetza/security/v3/issuer_lookup.hpp>
 #include <vanetza/security/v3/revocation_lookup.hpp>
-#include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/trust_store.hpp>
 #include <cstdint>
 
@@ -17,8 +16,6 @@ namespace v3
 
 namespace
 {
-
-using Verdict = CertificateValidator::Verdict;
 
 // C-ITS chains are AT -> AA -> RCA (depth 3). The bound is defense against IssuerLookup cycles.
 constexpr int max_chain_depth = 8;
@@ -70,27 +67,12 @@ bool check_region_consistency(const CertificateView& subject, const CertificateV
     return !subject.has_region_restriction() || !issuer_region || subject.region_is_within(*issuer_region);
 }
 
-Verdict check_issuer_signature(CryptoProvider& crypto, const CertificateView& subject, const CertificateView& issuer)
-{
-    const expected<bool> verified = verify_certificate_signature(crypto, subject, &issuer);
-    if (verified.has_value()) {
-        return *verified ? Verdict::Valid : Verdict::InvalidSignature;
-    } else if (verified.error() == CertificateSignatureError::MissingSignature) {
-        return Verdict::MissingSignature;
-    } else if (verified.error() == CertificateSignatureError::UnsupportedSignature) {
-        return Verdict::UnsupportedSignature;
-    } else if (verified.error() == CertificateSignatureError::NonCanonicalCertificate) {
-        return Verdict::NonCanonicalCertificate;
-    } else {
-        return Verdict::UnusableIssuerKey;
-    }
-}
-
 } // namespace
 
-DefaultChainValidator::DefaultChainValidator(CryptoProvider& crypto, const TrustStore& trust_anchors,
-    const IssuerLookup& issuers, const RevocationLookup& revocations) :
-    m_crypto(crypto), m_trust_anchors(trust_anchors), m_issuers(issuers), m_revocations(revocations)
+DefaultChainValidator::DefaultChainValidator(CryptoProvider& crypto, const IssuerSignatureVerifier& signature_verifier,
+    const TrustStore& trust_anchors, const IssuerLookup& issuers, const RevocationLookup& revocations) :
+    m_crypto(crypto), m_signature_verifier(signature_verifier), m_trust_anchors(trust_anchors), m_issuers(issuers),
+    m_revocations(revocations)
 {
 }
 
@@ -143,7 +125,7 @@ auto DefaultChainValidator::validate_chain(
     } else if (m_revocations.is_revoked(*issuer_digest, *subject_digest)) {
         verdict = Verdict::Revoked;
     } else if (!authenticated) {
-        verdict = check_issuer_signature(m_crypto, subject, *issuer);
+        verdict = m_signature_verifier.verify(subject, *issuer);
     }
 
     if (verdict != Verdict::Valid || subject.has_region_restriction()) {

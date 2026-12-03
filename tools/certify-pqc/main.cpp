@@ -4,9 +4,12 @@
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/pqc/fndsa512.hpp>
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
-#include <vanetza/security/pqc/hybrid_certificate_validator.hpp>
+#include <vanetza/security/pqc/hybrid_signature_verifier.hpp>
 #include <vanetza/security/security_module.hpp>
+#include <vanetza/security/v3/certificate_validator.hpp>
+#include <vanetza/security/v3/chain_validator.hpp>
 #include <vanetza/security/v3/issuer_memory_store.hpp>
+#include <vanetza/security/v3/revocation_lookup.hpp>
 #include <vanetza/security/v3/trust_memory_store.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <boost/program_options.hpp>
@@ -399,18 +402,19 @@ int verify_chain(const std::vector<std::string>& arguments)
         throw std::runtime_error("Root or AA cannot be used as an issuer certificate");
     }
 
-    ManualRuntime runtime(now());
-    pqc::HybridCertificateValidator validator { *ecc_crypto };
-    validator.use_runtime(&runtime);
-    validator.disable_location_checks(true);
-    validator.use_issuer_lookup(&issuer_lookup);
-    validator.use_trust_store(&trust_store);
-    validator.use_pqc_backend(pqc_backend.get());
-    validator.use_verification_policy(profile == CertificateProfile::Hybrid ?
-        pqc::HybridCertificateValidator::VerificationPolicy::HybridRequired :
-        pqc::HybridCertificateValidator::VerificationPolicy::HybridIfPresent);
+    RevocationMemoryLookup revocations;
+    const auto policy = profile == CertificateProfile::Hybrid ?
+        pqc::HybridSignatureVerifier::Policy::HybridRequired :
+        pqc::HybridSignatureVerifier::Policy::HybridIfPresent;
+    pqc::HybridSignatureVerifier signature_verifier { *ecc_crypto, *pqc_backend, policy };
+    DefaultChainValidator chain_validator { *ecc_crypto, signature_verifier, trust_store, issuer_lookup, revocations };
 
-    const auto verdict = validator.valid_for_signing(ticket, application_id);
+    ManualRuntime runtime(now());
+    DefaultCertificateValidator certificate_validator { chain_validator };
+    certificate_validator.use_runtime(&runtime);
+    certificate_validator.disable_location_checks(true);
+
+    const auto verdict = certificate_validator.valid_for_signing(ticket, application_id);
     if (verdict != CertificateValidator::Verdict::Valid) {
         std::cerr << profile_name << " chain verification failed (verdict "
                   << static_cast<int>(verdict) << ")\n";

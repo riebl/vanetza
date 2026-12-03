@@ -1,8 +1,11 @@
 #include "certificate_validation_v3.hpp"
 #include <vanetza/security/pqc/fndsa512.hpp>
-#include <vanetza/security/pqc/hybrid_certificate_validator.hpp>
+#include <vanetza/security/pqc/hybrid_signature_verifier.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/certificate_validator.hpp>
+#include <vanetza/security/v3/chain_validator.hpp>
 #include <vanetza/security/v3/issuer_memory_store.hpp>
+#include <vanetza/security/v3/revocation_lookup.hpp>
 #include <vanetza/security/v3/trust_memory_store.hpp>
 #include <boost/program_options.hpp>
 #include <stdexcept>
@@ -21,22 +24,19 @@ public:
         m_pqc_backend(vanetza::security::pqc::create_fndsa512_backend()),
         m_issuer_lookup(crypto),
         m_trust_store(crypto),
-        m_validator(crypto)
+        m_signature_verifier(crypto, *m_pqc_backend,
+            vanetza::security::pqc::HybridSignatureVerifier::Policy::HybridIfPresent),
+        m_chain_validator(crypto, m_signature_verifier, m_trust_store, m_issuer_lookup, m_revocations),
+        m_certificate_validator(m_chain_validator)
     {
-        using Policy =
-            vanetza::security::pqc::HybridCertificateValidator::VerificationPolicy;
-        m_validator.use_runtime(&runtime);
-        m_validator.use_position_provider(&positioning);
-        m_validator.use_location_checker(&location_checker);
-        m_validator.use_issuer_lookup(&m_issuer_lookup);
-        m_validator.use_trust_store(&m_trust_store);
-        m_validator.use_pqc_backend(m_pqc_backend.get());
-        m_validator.use_verification_policy(Policy::HybridIfPresent);
+        m_certificate_validator.use_runtime(&runtime);
+        m_certificate_validator.use_position_provider(&positioning);
+        m_certificate_validator.use_location_checker(&location_checker);
     }
 
     vanetza::security::v3::CertificateValidator& validator() override
     {
-        return m_validator;
+        return m_certificate_validator;
     }
 
     void add_chain_certificate(const vanetza::security::v3::Certificate& certificate) override
@@ -55,7 +55,10 @@ private:
     std::unique_ptr<vanetza::security::pqc::Backend> m_pqc_backend;
     vanetza::security::v3::IssuerMemoryStore m_issuer_lookup;
     vanetza::security::v3::TrustMemoryStore m_trust_store;
-    vanetza::security::pqc::HybridCertificateValidator m_validator;
+    vanetza::security::v3::RevocationMemoryLookup m_revocations;
+    vanetza::security::pqc::HybridSignatureVerifier m_signature_verifier;
+    vanetza::security::v3::DefaultChainValidator m_chain_validator;
+    vanetza::security::v3::DefaultCertificateValidator m_certificate_validator;
 };
 
 } // namespace

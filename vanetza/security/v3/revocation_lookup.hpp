@@ -13,7 +13,7 @@ namespace v3
 /**
  * Lookup for HashedId8-style certificate revocation.
  *
- * Backs the chain-walk performed by DefaultCertificateValidator: for every
+ * Backs the chain-walk performed by DefaultChainValidator: for every
  * non-root certificate the validator encounters while walking up the chain,
  * it asks whether that certificate has been revoked by a CRL signed by its
  * issuer.

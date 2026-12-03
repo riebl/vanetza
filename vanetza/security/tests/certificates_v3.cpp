@@ -11,6 +11,7 @@
 #include <vanetza/security/v3/public_key.hpp>
 #include <vanetza/security/v3/signature.hpp>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 
@@ -93,6 +94,18 @@ Certificate make_test_authorization_authority(const PublicKey& key, Clock::time_
     permissions->subjectPermissions.present = Vanetza_Security2_SubjectPermissions_PR_all;
     authority.add_cert_issue_permission(permissions);
     return authority;
+}
+
+void restrict_region(Certificate& certificate, double latitude, double longitude, double radius)
+{
+    vanetza::asn1::free(asn_DEF_Vanetza_Security2_GeographicRegion, certificate->toBeSigned.region);
+    certificate->toBeSigned.region = vanetza::asn1::allocate<asn1::GeographicRegion>();
+    certificate->toBeSigned.region->present = Vanetza_Security2_GeographicRegion_PR_circularRegion;
+    asn1::CircularRegion& circle = certificate->toBeSigned.region->choice.circularRegion;
+    // IEEE 1609.2 latitude and longitude are given in 1/10 micro degrees
+    circle.center.latitude = std::lround(latitude * 1e7);
+    circle.center.longitude = std::lround(longitude * 1e7);
+    circle.radius = std::lround(radius);
 }
 
 Certificate issue_test_certificate(CryptoProvider& crypto, SecurityModule& module, Certificate subject,

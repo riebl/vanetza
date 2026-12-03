@@ -7,13 +7,15 @@
 #include <vanetza/security/ecc_point.hpp>
 #include <vanetza/security/pqc/fndsa512.hpp>
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
-#include <vanetza/security/pqc/hybrid_certificate_validator.hpp>
+#include <vanetza/security/pqc/hybrid_signature_verifier.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/tests/test_keys.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <vanetza/security/v3/chain_validator.hpp>
 #include <vanetza/security/v3/ecc_point.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/issuer_memory_store.hpp>
+#include <vanetza/security/v3/revocation_lookup.hpp>
 #include <vanetza/security/v3/signature.hpp>
 #include <vanetza/security/v3/trust_memory_store.hpp>
 #include <gtest/gtest.h>
@@ -168,7 +170,7 @@ struct Chain
 };
 
 v3::CertificateValidator::Verdict validate(
-    Chain& chain, pqc::HybridCertificateValidator::VerificationPolicy policy)
+    Chain& chain, pqc::HybridSignatureVerifier::Policy policy)
 {
     TrustMemoryStore trust_store { *chain.crypto };
     IssuerMemoryStore issuer_lookup { *chain.crypto };
@@ -176,14 +178,10 @@ v3::CertificateValidator::Verdict validate(
         throw std::runtime_error("cannot populate issuer lookup");
     }
 
-    pqc::HybridCertificateValidator validator { *chain.crypto };
-    validator.use_issuer_lookup(&issuer_lookup);
-    validator.use_trust_store(&trust_store);
-    validator.use_pqc_backend(chain.pqc_backend.get());
-    validator.use_verification_policy(policy);
-    validator.disable_time_checks(true);
-    validator.disable_location_checks(true);
-    return validator.valid_for_signing(chain.at, aid::CA);
+    RevocationMemoryLookup revocations;
+    pqc::HybridSignatureVerifier verifier { *chain.crypto, *chain.pqc_backend, policy };
+    DefaultChainValidator validator { *chain.crypto, verifier, trust_store, issuer_lookup, revocations };
+    return validator.validate_chain(chain.at, aid::CA).verdict;
 }
 
 } // namespace
@@ -355,7 +353,7 @@ TEST(HybridCertificate, validator_accepts_authentic_hybrid_chain)
 {
     Chain chain;
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridRequired));
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridRequired));
 }
 
 TEST(HybridCertificate, validator_verifies_authority_certificates_in_the_chain)
@@ -378,19 +376,19 @@ TEST(HybridCertificate, validator_verifies_authority_certificates_in_the_chain)
         chain.at, &chain.aa, *chain.crypto));
     EXPECT_FALSE(pqc::verify_primary_certificate(
         chain.aa, &chain.root, *chain.crypto));
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridRequired));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridRequired));
 }
 
 TEST(HybridCertificate, validator_policy_is_explicit_for_classical_chains)
 {
     Chain chain(false);
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridRequired));
+    EXPECT_EQ(CertificateValidator::Verdict::MissingSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridRequired));
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridIfPresent));
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridIfPresent));
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::ClassicalOnly));
+        validate(chain, pqc::HybridSignatureVerifier::Policy::ClassicalOnly));
 }
 
 TEST(HybridCertificate, hybrid_policy_rejects_incomplete_authority_material)
@@ -405,10 +403,10 @@ TEST(HybridCertificate, hybrid_policy_rejects_incomplete_authority_material)
 
     EXPECT_EQ(pqc::MaterialState::Inconsistent,
         pqc::alternative_material_state(chain.aa));
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridIfPresent));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridIfPresent));
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::ClassicalOnly));
+        validate(chain, pqc::HybridSignatureVerifier::Policy::ClassicalOnly));
 }
 
 TEST(HybridCertificate, classical_policy_still_verifies_outer_signature)
@@ -421,12 +419,12 @@ TEST(HybridCertificate, classical_policy_still_verifies_outer_signature)
     EXPECT_SUCCESS(
         pqc::sign_primary_certificate(chain.at, &chain.aa, *chain.crypto, *chain.security, chain.aa_ecc_key));
 
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridRequired));
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridIfPresent));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridRequired));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridIfPresent));
     EXPECT_EQ(CertificateValidator::Verdict::Valid,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::ClassicalOnly));
+        validate(chain, pqc::HybridSignatureVerifier::Policy::ClassicalOnly));
 }
 
 TEST(HybridCertificate, every_policy_rejects_a_broken_primary_signature)
@@ -441,12 +439,12 @@ TEST(HybridCertificate, every_policy_rejects_a_broken_primary_signature)
     ASSERT_GT(encoded_s.size, 0u);
     encoded_s.buf[0] ^= 0x01;
 
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridRequired));
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridIfPresent));
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::ClassicalOnly));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridRequired));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridIfPresent));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::ClassicalOnly));
 }
 
 TEST(HybridCertificate, authorization_ticket_rejects_alternative_public_key)
@@ -466,6 +464,6 @@ TEST(HybridCertificate, unsupported_alternative_choice_is_not_treated_as_absent)
 
     EXPECT_EQ(pqc::MaterialState::Inconsistent,
         pqc::alternative_material_state(chain.at));
-    EXPECT_EQ(CertificateValidator::Verdict::Untrusted,
-        validate(chain, pqc::HybridCertificateValidator::VerificationPolicy::HybridIfPresent));
+    EXPECT_EQ(CertificateValidator::Verdict::InvalidSignature,
+        validate(chain, pqc::HybridSignatureVerifier::Policy::HybridIfPresent));
 }
