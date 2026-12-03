@@ -15,7 +15,6 @@
 #include <vanetza/security/v3/certificate_validator.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/hashed_id.hpp>
-#include <vanetza/security/v3/issuer_lookup.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>
 #include <vanetza/security/v3/signature.hpp>
@@ -64,57 +63,6 @@ namespace v3
 
 namespace
 {
-
-// checks issuer's signature of a ticket (IEEE 1609.2 clause 5.3.1), false if confirm reports its rejection
-bool check_issuer_signature(
-    CryptoProvider& crypto, const asn1::Certificate& ticket, const CertificateView& issuer, VerifyConfirm& confirm)
-{
-    const expected<bool> verified = verify_certificate_signature(crypto, CertificateView { &ticket }, &issuer);
-    if (verified.has_value() && *verified) {
-        return true;
-    } else if (verified.has_value()) {
-        confirm.report = VerificationReport::Invalid_Certificate;
-        confirm.certificate_validity = CertificateInvalidReason::Invalid_Signature;
-    } else if (verified.error() == CertificateSignatureError::MissingSignature) {
-        confirm.report = VerificationReport::Invalid_Certificate;
-        confirm.certificate_validity = CertificateInvalidReason::Missing_Signature;
-    } else if (verified.error() == CertificateSignatureError::UnsupportedSignature) {
-        confirm.report = VerificationReport::Invalid_Certificate;
-        confirm.certificate_validity = CertificateInvalidReason::Invalid_Signer;
-    } else if (verified.error() == CertificateSignatureError::NonCanonicalCertificate) {
-        // malformed certificates failing their canonical encoding
-        confirm.report = VerificationReport::Incompatible_Protocol;
-    } else {
-        // unusable issuer keys:
-        // - the report blames the station's IssuerLookup configuration,
-        // - the certificate validity names the cause
-        confirm.report = VerificationReport::Configuration_Problem;
-        confirm.certificate_validity = CertificateInvalidReason::Unusable_Signer_Key;
-    }
-    return false;
-}
-
-// finds a ticket's issuer among the trusted ones, nullptr if confirm reports the ticket's rejection
-std::shared_ptr<const CertificateView> find_trusted_issuer(const IssuerLookup& issuers,
-    const asn1::Certificate& ticket, VerifyConfirm& confirm)
-{
-    const CertificateView view { &ticket };
-    const boost::optional<HashedId8> issuer_id = view.issuer_digest();
-    std::shared_ptr<const CertificateView> issuer = issuer_id ? issuers.find_issuer(*issuer_id) : nullptr;
-    if (view.issuer_is_self()) {
-        // tickets are issued by an AA, they are never self-signed
-        confirm.report = VerificationReport::Invalid_Certificate;
-        confirm.certificate_validity = CertificateInvalidReason::Invalid_Signer;
-    } else if (!issuer_id) {
-        // issuer identifier is unsupported
-        confirm.report = VerificationReport::Incompatible_Protocol;
-    } else if (!issuer) {
-        // issuer is unknown or not trusted anymore, e.g. revoked meanwhile
-        confirm.report = VerificationReport::Invalid_Certificate;
-        confirm.certificate_validity = CertificateInvalidReason::Unknown_Signer;
-    }
-    return issuer;
-}
 
 // enqueues certificates requested by a CAM and discards requests answered by it (peer-to-peer distribution)
 void handle_p2pcd_requests(CryptoProvider& crypto, const SecuredMessage& msg, SignHeaderPolicy& policy)
@@ -171,11 +119,6 @@ void CryptoProviderVerifyService::use_certificate_validator(v3::CertificateValid
 void CryptoProviderVerifyService::use_sign_header_policy(v3::SignHeaderPolicy* policy)
 {
     m_context_v3.m_sign_policy = policy;
-}
-
-void CryptoProviderVerifyService::use_issuer_lookup(const v3::IssuerLookup* issuers)
-{
-    m_context_v3.m_issuer_lookup = issuers;
 }
 
 VerifyConfirm CryptoProviderVerifyService::verify(const VerifyRequest& request)
@@ -550,18 +493,6 @@ VerifyConfirm CryptoProviderVerifyService::verify(const v3::SecuredMessage& msg)
         confirm.report = VerificationReport::Invalid_Certificate;
         confirm.certificate_validity = CertificateInvalidReason::Missing_Public_Key;
         return confirm;
-    }
-
-    if (m_context_v3.m_issuer_lookup) {
-        std::shared_ptr<const CertificateView> issuer =
-            find_trusted_issuer(*m_context_v3.m_issuer_lookup, *certificate, confirm);
-        if (!issuer) {
-            return confirm;
-        }
-        // tickets of the cache have been verified before they were cached
-        if (!cached && !check_issuer_signature(m_crypto, *certificate, *issuer, confirm)) {
-            return confirm;
-        }
     }
 
     const asn1::SignedData* signed_data = get_signed_data(*msg);

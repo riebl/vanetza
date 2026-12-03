@@ -21,7 +21,6 @@
 #include <vanetza/security/v3/certificate_cache.hpp>
 #include <vanetza/security/v3/certificate_validator.hpp>
 #include <vanetza/security/v3/hash.hpp>
-#include <vanetza/security/v3/issuer_memory_store.hpp>
 #include <vanetza/security/v3/secured_message.hpp>
 #include <vanetza/security/v3/sign_header_policy.hpp>
 #include <vanetza/security/v3/signature.hpp>
@@ -55,16 +54,6 @@ v2::Certificate v2_certificate(v2::SubjectType type)
     return certificate;
 }
 
-// x-coordinate exceeds the curve's prime, i.e. the key is no point of the curve
-PublicKey unusable_public_key()
-{
-    PublicKey key;
-    key.type = KeyType::NistP256;
-    key.compression = KeyCompression::Y0;
-    key.x.assign(32, 0xff);
-    return key;
-}
-
 class CryptoProviderVerifyServiceTest : public ::testing::Test
 {
 protected:
@@ -75,12 +64,10 @@ protected:
         }
         aa_key = create_key(KeyType::NistP256);
         aa = v3::make_test_authorization_authority(public_key(aa_key), start);
-        ASSERT_SUCCESS(issuers.insert(aa));
         ticket_key = create_key(KeyType::NistP256);
         ticket = v3::make_test_authorization_ticket(public_key(ticket_key), start);
         ticket = v3::issue_test_certificate(*crypto, *module, ticket, aa, aa_key);
         service = std::make_unique<CryptoProviderVerifyService>(runtime, *crypto, positioning);
-        service->use_issuer_lookup(&issuers);
         // v2 verification requires cache, validator and policy, tests set up the optional v3 ones as needed
         service->use_certificate_cache(&v2_cache);
         service->use_certificate_validator(&v2_validator);
@@ -135,7 +122,6 @@ protected:
     const Clock::time_point start = Clock::at("2024-08-12 11:30");
     ManualRuntime runtime { start };
     StoredPositionProvider positioning;
-    v3::IssuerMemoryStore issuers { crypto ? *crypto : NullCryptoProvider::instance() };
     KeyReference aa_key;
     v3::Certificate aa;
     KeyReference ticket_key;
@@ -209,82 +195,6 @@ TEST_F(CryptoProviderVerifyServiceTest, unsupported_hash_algorithm_is_incompatib
     EXPECT_EQ(VerificationReport::Incompatible_Protocol, service->verify(message).report);
 }
 
-TEST_F(CryptoProviderVerifyServiceTest, ticket_of_sha384_issuer_is_verified)
-{
-    const KeyReference key = create_key(KeyType::BrainpoolP384r1);
-    const v3::Certificate authority = v3::make_test_authorization_authority(public_key(key), start);
-    ASSERT_SUCCESS(issuers.insert(authority));
-    ticket = v3::issue_test_certificate(*crypto, *module, ticket, authority, key);
-    EXPECT_EQ(VerificationReport::Success, service->verify(sign_message(ticket, ticket_key)).report);
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, ticket_of_unknown_issuer_is_rejected)
-{
-    v3::IssuerMemoryStore no_issuers { *crypto };
-    CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
-    verifier.use_issuer_lookup(&no_issuers);
-    const VerifyConfirm confirm = verifier.verify(sign_message(ticket, ticket_key));
-    EXPECT_EQ(VerificationReport::Invalid_Certificate, confirm.report);
-    ASSERT_FALSE(confirm.certificate_validity);
-    EXPECT_EQ(CertificateInvalidReason::Unknown_Signer, confirm.certificate_validity.reason());
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, ticket_is_accepted_without_issuers)
-{
-    CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
-    const v3::Certificate unissued = v3::make_test_authorization_ticket(public_key(ticket_key), start);
-    EXPECT_EQ(VerificationReport::Success, verifier.verify(sign_message(unissued, ticket_key)).report);
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, ticket_modified_after_issuing_is_rejected)
-{
-    ticket.add_app_permission(aid::CA, ByteBuffer({ 1, 0, 0 }));
-    const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
-    EXPECT_EQ(VerificationReport::Invalid_Certificate, confirm.report);
-    ASSERT_FALSE(confirm.certificate_validity);
-    EXPECT_EQ(CertificateInvalidReason::Invalid_Signature, confirm.certificate_validity.reason());
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, ticket_without_signature_is_rejected)
-{
-    vanetza::asn1::free(asn_DEF_Vanetza_Security2_Signature, ticket->signature);
-    ticket->signature = nullptr;
-    const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
-    EXPECT_EQ(VerificationReport::Invalid_Certificate, confirm.report);
-    ASSERT_FALSE(confirm.certificate_validity);
-    EXPECT_EQ(CertificateInvalidReason::Missing_Signature, confirm.certificate_validity.reason());
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, self_signed_ticket_is_rejected)
-{
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
-    ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
-    ticket->issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
-    const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
-    EXPECT_EQ(VerificationReport::Invalid_Certificate, confirm.report);
-    ASSERT_FALSE(confirm.certificate_validity);
-    EXPECT_EQ(CertificateInvalidReason::Invalid_Signer, confirm.certificate_validity.reason());
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, cached_ticket_of_untrusted_issuer_is_rejected)
-{
-    v3::CertificateCache cache { *crypto };
-    service->use_certificate_cache(&cache);
-    v3::SecuredMessage message = sign_message(ticket, ticket_key);
-    ASSERT_EQ(VerificationReport::Success, service->verify(message).report);
-
-    // issuer is not trusted anymore, e.g. revoked meanwhile
-    v3::IssuerMemoryStore no_issuers { *crypto };
-    CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
-    verifier.use_issuer_lookup(&no_issuers);
-    verifier.use_certificate_cache(&cache);
-    message.set_signer_identifier(ticket.calculate_digest(*crypto).value());
-    const VerifyConfirm confirm = verifier.verify(message);
-    EXPECT_EQ(VerificationReport::Invalid_Certificate, confirm.report);
-    ASSERT_FALSE(confirm.certificate_validity);
-    EXPECT_EQ(CertificateInvalidReason::Unknown_Signer, confirm.certificate_validity.reason());
-}
-
 TEST_F(CryptoProviderVerifyServiceTest, ticket_of_falsely_signed_message_is_not_cached)
 {
     v3::CertificateCache cache { *crypto };
@@ -298,46 +208,8 @@ TEST_F(CryptoProviderVerifyServiceTest, ticket_of_falsely_signed_message_is_not_
 TEST_F(CryptoProviderVerifyServiceTest, unusable_signer_key_is_invalid_certificate)
 {
     CryptoProviderVerifyService verifier { runtime, *crypto, positioning };
-    const v3::Certificate unusable = v3::make_test_authorization_ticket(unusable_public_key(), start);
+    const v3::Certificate unusable = v3::make_test_authorization_ticket(v3::unusable_public_key(), start);
     EXPECT_EQ(VerificationReport::Invalid_Certificate, verifier.verify(sign_message(unusable, ticket_key)).report);
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_configuration_problem)
-{
-    const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
-    ASSERT_SUCCESS(issuers.insert(unusable));
-    ticket = v3::issue_test_certificate(*crypto, *module, ticket, unusable, aa_key);
-    EXPECT_EQ(VerificationReport::Configuration_Problem, service->verify(sign_message(ticket, ticket_key)).report);
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, unusable_issuer_key_is_unusable_signer_key)
-{
-    const v3::Certificate unusable = v3::make_test_authorization_authority(unusable_public_key(), start);
-    ASSERT_SUCCESS(issuers.insert(unusable));
-    ticket = v3::issue_test_certificate(*crypto, *module, ticket, unusable, aa_key);
-    const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
-    ASSERT_FALSE(confirm.certificate_validity);
-    EXPECT_EQ(CertificateInvalidReason::Unusable_Signer_Key, confirm.certificate_validity.reason());
-}
-
-TEST_F(CryptoProviderVerifyServiceTest, issuer_without_verification_key_is_configuration_problem)
-{
-    // implicit certificates carry a reconstruction value instead of a verification key
-    v3::Certificate implicit = v3::make_test_authorization_authority(public_key(aa_key), start);
-    auto& indicator = implicit->toBeSigned.verifyKeyIndicator;
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_VerificationKeyIndicator, &indicator);
-    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue;
-    indicator.choice.reconstructionValue.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
-    vanetza::asn1::assign(indicator.choice.reconstructionValue.choice.compressed_y_0, ByteBuffer(32, 0x02));
-    ASSERT_SUCCESS(issuers.insert(implicit));
-    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
-    ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
-    vanetza::asn1::assign(ticket->issuer.choice.sha256AndDigest, implicit.calculate_digest(*crypto).value().octets);
-
-    const VerifyConfirm confirm = service->verify(sign_message(ticket, ticket_key));
-    EXPECT_EQ(VerificationReport::Configuration_Problem, confirm.report);
-    ASSERT_FALSE(confirm.certificate_validity);
-    EXPECT_EQ(CertificateInvalidReason::Unusable_Signer_Key, confirm.certificate_validity.reason());
 }
 
 TEST_F(CryptoProviderVerifyServiceTest, unsupported_issuer_identifier_is_incompatible)

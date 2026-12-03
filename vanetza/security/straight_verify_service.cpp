@@ -48,11 +48,6 @@ void StraightVerifyService::use_sign_header_policy(v3::SignHeaderPolicy* policy)
     m_context_v3.m_sign_policy = policy;
 }
 
-void StraightVerifyService::use_issuer_lookup(const v3::IssuerLookup* issuers)
-{
-    m_context_v3.m_issuer_lookup = issuers;
-}
-
 CryptoProviderVerifyService StraightVerifyService::delegate(CryptoProvider& crypto) const
 {
     CryptoProviderVerifyService service { m_runtime, crypto, m_position_provider };
@@ -62,7 +57,6 @@ CryptoProviderVerifyService StraightVerifyService::delegate(CryptoProvider& cryp
     service.use_certificate_cache(m_context_v3.m_cert_cache);
     service.use_certificate_validator(m_context_v3.m_cert_validator);
     service.use_sign_header_policy(m_context_v3.m_sign_policy);
-    service.use_issuer_lookup(m_context_v3.m_issuer_lookup);
     return service;
 }
 

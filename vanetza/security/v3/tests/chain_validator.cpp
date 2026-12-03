@@ -72,9 +72,9 @@ protected:
         return permissions;
     }
 
-    KeyReference create_key()
+    KeyReference create_key(KeyType type = KeyType::NistP256)
     {
-        expected<KeyReference> key = module->create_signing_key(KeyType::NistP256);
+        expected<KeyReference> key = module->create_signing_key(type);
         EXPECT_TRUE(key.has_value());
         return key.has_value() ? *key : KeyReference {};
     }
@@ -167,6 +167,60 @@ TEST_F(DefaultChainValidatorTest, untrusted_reported_before_revocation)
     v3::TrustMemoryStore no_anchors { *crypto };
     v3::DefaultChainValidator untrusting { *crypto, signature_verifier, no_anchors, issuers, revocations };
     EXPECT_EQ(Verdict::Untrusted, untrusting.validate_chain(ticket, aid::DEN).verdict);
+}
+
+TEST_F(DefaultChainValidatorTest, ticket_of_sha384_authority_is_valid)
+{
+    aa_key = create_key(KeyType::BrainpoolP384r1);
+    aa = v3::make_test_authorization_authority(public_key(aa_key), start);
+    provision();
+    EXPECT_EQ(Verdict::Valid, validator.validate_chain(ticket, aid::DEN).verdict);
+}
+
+TEST_F(DefaultChainValidatorTest, self_signed_ticket_is_untrusted)
+{
+    provision();
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
+    ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_self;
+    ticket->issuer.choice.self = Vanetza_Security2_HashAlgorithm_sha256;
+    EXPECT_EQ(Verdict::Untrusted, validator.validate_chain(ticket, aid::DEN).verdict);
+}
+
+TEST_F(DefaultChainValidatorTest, cached_ticket_of_unknown_authority_is_untrusted)
+{
+    provision();
+    v3::CertificateCache cache { *crypto };
+    cache.store(ticket);
+    v3::IssuerMemoryStore root_only { *crypto };
+    ASSERT_SUCCESS(root_only.insert(root));
+    v3::DefaultChainValidator unknowing { *crypto, signature_verifier, trust_anchors, root_only, revocations };
+    unknowing.use_certificate_cache(&cache);
+    EXPECT_EQ(Verdict::Untrusted, unknowing.validate_chain(ticket, aid::DEN).verdict);
+}
+
+TEST_F(DefaultChainValidatorTest, unusable_authority_key_is_unusable_issuer_key)
+{
+    aa = v3::make_test_authorization_authority(v3::unusable_public_key(), start);
+    provision();
+    EXPECT_EQ(Verdict::UnusableIssuerKey, validator.validate_chain(ticket, aid::DEN).verdict);
+}
+
+TEST_F(DefaultChainValidatorTest, authority_without_verification_key_is_unusable_issuer_key)
+{
+    provision();
+    // implicit certificates carry a reconstruction value instead of a verification key
+    v3::Certificate implicit = v3::make_test_authorization_authority(public_key(aa_key), start);
+    auto& indicator = implicit->toBeSigned.verifyKeyIndicator;
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_VerificationKeyIndicator, &indicator);
+    indicator.present = Vanetza_Security2_VerificationKeyIndicator_PR_reconstructionValue;
+    indicator.choice.reconstructionValue.present = Vanetza_Security2_EccP256CurvePoint_PR_compressed_y_0;
+    vanetza::asn1::assign(indicator.choice.reconstructionValue.choice.compressed_y_0, ByteBuffer(32, 0x02));
+    implicit = v3::issue_test_certificate(*crypto, *module, implicit, root, root_key);
+    ASSERT_SUCCESS(issuers.insert(implicit));
+    vanetza::asn1::reset(asn_DEF_Vanetza_Security2_IssuerIdentifier, &ticket->issuer);
+    ticket->issuer.present = Vanetza_Security2_IssuerIdentifier_PR_sha256AndDigest;
+    vanetza::asn1::assign(ticket->issuer.choice.sha256AndDigest, implicit.calculate_digest(*crypto).value().octets);
+    EXPECT_EQ(Verdict::UnusableIssuerKey, validator.validate_chain(ticket, aid::DEN).verdict);
 }
 
 TEST_F(DefaultChainValidatorTest, forged_ticket_has_invalid_signature)

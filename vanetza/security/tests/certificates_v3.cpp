@@ -96,6 +96,15 @@ Certificate make_test_authorization_authority(const PublicKey& key, Clock::time_
     return authority;
 }
 
+PublicKey unusable_public_key()
+{
+    PublicKey key;
+    key.type = KeyType::NistP256;
+    key.compression = KeyCompression::Y0;
+    key.x.assign(32, 0xff);
+    return key;
+}
+
 void restrict_region(Certificate& certificate, double latitude, double longitude, double radius)
 {
     vanetza::asn1::free(asn_DEF_Vanetza_Security2_GeographicRegion, certificate->toBeSigned.region);

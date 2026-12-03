@@ -43,6 +43,9 @@ Certificate make_test_authorization_ticket(const PublicKey& key, Clock::time_poi
  */
 Certificate make_test_authorization_authority(const PublicKey& key, Clock::time_point start);
 
+// NIST P-256 public key whose x-coordinate exceeds the curve's prime, i.e. the key is no point of the curve
+PublicKey unusable_public_key();
+
 /**
  * Restrict a certificate's validity region to a circle
  * \param latitude center's latitude in degrees
