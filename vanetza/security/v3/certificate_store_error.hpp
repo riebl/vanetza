@@ -13,7 +13,7 @@ namespace v3
  */
 enum class CertificateStoreError
 {
-    UnsuitableCertificate = 1, // certificate cannot take the role of the store's certificates, e.g. no Root CA
+    UnsuitableCertificate = 1, // certificate cannot take the role of the store's certificates, e.g. no CA
     UncomputableDigest, // digest identifying the certificate cannot be calculated
 };
 

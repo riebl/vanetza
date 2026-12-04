@@ -97,8 +97,10 @@ auto DefaultChainValidator::validate_chain(
     const auto subject_digest = subject.calculate_digest(m_crypto);
     if (!subject_digest) {
         return { Verdict::Untrusted, nullptr };
+    } else if (m_trust_anchors.contains(*subject_digest)) {
+        return validate_anchor(subject, *subject_digest);
     } else if (subject.issuer_is_self()) {
-        return { m_trust_anchors.contains(*subject_digest) ? Verdict::Valid : Verdict::Untrusted, nullptr };
+        return { Verdict::Untrusted, nullptr };
     }
 
     const auto issuer_digest = subject.issuer_digest();
@@ -132,6 +134,37 @@ auto DefaultChainValidator::validate_chain(
         issuer_region.reset();
     }
     return { verdict, std::move(issuer_region) };
+}
+
+auto DefaultChainValidator::validate_anchor(const CertificateView& anchor, const HashedId8& anchor_digest) const
+    -> Result
+{
+    const auto issuer_digest = anchor.issuer_digest();
+    if (anchor.issuer_is_self() || !issuer_digest) {
+        // Root CAs without own region are valid worldwide (IEEE 1609.2 clause 6.4.8)
+        return { Verdict::Valid, nullptr };
+    } else if (m_revocations.is_revoked(*issuer_digest, anchor_digest)) {
+        return { Verdict::Revoked, nullptr };
+    } else if (anchor.has_region_restriction()) {
+        return { Verdict::Valid, nullptr };
+    } else {
+        return { Verdict::Valid, inherited_region(anchor, 0) };
+    }
+}
+
+// certificate defining the region inherited from known issuers, nullptr if worldwide or issuers are unknown
+std::shared_ptr<const CertificateView> DefaultChainValidator::inherited_region(
+    const CertificateView& certificate, int depth) const
+{
+    const auto issuer_digest = certificate.issuer_digest();
+    if (depth >= max_chain_depth || certificate.issuer_is_self() || !issuer_digest) {
+        return nullptr;
+    }
+    const std::shared_ptr<const CertificateView> issuer = m_issuers.find_issuer(*issuer_digest);
+    if (!issuer || issuer->has_region_restriction()) {
+        return issuer;
+    }
+    return inherited_region(*issuer, depth + 1);
 }
 
 bool DefaultChainValidator::is_consistent(const CertificateView& subject, const CertificateView& issuer,

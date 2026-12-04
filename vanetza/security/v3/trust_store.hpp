@@ -12,7 +12,10 @@ namespace v3
 {
 
 /**
- * Trusted Root CA certificates, i.e. the trust anchors of certificate chains
+ * Trusted certificates, i.e. the trust anchors of certificate chains
+ *
+ * A trust anchor is a trusted Root CA or any other CA known to be trustworthy (TS 102 941 clause 7.1),
+ * which certificates are trusted is the station's policy.
  */
 class TrustStore
 {
@@ -20,8 +23,8 @@ public:
     virtual ~TrustStore() = default;
 
     /**
-     * \param digest Root CA's HashedId8
-     * \return trusted Root CA certificate, or nullptr if unknown
+     * \param digest trusted certificate's HashedId8
+     * \return trusted certificate, or nullptr if unknown
      */
     virtual std::shared_ptr<const CertificateView> lookup(const HashedId8& digest) const = 0;
 
@@ -29,8 +32,8 @@ public:
     virtual bool contains(const HashedId8& digest) const { return lookup(digest) != nullptr; }
 
     /**
-     * Insert a Root CA certificate, i.e. consider it as trustworthy
-     * \return error, e.g. CertificateStoreError::UnsuitableCertificate for no Root CA certificate
+     * Insert a certificate considered as trustworthy, i.e. a trust anchor
+     * \return error, e.g. CertificateStoreError::UncomputableDigest
      */
     virtual std::error_code insert(const Certificate& trusted_certificate) = 0;
 };

@@ -4,7 +4,6 @@
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/security_module.hpp>
 #include <vanetza/security/tests/test_security.hpp>
-#include <vanetza/security/v3/certificate_store_error.hpp>
 #include <vanetza/security/v3/naive_credential_provider.hpp>
 #include <vanetza/security/v3/trust_memory_store.hpp>
 #include <memory>
@@ -49,8 +48,9 @@ TEST_F(TrustMemoryStoreTest, misses_unknown_root)
     EXPECT_EQ(nullptr, store.lookup(*digest));
 }
 
-TEST_F(TrustMemoryStoreTest, rejects_authority)
+TEST_F(TrustMemoryStoreTest, trusts_authority)
 {
-    EXPECT_EQ(make_error_code(v3::CertificateStoreError::UnsuitableCertificate),
-        store.insert(*credentials.aa_certificate()));
+    const v3::Certificate& aa = *credentials.aa_certificate();
+    ASSERT_SUCCESS(store.insert(aa));
+    EXPECT_TRUE(store.contains(aa.calculate_digest(*crypto).value()));
 }

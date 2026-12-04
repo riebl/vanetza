@@ -120,6 +120,63 @@ TEST_F(DefaultChainValidatorTest, chain_of_untrusted_root_is_untrusted)
     EXPECT_EQ(Verdict::Untrusted, untrusting.validate_chain(ticket, aid::DEN).verdict);
 }
 
+TEST_F(DefaultChainValidatorTest, trusted_authority_anchors_chain_without_root)
+{
+    provision();
+    v3::TrustMemoryStore authority_anchor { *crypto };
+    ASSERT_SUCCESS(authority_anchor.insert(aa));
+    v3::IssuerMemoryStore authority_only { *crypto };
+    ASSERT_SUCCESS(authority_only.insert(aa));
+    v3::DefaultChainValidator anchored { *crypto, signature_verifier, authority_anchor, authority_only, revocations };
+    EXPECT_EQ(Verdict::Valid, anchored.validate_chain(ticket, aid::DEN).verdict);
+}
+
+TEST_F(DefaultChainValidatorTest, trusted_authority_remains_revocable)
+{
+    provision();
+    v3::TrustMemoryStore authority_anchor { *crypto };
+    ASSERT_SUCCESS(authority_anchor.insert(aa));
+    revocations.revoke(root.calculate_digest(*crypto).value(), aa.calculate_digest(*crypto).value());
+    v3::DefaultChainValidator anchored { *crypto, signature_verifier, authority_anchor, issuers, revocations };
+    EXPECT_EQ(Verdict::Revoked, anchored.validate_chain(ticket, aid::DEN).verdict);
+}
+
+TEST_F(DefaultChainValidatorTest, trusted_authority_inherits_region_of_known_root)
+{
+    v3::restrict_region(root, 0.0, 0.0, 10000.0);
+    provision();
+    v3::TrustMemoryStore authority_anchor { *crypto };
+    ASSERT_SUCCESS(authority_anchor.insert(aa));
+    v3::DefaultChainValidator anchored { *crypto, signature_verifier, authority_anchor, issuers, revocations };
+    const v3::ChainValidator::Result result = anchored.validate_chain(ticket, aid::DEN);
+    EXPECT_EQ(Verdict::Valid, result.verdict);
+    ASSERT_NE(nullptr, result.region_certificate);
+    EXPECT_TRUE(root.calculate_digest(*crypto) == result.region_certificate->calculate_digest(*crypto));
+}
+
+TEST_F(DefaultChainValidatorTest, trusted_authority_of_unknown_root_is_valid_worldwide)
+{
+    v3::restrict_region(root, 0.0, 0.0, 10000.0);
+    provision();
+    v3::TrustMemoryStore authority_anchor { *crypto };
+    ASSERT_SUCCESS(authority_anchor.insert(aa));
+    v3::IssuerMemoryStore authority_only { *crypto };
+    ASSERT_SUCCESS(authority_only.insert(aa));
+    v3::DefaultChainValidator anchored { *crypto, signature_verifier, authority_anchor, authority_only, revocations };
+    const v3::ChainValidator::Result result = anchored.validate_chain(ticket, aid::DEN);
+    EXPECT_EQ(Verdict::Valid, result.verdict);
+    EXPECT_EQ(nullptr, result.region_certificate);
+}
+
+TEST_F(DefaultChainValidatorTest, trusted_ticket_is_its_own_anchor)
+{
+    v3::TrustMemoryStore ticket_anchor { *crypto };
+    ASSERT_SUCCESS(ticket_anchor.insert(ticket));
+    v3::IssuerMemoryStore no_issuers { *crypto };
+    v3::DefaultChainValidator anchored { *crypto, signature_verifier, ticket_anchor, no_issuers, revocations };
+    EXPECT_EQ(Verdict::Valid, anchored.validate_chain(ticket, aid::DEN).verdict);
+}
+
 TEST_F(DefaultChainValidatorTest, ticket_of_unknown_authority_is_untrusted)
 {
     provision();

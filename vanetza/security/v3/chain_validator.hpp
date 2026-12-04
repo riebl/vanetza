@@ -49,10 +49,12 @@ public:
 };
 
 /**
- * Chain validation of IEEE 1609.2 clause 5.1, anchored in a trusted Root CA
+ * Chain validation of IEEE 1609.2 clause 5.1 up to a trust anchor
  *
  * Each issued certificate of the chain is checked for consistency with its issuer, revocation and its issuer's
- * signature. Root CAs are trusted by provisioning, i.e. their self-signatures are not verified.
+ * signature. The chain ends at the first certificate of the trust store, i.e. a trusted Root CA or any other trusted
+ * CA (TS 102 941 clause 7.1). Trust anchors are trusted by provisioning, i.e. their signatures are not verified.
+ * Issuers of a trusted CA are only consulted for its revocation and inherited validity region.
  */
 class DefaultChainValidator : public ChainValidator
 {
@@ -78,6 +80,8 @@ protected:
 
 private:
     Result validate_chain(const CertificateView& subject, ItsAid its_aid, bool authenticated, int depth) const;
+    Result validate_anchor(const CertificateView& anchor, const HashedId8& anchor_digest) const;
+    std::shared_ptr<const CertificateView> inherited_region(const CertificateView& certificate, int depth) const;
 
     CryptoProvider& m_crypto;
     const IssuerSignatureVerifier& m_signature_verifier;

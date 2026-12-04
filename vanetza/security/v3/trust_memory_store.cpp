@@ -15,9 +15,6 @@ TrustMemoryStore::TrustMemoryStore(CryptoProvider& crypto) : m_crypto(crypto)
 
 std::error_code TrustMemoryStore::insert(const Certificate& certificate)
 {
-    if (!certificate.issuer_is_self()) {
-        return CertificateStoreError::UnsuitableCertificate;
-    }
     auto id = certificate.calculate_digest(m_crypto);
     if (!id) {
         return CertificateStoreError::UncomputableDigest;
