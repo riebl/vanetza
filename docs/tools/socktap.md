@@ -117,8 +117,13 @@ With `--security certs` and its `-v2` or `-v3` variants, socktap signs by a secu
 file given with `--certificate-key`. Without these options, socktap generates naive certificates whose keys are
 discarded on exit.
 
-For `certs-v2`, `--certificate-chain` has to include the authorization authority (AA) which issued the ticket.
+For `certs-v2` only, `--certificate-chain` has to include the authorization authority (AA) which issued the ticket.
 Signer information of type certificate chain carries this AA, see ETSI TS 103 097 v1.2.1.
+
+For `certs-v3`, socktap accepts only messages whose authorization ticket chains up to a trusted Root CA via a known AA,
+see ETSI TS 102 941 clause 6.1. These Root CAs and AAs are given by `--trusted-certificate`, including the chain of the
+own ticket, which signing requires. **Without `--certificate`, socktap does not check the certificate chains of
+received messages**, since every instance generates naive certificates with its own Root CA.
 
 Private key files of former versions are no key references.
 Import them with `certify migrate-key` into the security module socktap uses, see [Certify](certify.md).

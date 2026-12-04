@@ -21,15 +21,8 @@ add_executable(socktap
     tcp_link.cpp
     time_trigger.cpp
     udp_link.cpp
-    certificate_validation_v3.cpp
 )
 target_link_libraries(socktap PUBLIC Boost::program_options Threads::Threads vanetza)
-
-if(VANETZA_WITH_PQC)
-    target_sources(socktap PRIVATE certificate_validation_v3_pqc.cpp)
-else()
-    target_sources(socktap PRIVATE certificate_validation_v3_strict.cpp)
-endif()
 
 # certificate files are loaded by Vanetza's persistence feature (if available)
 if(VANETZA_WITH_PERSISTENCE)

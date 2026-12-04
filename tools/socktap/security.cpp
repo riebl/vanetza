@@ -1,6 +1,4 @@
 #include "security.hpp"
-#include "certificate_validation_v3.hpp"
-#include <vanetza/geodesy/country_database.hpp>
 #include <vanetza/security/crypto_provider.hpp>
 #include <vanetza/security/crypto_provider_verify_service.hpp>
 #include <vanetza/security/delegating_security_entity.hpp>
@@ -13,15 +11,25 @@
 #include <vanetza/security/v2/static_credential_provider.hpp>
 #include <vanetza/security/v2/trust_store.hpp>
 #include <vanetza/security/v3/certificate_cache.hpp>
-#include <vanetza/security/v3/certificate_validator.hpp>
+#include <vanetza/security/v3/chain_validator.hpp>
+#include <vanetza/security/v3/issuer_signature_verifier.hpp>
+#include <vanetza/security/v3/issuer_store.hpp>
+#include <vanetza/security/v3/location_checker.hpp>
 #include <vanetza/security/v3/naive_credential_provider.hpp>
-#include <vanetza/security/v3/sign_header_policy.hpp>
+#include <vanetza/security/v3/security_context.hpp>
 #include <vanetza/security/v3/sign_service.hpp>
 #include <vanetza/security/v3/static_credential_provider.hpp>
+#include <vanetza/security/v3/trust_store.hpp>
 
 #include <chrono>
+#include <functional>
 #include <iostream>
 #include <stdexcept>
+
+#ifdef VANETZA_WITH_PQC
+#   include <vanetza/security/pqc/fndsa512.hpp>
+#   include <vanetza/security/pqc/hybrid_signature_verifier.hpp>
+#endif
 
 #ifdef SOCKTAP_WITH_PERSISTENCE
 #   include <vanetza/security/persistence/certificate.hpp>
@@ -226,104 +234,154 @@ public:
     std::unique_ptr<security::SecurityEntity> entity;
 };
 
-class SecurityContextV3 : public security::SecurityEntity
+// naive credentials renewing their authorization ticket before its end of validity
+class RenewingNaiveCredentialProvider : public security::v3::NaiveCredentialProvider
 {
 public:
-    SecurityContextV3(const po::variables_map& options, Runtime& runtime, PositionProvider& positioning,
-                      const std::string& module_name, bool permissive_identified_region = false) :
-        runtime(runtime), positioning(positioning),
-        crypto(create_crypto_provider_or_throw()),
-        module(create_security_module_or_throw(module_name)),
-        location_checker(country_database),
-        cert_cache(*crypto)
+    RenewingNaiveCredentialProvider(Runtime& runtime, security::SecurityModule& module,
+        security::CryptoProvider& crypto) :
+        NaiveCredentialProvider(module, crypto), m_runtime(runtime)
     {
-        location_checker.accept_unresolvable_identified_regions(permissive_identified_region);
-        certificate_validation = create_certificate_validation_v3(
-            options, runtime, *crypto, positioning, location_checker);
     }
 
-    ~SecurityContextV3()
+    ~RenewingNaiveCredentialProvider() override
     {
-        // renewals of naive tickets refer to this context
-        runtime.cancel(this);
+        m_runtime.cancel(this);
     }
 
-    security::EncapConfirm encapsulate_packet(security::EncapRequest&& request) override
+    // issue certificates now and renew the ticket repeatedly
+    std::error_code issue_and_renew()
     {
-        if (!entity) {
-            throw std::runtime_error("security entity is not ready");
+        const std::error_code error = issue_certificates(m_runtime.now());
+        if (!error) {
+            schedule_ticket_renewal(m_runtime, *this, ticket_renewal_interval, this);
         }
-        return entity->encapsulate_packet(std::move(request));
+        return error;
     }
 
-    security::DecapConfirm decapsulate_packet(security::DecapRequest&& request) override
-    {
-        if (!entity) {
-            throw std::runtime_error("security entity is not ready");
+private:
+    Runtime& m_runtime;
+};
+
+// trust a CA certificate: Root CAs become trust anchors, every CA becomes a known issuer offered to peers via P2PCD
+void trust_certificate(security::v3::TrustStore& trust_anchors, security::v3::IssuerStore& issuers,
+    security::v3::CertificateCache& cache, const security::v3::Certificate& certificate)
+{
+    if (certificate.issuer_is_self()) {
+        const std::error_code error = trust_anchors.insert(certificate);
+        if (error) {
+            throw std::invalid_argument("V3 certificate cannot be trusted: " + error.message());
         }
-        return entity->decapsulate_packet(std::move(request));
+    }
+    const std::error_code error = issuers.insert(certificate);
+    if (error) {
+        throw std::invalid_argument("V3 certificate cannot act as an issuer: " + error.message());
+    }
+    cache.store(certificate);
+}
+
+// dependencies of V3 security contexts regardless of their credentials
+security::v3::SecurityContext::Dependencies v3_dependencies(const po::variables_map& vm, Runtime& runtime,
+    PositionProvider& positioning)
+{
+    if (vm.count("certificate-chain")) {
+        throw std::runtime_error("--certificate-chain is for certs-v2 only, give V3 chains by --trusted-certificate");
     }
 
-    // authorization ticket and chain of certificate files, the ticket's key is referred to by a key reference file
-    void use_credential_files(const std::string& cert_path, const std::string& key_path,
-        const std::vector<std::string>& chain_paths)
-    {
-        const auto ticket = load_certificate_file<security::v3::Certificate>(cert_path);
-        const security::KeyReference key = load_key_reference_file(key_path);
-        check_certificate_key(*module, key, security::v3::get_public_key(*ticket.content()), key_path, cert_path);
+    security::v3::SecurityContext::Dependencies dependencies { runtime, positioning };
+    const std::string module_name = vm["security-module"].as<std::string>();
+    dependencies.module = [module_name]() { return create_security_module_or_throw(module_name); };
+    const bool permissive_identified_region = vm["security.permissive-identified-region"].as<bool>();
+    dependencies.location_checker = [permissive_identified_region]() {
+        auto checker = security::v3::SecurityContext::default_location_checker();
+        checker->accept_unresolvable_identified_regions(permissive_identified_region);
+        return checker;
+    };
+#ifdef VANETZA_WITH_PQC
+    if (vm["enable-pqc-verification"].as<bool>()) {
+        dependencies.signature_verifier = [](security::CryptoProvider& crypto) {
+            using Verifier = security::pqc::HybridSignatureVerifier;
+            return std::make_unique<Verifier>(crypto, security::pqc::create_fndsa512_backend(),
+                Verifier::Policy::HybridIfPresent);
+        };
+    }
+#endif
+    return dependencies;
+}
 
-        for (auto& chain_path : chain_paths) {
-            auto chain_certificate = load_certificate_file<security::v3::Certificate>(chain_path);
-            cert_cache.store(chain_certificate);
-            certificate_validation->add_chain_certificate(chain_certificate);
+security::v3::SecurityContext create_v3_context(const security::v3::SecurityContext::Dependencies& dependencies)
+{
+    expected<security::v3::SecurityContext> context = security::v3::SecurityContext::create(dependencies);
+    if (!context) {
+        throw std::runtime_error("cannot create V3 security context: " + context.error().message());
+    }
+    return std::move(*context);
+}
+
+void trust_certificate_files(security::v3::SecurityContext& context, const po::variables_map& vm)
+{
+    if (vm.count("trusted-certificate")) {
+        for (const auto& path : vm["trusted-certificate"].as<std::vector<std::string>>()) {
+            trust_certificate(context.trust_anchors(), context.issuers(), context.certificate_cache(),
+                load_certificate_file<security::v3::Certificate>(path));
         }
-        credentials = std::make_unique<security::v3::StaticCredentialProvider>(ticket, key);
     }
+}
 
-    // generated chain whose authorization ticket is renewed before its end of validity
-    void use_naive_credentials()
-    {
-        auto provider = std::make_unique<security::v3::NaiveCredentialProvider>(*module, *crypto);
-        const std::error_code error = provider->issue_certificates(runtime.now());
+// authorization ticket of external key material, its chain is trusted by --trusted-certificate
+std::unique_ptr<security::SecurityEntity>
+create_v3_entity_with_certificate_files(const po::variables_map& vm, Runtime& runtime, PositionProvider& positioning)
+{
+    const std::string& cert_path = vm["certificate"].as<std::string>();
+    const std::string& key_path = vm["certificate-key"].as<std::string>();
+    const auto ticket = load_certificate_file<security::v3::Certificate>(cert_path);
+    const security::KeyReference key = load_key_reference_file(key_path);
+
+    security::v3::SecurityContext::Dependencies dependencies = v3_dependencies(vm, runtime, positioning);
+    dependencies.credentials = [&ticket, &key](security::SecurityModule&, security::CryptoProvider&) {
+        return std::make_unique<security::v3::StaticCredentialProvider>(ticket, key);
+    };
+    security::v3::SecurityContext context = create_v3_context(dependencies);
+    check_certificate_key(context.security_module(), key, security::v3::get_public_key(*ticket.content()),
+        key_path, cert_path);
+    trust_certificate_files(context, vm);
+    return std::make_unique<security::v3::SecurityContext>(std::move(context));
+}
+
+// naive certificates generated by this station, chains of other stations are not validated
+std::unique_ptr<security::SecurityEntity>
+create_v3_entity_with_naive_certificates(const po::variables_map& vm, Runtime& runtime, PositionProvider& positioning)
+{
+#ifdef VANETZA_WITH_PQC
+    if (vm["enable-pqc-verification"].as<bool>()) {
+        throw std::invalid_argument("--enable-pqc-verification requires --certificate and --certificate-key");
+    }
+#endif
+
+    security::v3::SecurityContext::Dependencies dependencies = v3_dependencies(vm, runtime, positioning);
+    RenewingNaiveCredentialProvider* naive = nullptr;
+    dependencies.credentials = [&](security::SecurityModule& module, security::CryptoProvider& crypto) {
+        auto provider = std::make_unique<RenewingNaiveCredentialProvider>(runtime, module, crypto);
+        const std::error_code error = provider->issue_and_renew();
         if (error) {
             throw std::runtime_error("cannot issue naive certificates: " + error.message());
         }
-        certificate_validation->add_chain_certificate(*provider->aa_certificate());
-        certificate_validation->add_chain_certificate(*provider->root_certificate());
-        schedule_ticket_renewal(runtime, *provider, ticket_renewal_interval, this);
-        credentials = std::move(provider);
-    }
-
-    void build_entity()
-    {
-        if (!credentials) {
-            throw std::runtime_error("credential provider is missing");
-        }
-        auto& cert_validator = certificate_validation->validator();
-        sign_header_policy.reset(
-            new security::v3::DefaultSignHeaderPolicy(runtime, *crypto, positioning, cert_cache));
-        std::unique_ptr<security::SignService> sign_service { new security::v3::SecurityModuleSignService(
-            *module, *crypto, *credentials, *sign_header_policy, cert_validator) };
-        std::unique_ptr<security::CryptoProviderVerifyService> verify_service { new
-            security::CryptoProviderVerifyService(runtime, *crypto, positioning) };
-        verify_service->use_certificate_cache(&cert_cache);
-        verify_service->use_certificate_validator(&cert_validator);
-        verify_service->use_sign_header_policy(sign_header_policy.get());
-        entity.reset(new security::DelegatingSecurityEntity { std::move(sign_service), std::move(verify_service) });
-    }
-
-    Runtime& runtime;
-    PositionProvider& positioning;
-    std::unique_ptr<security::CryptoProvider> crypto;
-    std::unique_ptr<security::SecurityModule> module;
-    geodesy::CountryDatabase country_database;
-    security::v3::DefaultLocationChecker location_checker;
-    security::v3::CertificateCache cert_cache;
-    std::unique_ptr<security::v3::DefaultSignHeaderPolicy> sign_header_policy;
-    std::unique_ptr<CertificateValidationV3> certificate_validation;
-    std::unique_ptr<security::v3::CredentialProvider> credentials;
-    std::unique_ptr<security::SecurityEntity> entity;
-};
+        naive = provider.get();
+        return provider;
+    };
+    // every naive station generates its own Root CA
+    dependencies.chain_validator = [](const security::v3::SecurityContext::Components&) {
+        return std::make_unique<security::v3::NullChainValidator>();
+    };
+    security::v3::SecurityContext context = create_v3_context(dependencies);
+    // own chain is trusted for signing, stores keep their address when the context is moved
+    naive->subscribe_chain([&trust_anchors = context.trust_anchors(), &issuers = context.issuers(),
+        &cache = context.certificate_cache()](const security::v3::Certificate& certificate) {
+        trust_certificate(trust_anchors, issuers, cache, certificate);
+    });
+    trust_certificate_files(context, vm);
+    return std::make_unique<security::v3::SecurityContext>(std::move(context));
+}
 
 // dummy security entity owning the crypto provider its verify service identifies certificates with
 class DummySecurityContext : public security::SecurityEntity
@@ -395,13 +453,7 @@ create_security_entity(const po::variables_map& vm, Runtime& runtime, PositionPr
             }
 
             if (version == 3) {
-                bool permissive_ir = vm.count("security.permissive-identified-region") &&
-                                     vm["security.permissive-identified-region"].as<bool>();
-                auto context =
-                    std::make_unique<SecurityContextV3>(vm, runtime, positioning, module_name, permissive_ir);
-                context->use_credential_files(cert_path, cert_key_path, chain_paths);
-                context->build_entity();
-                security = std::move(context);
+                security = create_v3_entity_with_certificate_files(vm, runtime, positioning);
             } else {
                 auto context = std::make_unique<SecurityContextV2>(runtime, positioning, module_name);
                 context->use_credential_files(cert_path, cert_key_path, chain_paths);
@@ -417,13 +469,7 @@ create_security_entity(const po::variables_map& vm, Runtime& runtime, PositionPr
             }
         } else {
             if (version == 3) {
-                bool permissive_ir = vm.count("security.permissive-identified-region") &&
-                                     vm["security.permissive-identified-region"].as<bool>();
-                auto context =
-                    std::make_unique<SecurityContextV3>(vm, runtime, positioning, module_name, permissive_ir);
-                context->use_naive_credentials();
-                context->build_entity();
-                security = std::move(context);
+                security = create_v3_entity_with_naive_certificates(vm, runtime, positioning);
             } else {
                 auto context = std::make_unique<SecurityContextV2>(runtime, positioning, module_name);
                 context->use_naive_credentials();
@@ -450,10 +496,14 @@ void add_security_options(po::options_description& options)
          ("Security module holding signing keys [" + security_module_names() + "]").c_str())
         ("certificate", po::value<std::string>(), "Certificate to use for secured messages.")
         ("certificate-key", po::value<std::string>(), "Reference to the certificate's key held by the security module.")
-        ("certificate-chain", po::value<std::vector<std::string> >()->multitoken(), "Certificate chain to use, use as often as needed.")
-        ("trusted-certificate", po::value<std::vector<std::string> >()->multitoken(), "Trusted certificate, use as often as needed.")
+        ("certificate-chain", po::value<std::vector<std::string> >()->multitoken(), "Certificate chain of the V2 ticket, use as often as needed.")
+        ("trusted-certificate", po::value<std::vector<std::string> >()->multitoken(), "Trusted certificate, use as often as needed. V3 trusts Root CAs and AAs given here only, including the own chain.")
         ("security.permissive-identified-region", po::bool_switch()->default_value(false),
          "Accept IdentifiedRegion certificate constraints without verification (opt-in fallback; see issue #262). Default: reject (OutsideRegion).")
     ;
-    add_certificate_validation_v3_options(options);
+#ifdef VANETZA_WITH_PQC
+    options.add_options()
+        ("enable-pqc-verification", po::bool_switch()->default_value(false),
+            "Verify hybrid PQC certificate signatures of V3 chains.");
+#endif
 }
