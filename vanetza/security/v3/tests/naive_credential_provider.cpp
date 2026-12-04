@@ -162,6 +162,37 @@ TEST_F(NaiveCredentialProviderTest, later_issue_renews_ticket_only)
     EXPECT_EQ(root_certificate.encode(), provider->root_certificate()->encode());
 }
 
+TEST_F(NaiveCredentialProviderTest, created_chain_is_published)
+{
+    std::vector<ByteBuffer> published;
+    NaiveCredentialProvider provider { *module, *crypto };
+    provider.subscribe_chain([&published](const Certificate& certificate) {
+        published.push_back(certificate.encode());
+    });
+    EXPECT_TRUE(published.empty());
+    ASSERT_SUCCESS(provider.issue_certificates(now));
+    ASSERT_EQ(2, published.size());
+    EXPECT_EQ(provider.root_certificate()->encode(), published[0]);
+    EXPECT_EQ(provider.aa_certificate()->encode(), published[1]);
+
+    // renewed ticket keeps the chain
+    ASSERT_SUCCESS(provider.issue_certificates(now + std::chrono::hours(22)));
+    EXPECT_EQ(2, published.size());
+}
+
+TEST_F(NaiveCredentialProviderTest, existing_chain_is_published_at_once)
+{
+    std::unique_ptr<NaiveCredentialProvider> provider = issued_provider(*module);
+    ASSERT_TRUE(provider);
+    std::vector<ByteBuffer> published;
+    provider->subscribe_chain([&published](const Certificate& certificate) {
+        published.push_back(certificate.encode());
+    });
+    ASSERT_EQ(2, published.size());
+    EXPECT_EQ(provider->root_certificate()->encode(), published[0]);
+    EXPECT_EQ(provider->aa_certificate()->encode(), published[1]);
+}
+
 TEST_F(NaiveCredentialProviderTest, keys_are_discarded_with_provider)
 {
     const std::vector<std::string> software_modules = software_security_module_names();

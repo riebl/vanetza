@@ -3,6 +3,7 @@
 #include <vanetza/security/key_reference.hpp>
 #include <vanetza/security/v3/certificate.hpp>
 #include <vanetza/security/v3/credential_provider.hpp>
+#include <functional>
 #include <system_error>
 
 namespace vanetza
@@ -34,6 +35,7 @@ public:
      * \param crypto crypto provider calculating certificate hashes
      */
     NaiveCredentialProvider(SecurityModule& module, CryptoProvider& crypto);
+
     NaiveCredentialProvider(const NaiveCredentialProvider&) = delete;
     NaiveCredentialProvider& operator=(const NaiveCredentialProvider&) = delete;
     ~NaiveCredentialProvider() override;
@@ -48,6 +50,14 @@ public:
     std::error_code issue_certificates(Clock::time_point now);
 
     /**
+     * Subscribe to the own chain, e.g. to trust it
+     *
+     * An existing chain is published at once, later ones whenever they are created.
+     * \param receiver receives Root CA and AA of the chain
+     */
+    void subscribe_chain(std::function<void(const Certificate&)> receiver);
+
+    /**
      * \return ticket permitting aid, nullptr until certificates are issued
      */
     const Credential* signing_credential(ItsAid aid) override;
@@ -59,6 +69,7 @@ public:
     const Certificate* root_certificate() const;
 
 private:
+    void publish_chain();
     std::error_code create_chain(Clock::time_point now);
     std::error_code issue_ticket(Clock::time_point now);
     void discard_keys();
@@ -71,6 +82,7 @@ private:
     Certificate m_root_certificate;
     Certificate m_aa_certificate;
     Credential m_credential;
+    std::function<void(const Certificate&)> m_chain_receiver;
 };
 
 } // namespace v3

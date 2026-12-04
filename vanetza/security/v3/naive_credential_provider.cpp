@@ -7,6 +7,7 @@
 #include <vanetza/security/v3/basic_elements.hpp>
 #include <vanetza/security/v3/hash.hpp>
 #include <vanetza/security/v3/naive_credential_provider.hpp>
+#include <utility>
 #include <array>
 #include <chrono>
 #include <string>
@@ -132,6 +133,7 @@ NaiveCredentialProvider::NaiveCredentialProvider(SecurityModule& module, CryptoP
 {
 }
 
+
 NaiveCredentialProvider::~NaiveCredentialProvider()
 {
     discard_keys();
@@ -147,8 +149,26 @@ std::error_code NaiveCredentialProvider::issue_certificates(Clock::time_point no
     if (error) {
         // a partly created chain is discarded, i.e. the next call starts over
         discard_keys();
+    } else {
+        publish_chain();
     }
     return error;
+}
+
+void NaiveCredentialProvider::subscribe_chain(std::function<void(const Certificate&)> receiver)
+{
+    m_chain_receiver = std::move(receiver);
+    if (issued()) {
+        publish_chain();
+    }
+}
+
+void NaiveCredentialProvider::publish_chain()
+{
+    if (m_chain_receiver) {
+        m_chain_receiver(m_root_certificate);
+        m_chain_receiver(m_aa_certificate);
+    }
 }
 
 std::error_code NaiveCredentialProvider::create_chain(Clock::time_point now)
