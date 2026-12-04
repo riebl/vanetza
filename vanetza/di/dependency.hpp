@@ -2,6 +2,7 @@
 #define DEPENDENCY_HPP_K7R2WQ5N
 
 #include <vanetza/di/factory.hpp>
+#include <vanetza/di/injected.hpp>
 #include <functional>
 #include <memory>
 #include <type_traits>
@@ -11,27 +12,6 @@ namespace vanetza
 {
 namespace di
 {
-
-/**
- * Dependency injected into a consumer, either owned by it or borrowed from elsewhere
- */
-template<typename T>
-class Injected
-{
-public:
-    Injected() = default;
-    explicit Injected(std::unique_ptr<T> owned) : m_owned(std::move(owned)), m_object(m_owned.get()) {}
-    explicit Injected(T& borrowed) : m_object(&borrowed) {}
-
-    T* get() const noexcept { return m_object; }
-    T& operator*() const noexcept { return *m_object; }
-    T* operator->() const noexcept { return m_object; }
-    explicit operator bool() const noexcept { return m_object != nullptr; }
-
-private:
-    std::unique_ptr<T> m_owned;
-    T* m_object = nullptr;
-};
 
 /**
  * Dependency of a consumer bound to a factory or to an existing instance, unbound if neither

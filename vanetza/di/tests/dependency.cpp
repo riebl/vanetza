@@ -77,12 +77,3 @@ TEST(Dependency, callable_instance_is_borrowed)
     di::Dependency<Base, int> dependency = std::ref(existing);
     EXPECT_EQ(&existing, dependency.resolve(1).get());
 }
-
-TEST(Dependency, moved_injection_keeps_object)
-{
-    di::Dependency<Base, int> dependency { [](int value) { return std::make_unique<Base>(value); } };
-    di::Injected<Base> injected = dependency.resolve(1);
-    Base* object = injected.get();
-    di::Injected<Base> moved { std::move(injected) };
-    EXPECT_EQ(object, moved.get());
-}
