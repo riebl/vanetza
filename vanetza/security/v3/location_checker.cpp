@@ -8,6 +8,9 @@
 #include <vanetza/security/v3/distance.hpp>
 #include <vanetza/security/v3/geometry.hpp>
 #include <vanetza/security/v3/location_checker.hpp>
+#include <algorithm>
+#include <array>
+#include <cstdint>
 #include <utility>
 
 namespace vanetza
@@ -16,6 +19,28 @@ namespace security
 {
 namespace v3
 {
+
+namespace
+{
+
+// European Union "27 countries as of 31 January 2020" (TS 103 097 V2.2.1 clause 6)
+constexpr std::uint16_t eu27 = 65535;
+constexpr std::array<std::uint16_t, 27> eu27_members = {
+    40, 56, 100, 191, 196, 203, 208, 233, 246, 250, 276, 300, 348, 372,
+    380, 428, 440, 442, 470, 528, 616, 620, 642, 703, 705, 724, 752 };
+
+bool is_inside(const geodesy::CountryDatabase& countries, std::uint16_t country, const geodesy::GeodeticPosition& pos)
+{
+    if (country == eu27) {
+        return std::any_of(eu27_members.begin(), eu27_members.end(), [&countries, &pos](std::uint16_t member) {
+            return countries.is_inside(geodesy::M49Code(member), pos);
+        });
+    } else {
+        return countries.is_inside(geodesy::M49Code(country), pos);
+    }
+}
+
+} // namespace
 
 bool AllowLocationChecker::valid_at_location(const asn1::EtsiTs103097Certificate&, const PositionFix&) const
 {
@@ -103,9 +128,8 @@ bool DefaultLocationChecker::check_identified_region(const PositionFix& location
         }
 
         if (entry->present == Vanetza_Security2_IdentifiedRegion_PR_countryOnly) {
-            geodesy::M49Code code(static_cast<uint16_t>(entry->choice.countryOnly));
-            geodesy::GeodeticPosition pos(location.latitude, location.longitude);
-            if (m_countries->is_inside(code, pos)) {
+            const geodesy::GeodeticPosition pos(location.latitude, location.longitude);
+            if (is_inside(*m_countries, static_cast<std::uint16_t>(entry->choice.countryOnly), pos)) {
                 return true;
             }
         } else {

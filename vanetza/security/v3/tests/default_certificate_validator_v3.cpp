@@ -272,6 +272,46 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_only_with_data
     EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion, validity);
 }
 
+TEST_F(DefaultCertificateValidatorTest, identified_region_eu27_with_database)
+{
+    auto country_data = make_germany_data();
+    geodesy::CountryDatabase country_db;
+    ASSERT_TRUE(country_db.load(country_data.data(), country_data.size()));
+
+    Certificate cert = authorization_ticket();
+    auto* region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
+    region->present = Vanetza_Security2_GeographicRegion_PR_identifiedRegion;
+    cert->toBeSigned.region = region;
+
+    // 65535 indicates the European Union of 27 countries (TS 103 097 clause 6)
+    auto* id_region = vanetza::asn1::allocate<v3::asn1::IdentifiedRegion>();
+    id_region->present = Vanetza_Security2_IdentifiedRegion_PR_countryOnly;
+    id_region->choice.countryOnly = 65535;
+    asn_sequence_add(&region->choice.identifiedRegion, id_region);
+
+    DefaultLocationChecker checker { country_db };
+    certificate_validator.use_location_checker(&checker);
+
+    // Ingolstadt lies in member state Germany
+    PositionFix ingolstadt;
+    ingolstadt.latitude = 48.763550 * units::degree;
+    ingolstadt.longitude = 11.425293 * units::degree;
+    ingolstadt.confidence.semi_major = 25.0 * units::si::meter;
+    ingolstadt.confidence.semi_minor = 25.0 * units::si::meter;
+    position_provider.position_fix(ingolstadt);
+    EXPECT_EQ(CertificateValidator::Verdict::Valid, certificate_validator.valid_for_signing(cert, vanetza::aid::CA));
+
+    // Cairo lies in no member state
+    PositionFix cairo;
+    cairo.latitude = 30.0444 * units::degree;
+    cairo.longitude = 31.2357 * units::degree;
+    cairo.confidence.semi_major = 25.0 * units::si::meter;
+    cairo.confidence.semi_minor = 25.0 * units::si::meter;
+    position_provider.position_fix(cairo);
+    EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion,
+        certificate_validator.valid_for_signing(cert, vanetza::aid::CA));
+}
+
 TEST_F(DefaultCertificateValidatorTest, identified_region_without_database_permissive)
 {
     Certificate cert = authorization_ticket();
