@@ -115,9 +115,9 @@ std::unique_ptr<RevocationLookup> SecurityContext::default_revocation_lookup()
     return std::make_unique<RevocationMemoryLookup>();
 }
 
-std::unique_ptr<LocationChecker> SecurityContext::default_location_checker()
+std::unique_ptr<DefaultLocationChecker> SecurityContext::default_location_checker()
 {
-    return std::make_unique<DefaultLocationChecker>();
+    return std::make_unique<DefaultLocationChecker>(DefaultLocationChecker::with_embedded_countries());
 }
 
 std::unique_ptr<IssuerSignatureVerifier> SecurityContext::default_signature_verifier(CryptoProvider& crypto)

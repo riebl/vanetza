@@ -119,7 +119,7 @@ TEST_F(DefaultCertificateValidatorTest, region_validator)
     EXPECT_EQ(CertificateValidator::Verdict::Valid, validity);
 
     // Actual check - invalid circular area
-    DefaultLocationChecker defaultLocationChecker;
+    DefaultLocationChecker defaultLocationChecker = DefaultLocationChecker::without_countries();
     certificate_validator.use_location_checker(&defaultLocationChecker);
     validity = certificate_validator.valid_for_signing(cert, vanetza::aid::CA);
     EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion, validity);
@@ -159,7 +159,7 @@ TEST_F(DefaultCertificateValidatorTest, region_validator)
 
     // IdentifiedRegion — flag OFF (default conservative behaviour): OutsideRegion
     {
-        DefaultLocationChecker strictChecker;
+        DefaultLocationChecker strictChecker = DefaultLocationChecker::without_countries();
         // permissive_identified_region_ defaults to false
         certificate_validator.use_location_checker(&strictChecker);
         vanetza::asn1::free(asn_DEF_Vanetza_Security2_GeographicRegion, cert->toBeSigned.region);
@@ -172,8 +172,8 @@ TEST_F(DefaultCertificateValidatorTest, region_validator)
 
     // IdentifiedRegion — flag ON (operator opt-in permissive fallback, issue #262): Valid
     {
-        DefaultLocationChecker permissiveChecker;
-        permissiveChecker.set_permissive_identified_region(true);
+        DefaultLocationChecker permissiveChecker = DefaultLocationChecker::without_countries();
+        permissiveChecker.accept_unresolvable_identified_regions(true);
         certificate_validator.use_location_checker(&permissiveChecker);
         vanetza::asn1::free(asn_DEF_Vanetza_Security2_GeographicRegion, cert->toBeSigned.region);
         region = vanetza::asn1::allocate<vanetza::security::v3::asn1::GeographicRegion>();
@@ -256,8 +256,7 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_only_with_data
     asn_sequence_add(&region->choice.identifiedRegion, id_region);
 
     // With database: position (49.014, 8.404) is inside Germany box
-    DefaultLocationChecker checker;
-    checker.use_country_database(&country_db);
+    DefaultLocationChecker checker { country_db };
     certificate_validator.use_location_checker(&checker);
     auto validity = certificate_validator.valid_for_signing(cert, vanetza::aid::CA);
     EXPECT_EQ(CertificateValidator::Verdict::Valid, validity);
@@ -268,7 +267,7 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_only_with_data
     EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion, validity);
 
     // Same but with permissive=true (still reject with countryOnly)
-    checker.set_permissive_identified_region(true);
+    checker.accept_unresolvable_identified_regions(true);
     validity = certificate_validator.valid_for_signing(cert, vanetza::aid::CA);
     EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion, validity);
 }
@@ -286,13 +285,13 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_without_database_permi
     asn_sequence_add(&region->choice.identifiedRegion, id_region);
 
     // No database, permissive=false
-    DefaultLocationChecker checker;
+    DefaultLocationChecker checker = DefaultLocationChecker::without_countries();
     certificate_validator.use_location_checker(&checker);
     auto validity = certificate_validator.valid_for_signing(cert, vanetza::aid::CA);
     EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion, validity);
 
     // No database, permissive=true
-    checker.set_permissive_identified_region(true);
+    checker.accept_unresolvable_identified_regions(true);
     validity = certificate_validator.valid_for_signing(cert, vanetza::aid::CA);
     EXPECT_EQ(CertificateValidator::Verdict::Valid, validity);
 }
@@ -321,13 +320,13 @@ TEST_F(DefaultCertificateValidatorTest, identified_region_country_and_regions_fa
     asn_sequence_add(&region->choice.identifiedRegion, id_region);
 
     // countryAndRegions always falls back to permissive regardless of database
-    DefaultLocationChecker checker;
-    checker.set_permissive_identified_region(false);
+    DefaultLocationChecker checker = DefaultLocationChecker::without_countries();
+    checker.accept_unresolvable_identified_regions(false);
     certificate_validator.use_location_checker(&checker);
     auto validity = certificate_validator.valid_for_signing(cert, vanetza::aid::CA);
     EXPECT_EQ(CertificateValidator::Verdict::OutsideRegion, validity);
 
-    checker.set_permissive_identified_region(true);
+    checker.accept_unresolvable_identified_regions(true);
     validity = certificate_validator.valid_for_signing(cert, vanetza::aid::CA);
     EXPECT_EQ(CertificateValidator::Verdict::Valid, validity);
 }
@@ -351,7 +350,7 @@ TEST_F(DefaultCertificateValidatorTest, expiry_reported_before_chain_verdict)
 
 TEST_F(DefaultCertificateValidatorTest, location_is_checked_against_inherited_region)
 {
-    DefaultLocationChecker checker;
+    DefaultLocationChecker checker = DefaultLocationChecker::without_countries();
     certificate_validator.use_location_checker(&checker);
     auto authority = std::make_shared<Certificate>(aa_certificate());
     restrict_region(*authority, 49.014420, 8.404417, 1000.0);
@@ -366,7 +365,7 @@ TEST_F(DefaultCertificateValidatorTest, location_is_checked_against_inherited_re
 
 TEST_F(DefaultCertificateValidatorTest, own_region_takes_precedence_over_inherited_region)
 {
-    DefaultLocationChecker checker;
+    DefaultLocationChecker checker = DefaultLocationChecker::without_countries();
     certificate_validator.use_location_checker(&checker);
     auto authority = std::make_shared<Certificate>(aa_certificate());
     restrict_region(*authority, 50.0, 8.404417, 1000.0);

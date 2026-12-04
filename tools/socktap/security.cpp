@@ -234,11 +234,10 @@ public:
         runtime(runtime), positioning(positioning),
         crypto(create_crypto_provider_or_throw()),
         module(create_security_module_or_throw(module_name)),
-        country_database(geodesy::CountryDatabase::embedded()),
+        location_checker(country_database),
         cert_cache(*crypto)
     {
-        location_checker.set_permissive_identified_region(permissive_identified_region);
-        location_checker.use_country_database(&country_database);
+        location_checker.accept_unresolvable_identified_regions(permissive_identified_region);
         certificate_validation = create_certificate_validation_v3(
             options, runtime, *crypto, positioning, location_checker);
     }

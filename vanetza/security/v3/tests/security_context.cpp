@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
+#include <vanetza/asn1/asn1c_wrapper.hpp>
+#include <vanetza/asn1/security_profile.hpp>
+#include VANETZA_ASN1_SECURITY_HEADER(IdentifiedRegion.h)
 #include <vanetza/common/clock.hpp>
 #include <vanetza/common/its_aid.hpp>
 #include <vanetza/common/manual_runtime.hpp>
+#include <vanetza/common/position_fix.hpp>
 #include <vanetza/common/stored_position_provider.hpp>
 #include <vanetza/common/tests/error_code.hpp>
 #include <vanetza/security/crypto_provider.hpp>
@@ -266,3 +270,27 @@ TEST_F(SecurityContextV3, missing_chain_validator_is_reported)
     ASSERT_FALSE(context);
     EXPECT_EQ(make_error_code(v3::SecurityContextError::MissingChainValidator), context.error());
 }
+
+#ifdef VANETZA_WITH_EMBEDDED_COUNTRY_DATA
+TEST(SecurityContextV3Defaults, location_checker_resolves_countries)
+{
+    v3::Certificate certificate;
+    certificate->toBeSigned.region = vanetza::asn1::allocate<v3::asn1::GeographicRegion>();
+    certificate->toBeSigned.region->present = Vanetza_Security2_GeographicRegion_PR_identifiedRegion;
+    auto country = vanetza::asn1::allocate<v3::asn1::IdentifiedRegion>();
+    country->present = Vanetza_Security2_IdentifiedRegion_PR_countryOnly;
+    country->choice.countryOnly = 276; // Germany
+    ASSERT_EQ(0, asn_sequence_add(&certificate->toBeSigned.region->choice.identifiedRegion, country));
+
+    PositionFix karlsruhe;
+    karlsruhe.latitude = 49.0144 * units::degree;
+    karlsruhe.longitude = 8.4044 * units::degree;
+    PositionFix paris;
+    paris.latitude = 48.8566 * units::degree;
+    paris.longitude = 2.3522 * units::degree;
+
+    const std::unique_ptr<v3::DefaultLocationChecker> checker = v3::SecurityContext::default_location_checker();
+    EXPECT_TRUE(checker->valid_at_location(*certificate, karlsruhe));
+    EXPECT_FALSE(checker->valid_at_location(*certificate, paris));
+}
+#endif

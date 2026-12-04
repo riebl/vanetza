@@ -110,15 +110,15 @@ public:
         di::Dependency<SignHeaderPolicy, const Components&> sign_header_policy { &default_sign_header_policy };
     };
 
-    static std::unique_ptr<CryptoProvider> default_crypto_provider(); // built-in crypto provider
-    static std::unique_ptr<SecurityModule> default_security_module(); // built-in security module
-    static std::unique_ptr<TrustStore> default_trust_store(CryptoProvider&); // empty in-memory store
-    static std::unique_ptr<IssuerStore> default_issuer_store(CryptoProvider&); // empty in-memory store
-    static std::unique_ptr<RevocationLookup> default_revocation_lookup(); // nothing is revoked
-    static std::unique_ptr<LocationChecker> default_location_checker(); // DefaultLocationChecker
-    static std::unique_ptr<IssuerSignatureVerifier> default_signature_verifier(CryptoProvider&); // classical
-    static std::unique_ptr<IssuerSignatureVerifier> default_own_signature_verifier(CryptoProvider&); // accepts any
-    static std::unique_ptr<DefaultChainValidator> default_chain_validator(const Components&); // uses the cache
+    static std::unique_ptr<CryptoProvider> default_crypto_provider(); ///< built-in crypto provider
+    static std::unique_ptr<SecurityModule> default_security_module(); ///< built-in security module
+    static std::unique_ptr<TrustStore> default_trust_store(CryptoProvider&); ///< empty in-memory store
+    static std::unique_ptr<IssuerStore> default_issuer_store(CryptoProvider&); ///< empty in-memory store
+    static std::unique_ptr<RevocationLookup> default_revocation_lookup(); ///< nothing is revoked
+    static std::unique_ptr<DefaultLocationChecker> default_location_checker(); ///< with embedded countries
+    static std::unique_ptr<IssuerSignatureVerifier> default_signature_verifier(CryptoProvider&); ///< ECDSA verification
+    static std::unique_ptr<IssuerSignatureVerifier> default_own_signature_verifier(CryptoProvider&); ///< accepts any
+    static std::unique_ptr<DefaultChainValidator> default_chain_validator(const Components&); ///< uses the cache
     static std::unique_ptr<DefaultCertificateValidator> default_certificate_validator(
         const Components&, const ChainValidator&);
     static std::unique_ptr<SignHeaderPolicy> default_sign_header_policy(const Components&);
@@ -161,7 +161,7 @@ private:
     std::unique_ptr<DefaultChainValidator> m_own_chain_validator;
     di::Injected<CertificateValidator> m_sign_validator;
     di::Injected<SignHeaderPolicy> m_sign_header_policy;
-    std::unique_ptr<SecurityEntity> m_entity; // refers to the components above
+    std::unique_ptr<SecurityEntity> m_entity; ///< refers to the components above
 };
 
 } // namespace v3

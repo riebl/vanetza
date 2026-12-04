@@ -116,7 +116,7 @@ private:
     }
 
     StoredPositionProvider position_provider;
-    security::v3::DefaultLocationChecker location_checker;
+    security::v3::DefaultLocationChecker location_checker = security::v3::DefaultLocationChecker::without_countries();
     std::unique_ptr<security::CryptoProvider> crypto;
     std::unique_ptr<security::SecurityModule> module;
 

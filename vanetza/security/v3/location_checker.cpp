@@ -8,6 +8,7 @@
 #include <vanetza/security/v3/distance.hpp>
 #include <vanetza/security/v3/geometry.hpp>
 #include <vanetza/security/v3/location_checker.hpp>
+#include <utility>
 
 namespace vanetza
 {
@@ -24,6 +25,41 @@ bool AllowLocationChecker::valid_at_location(const asn1::EtsiTs103097Certificate
 bool DenyLocationChecker::valid_at_location(const asn1::EtsiTs103097Certificate&, const PositionFix&) const
 {
     return false;
+}
+
+DefaultLocationChecker::DefaultLocationChecker(di::Injected<const geodesy::CountryDatabase> countries) :
+    m_countries(std::move(countries))
+{
+}
+
+DefaultLocationChecker::DefaultLocationChecker(std::unique_ptr<const geodesy::CountryDatabase> countries) :
+    DefaultLocationChecker(di::Injected<const geodesy::CountryDatabase> { std::move(countries) })
+{
+}
+
+DefaultLocationChecker::DefaultLocationChecker(const geodesy::CountryDatabase& countries) :
+    DefaultLocationChecker(di::Injected<const geodesy::CountryDatabase> { countries })
+{
+}
+
+DefaultLocationChecker::DefaultLocationChecker(DefaultLocationChecker&&) noexcept = default;
+DefaultLocationChecker& DefaultLocationChecker::operator=(DefaultLocationChecker&&) noexcept = default;
+DefaultLocationChecker::~DefaultLocationChecker() = default;
+
+DefaultLocationChecker DefaultLocationChecker::without_countries()
+{
+    return DefaultLocationChecker { di::Injected<const geodesy::CountryDatabase> {} };
+}
+
+DefaultLocationChecker DefaultLocationChecker::with_embedded_countries()
+{
+    return DefaultLocationChecker {
+        std::make_unique<const geodesy::CountryDatabase>(geodesy::CountryDatabase::embedded()) };
+}
+
+void DefaultLocationChecker::accept_unresolvable_identified_regions(bool flag)
+{
+    m_accept_unresolvable_identified_regions = flag;
 }
 
 bool DefaultLocationChecker::valid_at_location(const asn1::EtsiTs103097Certificate& cert, const PositionFix& location) const
@@ -51,10 +87,10 @@ bool DefaultLocationChecker::valid_at_location(const asn1::EtsiTs103097Certifica
 
 bool DefaultLocationChecker::check_identified_region(const PositionFix& location, const Vanetza_Security2_SequenceOfIdentifiedRegion& seq) const
 {
-    if (!country_db_ || country_db_->empty())
+    if (!m_countries || m_countries->empty())
     {
         // lacking database for country checks
-        return permissive_identified_region_;
+        return m_accept_unresolvable_identified_regions;
     }
 
     // reject any region by default
@@ -69,12 +105,12 @@ bool DefaultLocationChecker::check_identified_region(const PositionFix& location
         if (entry->present == Vanetza_Security2_IdentifiedRegion_PR_countryOnly) {
             geodesy::M49Code code(static_cast<uint16_t>(entry->choice.countryOnly));
             geodesy::GeodeticPosition pos(location.latitude, location.longitude);
-            if (country_db_->is_inside(code, pos)) {
+            if (m_countries->is_inside(code, pos)) {
                 return true;
             }
         } else {
             // may accept because of unsupported identified region
-            accepted = permissive_identified_region_;
+            accepted = m_accept_unresolvable_identified_regions;
         }
     }
 

@@ -1,7 +1,9 @@
 #pragma once
 #include <vanetza/asn1/security_profile.hpp>
 #include VANETZA_ASN1_SECURITY_HEADER(Certificate.h)
+#include <vanetza/di/injected.hpp>
 #include <vanetza/security/v3/asn1_types.hpp>
+#include <memory>
 
 // forward declaration
 struct Vanetza_Security2_SequenceOfIdentifiedRegion;
@@ -59,42 +61,35 @@ public:
 class DefaultLocationChecker : public LocationChecker
 {
 public:
+    /// countries resolve countryOnly identified regions, owned or borrowed
+    explicit DefaultLocationChecker(di::Injected<const geodesy::CountryDatabase> countries);
+    explicit DefaultLocationChecker(std::unique_ptr<const geodesy::CountryDatabase> countries);
+    explicit DefaultLocationChecker(const geodesy::CountryDatabase& countries); ///< has to outlive this checker
+    DefaultLocationChecker(DefaultLocationChecker&&) noexcept;
+    DefaultLocationChecker& operator=(DefaultLocationChecker&&) noexcept;
+    ~DefaultLocationChecker() override;
+
+    /// checker without country database, i.e. no identified region can be resolved
+    static DefaultLocationChecker without_countries();
+
+    /// checker owning the embedded country data, empty if Vanetza is built without it
+    static DefaultLocationChecker with_embedded_countries();
+
     bool valid_at_location(const asn1::EtsiTs103097Certificate& cert, const PositionFix& location) const override;
 
     /**
-     * Change permissive behaviour regarding unsupported IdentifiedRegion types.
+     * Accept identified regions which cannot be resolved instead of rejecting them (default).
      *
-     * When set to true, unsupported IdentifiedRegion (country and region, country and sub-regions)
-     * are not checked but still accepted. These regions are only defined for the United States, i.e.
-     * they have no meaning for European C-ITS deployments.
-     * Default behaviour is conservative rejection (false), user must explicitly opt in.
+     * Countries and regions or subregions are never resolvable, these regions are only defined for the United States.
+     * Without country database, no identified region is resolvable at all.
      */
-    void set_permissive_identified_region(bool permissive)
-    {
-        permissive_identified_region_ = permissive;
-    }
-
-    bool permissive_identified_region() const
-    {
-        return permissive_identified_region_;
-    }
-
-    /**
-     * Register country database for IdentifiedRegion validations.
-     *
-     * If a database is registered, validation of countryOnly IdentifiedRegion takes place.
-     * If database is missing, validation falls back to the defined permissive behaviour.
-     */
-    void use_country_database(const geodesy::CountryDatabase* db)
-    {
-        country_db_ = db;
-    }
+    void accept_unresolvable_identified_regions(bool flag);
 
 private:
     bool check_identified_region(const PositionFix& location, const Vanetza_Security2_SequenceOfIdentifiedRegion& seq) const;
 
-    bool permissive_identified_region_ = false;
-    const geodesy::CountryDatabase* country_db_ = nullptr;
+    di::Injected<const geodesy::CountryDatabase> m_countries;
+    bool m_accept_unresolvable_identified_regions = false;
 };
 
 } // namespace v3
