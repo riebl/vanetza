@@ -1,6 +1,7 @@
 #include <vanetza/security/pqc/hybrid_certificate.hpp>
 #include <vanetza/security/pqc/hybrid_signature_verifier.hpp>
 #include <vanetza/security/v3/certificate.hpp>
+#include <utility>
 
 namespace vanetza
 {
@@ -9,9 +10,20 @@ namespace security
 namespace pqc
 {
 
-HybridSignatureVerifier::HybridSignatureVerifier(CryptoProvider& crypto, Backend& pqc_backend,
+HybridSignatureVerifier::HybridSignatureVerifier(CryptoProvider& crypto, di::Injected<Backend> pqc_backend,
     Policy policy) :
-    m_crypto(crypto), m_pqc_backend(pqc_backend), m_policy(policy), m_classical_verifier(crypto)
+    m_crypto(crypto), m_pqc_backend(std::move(pqc_backend)), m_policy(policy), m_classical_verifier(crypto)
+{
+}
+
+HybridSignatureVerifier::HybridSignatureVerifier(CryptoProvider& crypto, std::unique_ptr<Backend> pqc_backend,
+    Policy policy) :
+    HybridSignatureVerifier(crypto, di::Injected<Backend> { std::move(pqc_backend) }, policy)
+{
+}
+
+HybridSignatureVerifier::HybridSignatureVerifier(CryptoProvider& crypto, Backend& pqc_backend, Policy policy) :
+    HybridSignatureVerifier(crypto, di::Injected<Backend> { pqc_backend }, policy)
 {
 }
 
@@ -22,6 +34,9 @@ auto HybridSignatureVerifier::verify(const v3::CertificateView& subject, const v
     if (classical != Verdict::Valid || m_policy == Policy::ClassicalOnly) {
         return classical;
     }
+    if (!m_pqc_backend) {
+        return Verdict::Misconfiguration;
+    }
 
     switch (alternative_material_state(subject)) {
         case MaterialState::Inconsistent:
@@ -29,7 +44,7 @@ auto HybridSignatureVerifier::verify(const v3::CertificateView& subject, const v
         case MaterialState::None:
             return m_policy == Policy::HybridIfPresent ? Verdict::Valid : Verdict::MissingSignature;
         default:
-            return verify_alternative_certificate(subject, &issuer, m_crypto, m_pqc_backend) ?
+            return verify_alternative_certificate(subject, &issuer, m_crypto, *m_pqc_backend) ?
                 Verdict::Valid : Verdict::InvalidSignature;
     }
 }
