@@ -263,21 +263,20 @@ private:
     Runtime& m_runtime;
 };
 
-// trust a CA certificate: Root CAs become trust anchors, every CA becomes a known issuer offered to peers via P2PCD
+// trusted certificate becomes a trust anchor (TS 102 941 clause 7.1), a CA also becomes an issuer offered via P2PCD
 void trust_certificate(security::v3::TrustStore& trust_anchors, security::v3::IssuerStore& issuers,
     security::v3::CertificateCache& cache, const security::v3::Certificate& certificate)
 {
-    if (certificate.issuer_is_self()) {
-        const std::error_code error = trust_anchors.insert(certificate);
-        if (error) {
-            throw std::invalid_argument("V3 certificate cannot be trusted: " + error.message());
-        }
-    }
-    const std::error_code error = issuers.insert(certificate);
+    std::error_code error = trust_anchors.insert(certificate);
     if (error) {
-        throw std::invalid_argument("V3 certificate cannot act as an issuer: " + error.message());
+        throw std::invalid_argument("V3 certificate cannot be trusted: " + error.message());
+    } else if (certificate.is_ca_certificate()) {
+        error = issuers.insert(certificate);
+        if (error) {
+            throw std::invalid_argument("V3 certificate cannot act as an issuer: " + error.message());
+        }
+        cache.store(certificate);
     }
-    cache.store(certificate);
 }
 
 // dependencies of V3 security contexts regardless of their credentials
@@ -497,7 +496,7 @@ void add_security_options(po::options_description& options)
         ("certificate", po::value<std::string>(), "Certificate to use for secured messages.")
         ("certificate-key", po::value<std::string>(), "Reference to the certificate's key held by the security module.")
         ("certificate-chain", po::value<std::vector<std::string> >()->multitoken(), "Certificate chain of the V2 ticket, use as often as needed.")
-        ("trusted-certificate", po::value<std::vector<std::string> >()->multitoken(), "Trusted certificate, use as often as needed. V3 trusts Root CAs and AAs given here only, including the own chain.")
+        ("trusted-certificate", po::value<std::vector<std::string> >()->multitoken(), "Trusted certificate, use as often as needed. V3 chains end at a certificate given here, e.g. a Root CA or AA of the own chain.")
         ("security.permissive-identified-region", po::bool_switch()->default_value(false),
          "Accept IdentifiedRegion certificate constraints without verification (opt-in fallback; see issue #262). Default: reject (OutsideRegion).")
     ;
