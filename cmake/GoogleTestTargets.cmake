@@ -64,3 +64,10 @@ endif()
 
 set_target_properties(download_gtest extract_gtest ${GTest_LIBRARY} ${GTest_MAIN_LIBRARY}
     PROPERTIES FOLDER "GTest")
+
+if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
+    find_library(QNX_REGEX_LIBRARY regex)
+    if(QNX_REGEX_LIBRARY)
+        target_link_libraries(${GTest_LIBRARY} PUBLIC ${QNX_REGEX_LIBRARY})
+    endif()
+endif()
