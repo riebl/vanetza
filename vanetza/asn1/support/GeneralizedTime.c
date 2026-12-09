@@ -58,7 +58,7 @@ static struct tm *gmtime_r(const time_t *tloc, struct tm *result) {
  * Where to look for offset from GMT, Phase I.
  * Several platforms are known.
  */
-#if defined(__FreeBSD__) || defined(__OpenBSD__)    \
+#if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__QNX__) \
 	|| (defined(__GNUC__) && defined(__APPLE_CC__))	\
 	|| (defined __GLIBC__ && __GLIBC__ >= 2)
 #undef	HAVE_TM_GMTOFF
