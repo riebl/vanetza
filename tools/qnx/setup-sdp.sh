@@ -61,9 +61,10 @@ install_sdp() {
     curl "${curl_options[@]}" --cookie-jar "$work/cookies" --output /dev/null \
         --form-string "userlogin=$MYQNX_USER" --form-string "password=$MYQNX_PASSWORD" \
         https://www.qnx.com/account/login.html
-    curl "${curl_options[@]}" --location --cookie "$work/cookies" \
-        --output "$work/qnx-setup.run" "$installer_url"
-    if ! sha256sum --check --status <<< "$installer_sha256  $work/qnx-setup.run"; then
+    # Without a valid login, qnx.com redirects to its login page over plain HTTP
+    if ! curl "${curl_options[@]}" --location --proto "=https" --cookie "$work/cookies" \
+        --output "$work/qnx-setup.run" "$installer_url" ||
+        ! sha256sum --check --status <<< "$installer_sha256  $work/qnx-setup.run"; then
         echo "::error::$installer_url did not return the expected installer: check MYQNX_USER and MYQNX_PASSWORD, or whether QNX replaced the file"
         return 1
     fi

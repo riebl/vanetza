@@ -83,7 +83,7 @@ jobs:
         working-directory: ${{runner.temp}}
         run: |
           boost="boost_${BOOST_VERSION//./_}"
-          curl --fail --silent --show-error --location --connect-timeout 60 \
+          curl --fail --silent --show-error --location --proto "=https" --connect-timeout 60 \
             --speed-limit 10000 --speed-time 60 --retry 5 --retry-all-errors \
             --output "$boost.tar.bz2" "https://archives.boost.io/release/$BOOST_VERSION/source/$boost.tar.bz2"
           sha256sum --check <<< "$BOOST_SHA256  $boost.tar.bz2"
