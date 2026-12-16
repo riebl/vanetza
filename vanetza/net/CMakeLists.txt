@@ -11,8 +11,10 @@ set(CXX_SOURCES
 
 set(CXX_SOURCES_POSIX
     io_vector.cpp
-    sockaddr.cpp
 )
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND CXX_SOURCES_POSIX sockaddr.cpp)
+endif()
 
 option(VANETZA_NET_WITH_POSIX "Build network module with POSIX extension" ${UNIX})
 if(VANETZA_NET_WITH_POSIX)

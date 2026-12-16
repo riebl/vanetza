@@ -1,4 +1,5 @@
 #include <vanetza/asn1/asn1c_error.hpp>
+#include <vanetza/asn1/support/asn_system.h>
 #include <vanetza/asn1/support/constr_TYPE.h>
 #include <string>
 #include <type_traits>
