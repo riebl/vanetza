@@ -4,6 +4,10 @@
 # Restores the QNX SDP 8.0 and its license from ARCHIVE, which is encrypted because pull
 # requests can read the repository's caches, or installs them from qnx.com, writes ARCHIVE
 # and sets "updated=true" in GITHUB_OUTPUT.
+#
+# Based on the QNX workflows of c-ares and COVESA dlt-daemon:
+# https://github.com/c-ares/c-ares/blob/main/.github/workflows/qnx.yml
+# https://github.com/COVESA/dlt-daemon/blob/master/.github/workflows/qnx-build.yml
 set -euo pipefail
 
 archive=$1

@@ -1,5 +1,8 @@
 # Cross-compiles Vanetza for QNX OS 8.0 using the secrets MYQNX_USER, MYQNX_PASSWORD and
 # SDP800_LICENSE_KEY of a myQNX account. The unit tests are built but need a QNX target to run.
+# Based on the QNX workflows of c-ares and COVESA dlt-daemon:
+# https://github.com/c-ares/c-ares/blob/main/.github/workflows/qnx.yml
+# https://github.com/COVESA/dlt-daemon/blob/master/.github/workflows/qnx-build.yml
 name: QNX build
 on:
   push:
