@@ -1,0 +1,108 @@
+# Cross-compiles Vanetza for QNX OS 8.0 using the secrets MYQNX_USER, MYQNX_PASSWORD and
+# SDP800_LICENSE_KEY of a myQNX account. The unit tests are built but need a QNX target to run.
+name: QNX build
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Keeps the SDP cache from expiring after 7 days without use
+    - cron: '37 4 * * 1,3,5'
+permissions:
+  contents: read
+env:
+  QNX_SDP_BASELINE: com.qnx.qnx800.patchset806/8.0.6.00398T202611040724L
+  BOOST_VERSION: 1.83.0
+  BOOST_SHA256: 6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e
+jobs:
+  sdp:
+    name: SDP
+    # Pull requests from forks get no secrets
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # QNX SDP 8.0.2 and later support Ubuntu 24.04 hosts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      cache-key: ${{steps.setup.outputs.updated == 'true' && steps.restore.outputs.cache-primary-key || steps.restore.outputs.cache-matched-key}}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore SDP
+        id: restore
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{runner.temp}}/qnx-sdp.enc
+          key: qnx-sdp-${{env.QNX_SDP_BASELINE}}-${{hashFiles('tools/qnx/setup-sdp.sh')}}-${{github.run_id}}-${{github.run_attempt}}
+          restore-keys: qnx-sdp-${{env.QNX_SDP_BASELINE}}-${{hashFiles('tools/qnx/setup-sdp.sh')}}-
+      - name: Set up SDP
+        id: setup
+        run: tools/qnx/setup-sdp.sh "$RUNNER_TEMP/qnx-sdp.enc"
+        env:
+          MYQNX_USER: ${{secrets.MYQNX_USER}}
+          MYQNX_PASSWORD: ${{secrets.MYQNX_PASSWORD}}
+          SDP800_LICENSE_KEY: ${{secrets.SDP800_LICENSE_KEY}}
+      - name: Save SDP
+        if: steps.setup.outputs.updated == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{runner.temp}}/qnx-sdp.enc
+          key: ${{steps.restore.outputs.cache-primary-key}}
+  build:
+    name: ${{matrix.arch}}
+    needs: sdp
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, boost-arch: x86}
+          - {arch: aarch64le, boost-arch: arm}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore SDP
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{runner.temp}}/qnx-sdp.enc
+          key: ${{needs.sdp.outputs.cache-key}}
+      - name: Set up SDP
+        run: tools/qnx/setup-sdp.sh "$RUNNER_TEMP/qnx-sdp.enc"
+        env:
+          MYQNX_USER: ${{secrets.MYQNX_USER}}
+          MYQNX_PASSWORD: ${{secrets.MYQNX_PASSWORD}}
+          SDP800_LICENSE_KEY: ${{secrets.SDP800_LICENSE_KEY}}
+      - name: Cache Boost
+        id: cache-boost
+        uses: actions/cache@v5
+        with:
+          path: ${{runner.temp}}/boost
+          key: qnx-boost-${{env.BOOST_VERSION}}-${{matrix.arch}}-${{hashFiles('.github/workflows/qnx.yml')}}
+      - name: Build Boost
+        if: steps.cache-boost.outputs.cache-hit != 'true'
+        working-directory: ${{runner.temp}}
+        run: |
+          boost="boost_${BOOST_VERSION//./_}"
+          curl --fail --silent --show-error --location --connect-timeout 60 \
+            --speed-limit 10000 --speed-time 60 --retry 5 --retry-all-errors \
+            --output "$boost.tar.bz2" "https://archives.boost.io/release/$BOOST_VERSION/source/$boost.tar.bz2"
+          sha256sum --check <<< "$BOOST_SHA256  $boost.tar.bz2"
+          tar -xjf "$boost.tar.bz2"
+          cd "$boost"
+          ./bootstrap.sh --with-libraries=date_time
+          source "$HOME/qnx800/qnxsdp-env.sh"
+          ./b2 --prefix="$RUNNER_TEMP/boost" toolset=qcc target-os=qnxnto \
+            architecture=${{matrix.boost-arch}} address-model=64 link=static variant=release install
+      - name: Configure
+        run: |
+          source "$HOME/qnx800/qnxsdp-env.sh"
+          cmake -S . -B build-qnx -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-QNX-${{matrix.arch}}.cmake \
+            -DCMAKE_FIND_ROOT_PATH="$RUNNER_TEMP/boost" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DVANETZA_WITH_OPENSSL=ON \
+            -DBUILD_TESTS=ON
+      - name: Build
+        run: |
+          source "$HOME/qnx800/qnxsdp-env.sh"
+          cmake --build build-qnx --parallel
